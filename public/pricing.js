@@ -2,7 +2,8 @@
 // pricing, no discount, no struck-through "regular" price (owner,
 // 2026-10-29: "make now permantly 60 for 60 no discounts now its confusing
 // and also express is 30 now standard is 48 hours out no sooner no matter
-// what"). Keep these in step with the NOHM admin.
+// what"). Keep these in step with the NOHM admin. The one exception is the
+// landlord plan's founding price (rentals.regular below, owner, 2026-12-15).
 //   <span data-fee="express">$30</span>   the fee, in whole dollars
 var NOHM_PRICING = {
   express: 30,             // NOHM Express: a pro today
@@ -30,8 +31,20 @@ var NOHM_PRICING = {
   //   <span data-rental="plan">$7.99</span>        the plan, a month
   //   <span data-rental-year="plan">$95.88</span>  twelve months of it
   //   <span data-rental-days="trialDays">30</span> the free days
+  //   The founding price (owner, 2026-12-15: "website price says 7.99 it
+  //   needs to say till the date and 14.99 crossed out"): plan is the price
+  //   charged now, until regularFrom (March 20, 2027, the first day of
+  //   spring); regular is the plan's price from that day. The one place the
+  //   site shows a struck-through price, and always with the line that says
+  //   it is the regular price from March 20, 2027. No countdown, no "spots
+  //   left". On March 20, 2027 set plan to 14.99 and take the founding lines
+  //   off the pages.
+  //   <span data-rental="regular">$14.99</span>             from regularFrom
+  //   <span data-rental-date="regularFrom">March 20, 2027</span>
   rentals: {
     plan: 7.99,
+    regular: 14.99,
+    regularFrom: '2027-03-20',
     trialDays: 30,
     // NOHM Autopilot, optional, per rental per month, for everyone (owner,
     // 2026-10-29: "Wait Nohm autopilot cost still ok"; server
@@ -59,6 +72,12 @@ var NOHM_PRICING = {
   document.querySelectorAll('[data-rental-year]').forEach(function (el) {
     var month = p.rentals[el.getAttribute('data-rental-year')];
     if (typeof month === 'number') el.textContent = '$' + (Math.round(month * 12 * 100) / 100).toFixed(2);
+  });
+  // A day, written out: '2027-03-20' → March 20, 2027 (a fixed date, never a countdown).
+  var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  document.querySelectorAll('[data-rental-date]').forEach(function (el) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(p.rentals[el.getAttribute('data-rental-date')] || ''));
+    if (m) el.textContent = MONTHS[Number(m[2]) - 1] + ' ' + Number(m[3]) + ', ' + m[1];
   });
   // A number of days, as a bare number: 30.
   document.querySelectorAll('[data-rental-days]').forEach(function (el) {

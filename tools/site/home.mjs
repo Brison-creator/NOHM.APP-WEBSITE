@@ -23,6 +23,11 @@ export const SOURCE = path.join(ROOT, 'landlords', 'index.html');
 export const TARGET = path.join(ROOT, 'index.html');
 
 const HOST = 'https://nohm.app';
+const PRICING = fs.readFileSync(path.join(ROOT, 'pricing.js'), 'utf8');
+const RENTALS = {
+  plan: Number(PRICING.match(/^\s*plan:\s*([\d.]+)/m)[1]),
+  regularFrom: PRICING.match(/^\s*regularFrom:\s*'(\d{4}-\d{2}-\d{2})'/m)[1],
+};
 const TITLE = 'NOHM: Landlord App for Rent, Leases &amp; Repairs';
 
 const LD = {
@@ -37,7 +42,16 @@ const LD = {
     {
       '@type': 'MobileApplication', '@id': `${HOST}/#app`, name: 'NOHM', operatingSystem: 'iOS, Android',
       applicationCategory: 'LifestyleApplication', url: `${HOST}/get/`, publisher: { '@id': `${HOST}/#org` },
-      offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+      // The download is free; the landlord plan is the price charged now,
+      // the founding price, good until the regular price starts (owner,
+      // 2026-12-15). Both from /pricing.js.
+      offers: [
+        { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+        {
+          '@type': 'Offer', name: 'NOHM landlord plan, a month, unlimited rentals', price: RENTALS.plan.toFixed(2), priceCurrency: 'USD',
+          priceValidUntil: RENTALS.regularFrom, url: `${HOST}/landlords/#cost`,
+        },
+      ],
       downloadUrl: ['https://apps.apple.com/us/app/nohm-app/id6761128513', 'https://play.google.com/store/apps/details?id=com.nohm.app'],
     },
   ],

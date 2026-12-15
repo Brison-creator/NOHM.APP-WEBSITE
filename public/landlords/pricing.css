@@ -7,6 +7,91 @@
   line-height: 1.55;
 }
 
+/* The plan card (owner, 2026-12-15): the founding price big, the regular
+   price struck through beside it with the line that says when it starts,
+   and "What you get" (owner: "add the features list as well what they
+   get"). Every line is something the app does. Full width in the fee grid;
+   the list beside the price on a computer. */
+.fees .fee--plan {
+  display: grid;
+  gap: 22px;
+  grid-column: 1 / -1;
+  border: 2px solid #356CA3;
+  background: #fff;
+}
+
+.fee--plan .price b + .per {
+  margin-left: -6px;
+  font-size: 22px;
+  font-weight: var(--weight-heading);
+  color: #393c41;
+}
+
+.fee--plan .price s {
+  font-size: 22px;
+}
+
+.fee--plan .until {
+  margin: 0 0 12px;
+  color: #356CA3;
+  font-size: 16px;
+  line-height: 1.4;
+  font-weight: var(--weight-ui-strong);
+}
+
+.fee--plan h4 {
+  margin: 0 0 6px;
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: var(--weight-heading);
+  letter-spacing: var(--tracking-title);
+  color: #171a20;
+}
+
+.gets {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.gets li {
+  position: relative;
+  padding: 9px 0 9px 28px;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.07);
+  color: #171a20;
+  font-size: 16px;
+  line-height: 1.4;
+  font-weight: var(--weight-body-strong);
+}
+
+.gets li:last-child {
+  border-bottom: 0;
+}
+
+.gets li::before {
+  content: "";
+  position: absolute;
+  left: 3px;
+  top: 14px;
+  width: 11px;
+  height: 5px;
+  border-left: 2px solid #356CA3;
+  border-bottom: 2px solid #356CA3;
+  transform: rotate(-45deg);
+}
+
+@media (min-width: 900px) {
+  .fees .fee--plan {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+    gap: 40px;
+    padding: 32px 32px;
+  }
+}
+
+/* The comparison (owner, 2026-12-15: "compare it to property manager per
+   home and the other top 3 with features"). A table on a computer, NOHM's
+   column in blue. On a phone and a tablet each row is a card: the feature,
+   then each company on its own line, so nothing scrolls sideways. */
 .compare {
   max-width: 1200px;
   margin: 0 auto;
@@ -17,6 +102,7 @@
   margin: 0 0 10px;
   font-family: var(--font-display);
   font-size: clamp(28px, 3vw, 40px);
+  line-height: 1.1;
   font-weight: var(--weight-heading);
   letter-spacing: var(--tracking-headline);
   word-spacing: var(--word-spacing-headline);
@@ -30,68 +116,160 @@
   line-height: 1.55;
 }
 
-.compare-scroll {
-  overflow-x: auto;
-  border: 1px solid #e2e3e4;
-  border-radius: 12px;
-  background: #fff;
-  -webkit-overflow-scrolling: touch;
-}
-
 .compare-table {
   width: 100%;
-  min-width: 700px;
-  border-collapse: collapse;
+  border-collapse: separate;
+  border-spacing: 0;
   text-align: left;
+  table-layout: fixed;
 }
 
 .compare-table th,
 .compare-table td {
-  padding: 16px 18px;
+  padding: 14px 14px;
   border-bottom: 1px solid #e6e7e9;
   vertical-align: top;
   font-size: 14px;
   line-height: 1.45;
+  color: #393c41;
 }
 
-.compare-table th {
+.compare-table thead th {
   background: #f4f4f4;
   color: #171a20;
-  font-weight: var(--weight-ui);
+  font-weight: var(--weight-ui-strong);
 }
 
-.compare-table tbody tr:last-child td {
-  border-bottom: 0;
+.compare-table thead th:first-child {
+  border-top-left-radius: 12px;
 }
 
-.compare-table td:first-child {
+.compare-table thead th:last-child {
+  border-top-right-radius: 12px;
+}
+
+.compare-table thead th.nohm {
+  background: #356CA3;
+  color: #fff;
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-weight: var(--weight-hero);
+  letter-spacing: var(--tracking-title);
+}
+
+.compare-table tbody th {
+  width: 15%;
   color: #171a20;
+  font-weight: var(--weight-ui-strong);
+}
+
+.compare-table td.nohm {
+  background: #eef4fa;
+  color: #171a20;
+  font-weight: var(--weight-body-strong);
+}
+
+.compare-table b {
+  color: #171a20;
+  font-weight: var(--weight-ui-strong);
+}
+
+.compare-table b.big {
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: var(--weight-heading);
+  letter-spacing: var(--tracking-title);
+}
+
+.compare-table td.nohm b.big {
+  color: #356CA3;
+}
+
+.compare-table s {
+  color: #6e6e73;
   font-weight: var(--weight-ui);
 }
 
-.compare-table .nohm-row td {
-  background: #f8fafc;
-}
-
-.compare small {
+.compare-table .cmp-note {
   display: block;
-  margin-top: 2px;
+  margin-top: 4px;
 }
 
-.compare small,
-.compare-sources {
-  color: #6e6e73;
-  font-size: 12px;
-  line-height: 1.5;
+.compare-table td.nohm .cmp-note {
+  color: #356CA3;
+  font-weight: var(--weight-ui-strong);
 }
 
 .compare-sources {
   margin: 12px 0 0;
+  color: #5c5e62;
+  font-size: 14px;
+  line-height: 1.5;
 }
 
 .compare-sources a {
-  color: #393c41;
+  color: #356CA3;
   text-underline-offset: 3px;
+}
+
+@media (max-width: 899px) {
+  .compare-table,
+  .compare-table tbody,
+  .compare-table tr,
+  .compare-table th,
+  .compare-table td {
+    display: block;
+    width: auto;
+  }
+
+  .compare-table thead {
+    display: none;
+  }
+
+  .compare-table tbody tr {
+    margin: 0 0 14px;
+    border: 1px solid #e2e3e4;
+    border-radius: 12px;
+    overflow: hidden;
+    background: #fff;
+  }
+
+  .compare-table tbody th {
+    width: auto;
+    padding: 12px 16px;
+    background: #f4f4f4;
+    border-bottom: 1px solid #e6e7e9;
+    font-family: var(--font-display);
+    font-size: 17px;
+    font-weight: var(--weight-heading);
+    letter-spacing: var(--tracking-title);
+  }
+
+  .compare-table td {
+    display: flow-root;
+    padding: 10px 16px 10px 124px;
+  }
+
+  /* The company's name in the left column; floated, so a two-line name
+     never runs into the next line. */
+  .compare-table td::before {
+    content: attr(data-label);
+    float: left;
+    width: 96px;
+    margin: 1px 0 0 -108px;
+    color: #5c5e62;
+    font-size: 13px;
+    line-height: 1.35;
+    font-weight: var(--weight-ui-strong);
+  }
+
+  .compare-table td.nohm::before {
+    color: #356CA3;
+  }
+
+  .compare-table tbody tr td:last-child {
+    border-bottom: 0;
+  }
 }
 
 .screening-tiers {
@@ -149,47 +327,6 @@
   font-weight: var(--weight-ui);
 }
 
-/* Phones: each company's row becomes a short card, so the price, the yearly
-   figure and the source with its date all show without a sideways scroll. */
-@media (max-width: 640px) {
-  .compare-table {
-    min-width: 0;
-  }
-
-  .compare-table thead {
-    display: none;
-  }
-
-  .compare-table,
-  .compare-table tbody,
-  .compare-table tr,
-  .compare-table td {
-    display: block;
-  }
-
-  .compare-table tr {
-    padding: 12px 0;
-    border-bottom: 1px solid #e6e7e9;
-  }
-
-  .compare-table tbody tr:last-child {
-    border-bottom: 0;
-  }
-
-  .compare-table td {
-    padding: 4px 18px;
-    border: 0;
-  }
-
-  .compare-table td[data-label]::before {
-    content: attr(data-label);
-    display: block;
-    color: #6e6e73;
-    font-size: 12px;
-    font-weight: var(--weight-ui);
-  }
-}
-
 @media (min-width: 900px) {
   .fees .fee-grid {
     grid-template-columns: repeat(4, 1fr);
@@ -198,9 +335,4 @@
   .screening-tiers {
     grid-template-columns: repeat(3, 1fr);
   }
-}
-
-.compare-table a {
-  color: #356CA3;
-  text-underline-offset: 3px;
 }

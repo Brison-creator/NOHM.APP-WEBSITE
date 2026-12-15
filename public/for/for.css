@@ -72,6 +72,12 @@ body { font-family: var(--font-text); -webkit-font-smoothing: antialiased; color
 .plan .name { margin: 0; font-size: 15px; font-weight: var(--weight-ui-strong); letter-spacing: 0.04em; text-transform: uppercase; color: #6e6e73; }
 .plan .price { margin: 10px 0 2px; font-family: var(--font-display); font-weight: var(--weight-hero); font-size: 52px; line-height: 1; letter-spacing: var(--tracking-headline); }
 .plan .price s { margin-right: 10px; font-size: 26px; color: #86868b; font-weight: var(--weight-heading); }
+/* The landlord plan's founding price (owner, 2026-12-15): $7.99/mo, the
+   regular $14.99 struck through after it, and the date it starts. */
+.plan .price .mo { font-size: 22px; font-weight: var(--weight-heading); letter-spacing: 0; color: #393c41; }
+.plan .price .mo + s { margin: 0 0 0 10px; }
+.plan .per.until { color: #356CA3; font-weight: var(--weight-ui-strong); }
+.sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 .plan .per { margin: 0 0 14px; font-size: 15px; color: #6e6e73; }
 .plan p { margin: 0; font-size: 16px; line-height: 1.55; color: #393c41; }
 .fine { margin: 18px auto 0; max-width: 760px; padding: 0 12px; text-align: center; font-size: 14px; line-height: 1.55; color: #6e6e73; }

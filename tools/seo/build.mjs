@@ -32,9 +32,20 @@ const HOST = 'https://nohm.app';
 // price as pricing.js renders it, with its typed fallback.
 const PLAN = fs.readFileSync(path.join(ROOT, 'pricing.js'), 'utf8').match(/^\s*plan:\s*(\d+(?:\.\d+)?)/m)[1];
 const PLAN_SPAN = `<span data-rental="plan">$${PLAN}</span>`;
+// The founding price (owner, 2026-12-15: "website price says 7.99 it needs to
+// say till the date and 14.99 crossed out"): PLAN until REGULAR_FROM, then
+// REGULAR, also from /pricing.js. A fixed date, never a countdown.
+const PRICING_JS = fs.readFileSync(path.join(ROOT, 'pricing.js'), 'utf8');
+const REGULAR = PRICING_JS.match(/^\s*regular:\s*(\d+(?:\.\d+)?)/m)[1];
+const REGULAR_FROM = PRICING_JS.match(/^\s*regularFrom:\s*'(\d{4})-(\d{2})-(\d{2})'/m);
+const FOUNDING_DAY = `${['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][Number(REGULAR_FROM[2]) - 1]} ${Number(REGULAR_FROM[3])}, ${REGULAR_FROM[1]}`;
+const REGULAR_SPAN = `<span data-rental="regular">$${REGULAR}</span>`;
+const FOUNDING_SPAN = `<span data-rental-date="regularFrom">${FOUNDING_DAY}</span>`;
+// "$7.99/month until March 20, 2027, then $14.99"
+const PLAN_UNTIL = `${PLAN_SPAN}/month until ${FOUNDING_SPAN}, then ${REGULAR_SPAN}`;
 // The landlord topic pages' lastmod in the sitemap: when their pricing or
 // their words last changed (2026-11-19: tenant screening is "coming soon").
-const LANDLORD_UPDATED = '2026-11-19';
+const LANDLORD_UPDATED = '2026-12-15';
 
 // ── The 15 services ───────────────────────────────────────────────
 // slug (as on /services and /book), the server's Trade.name, the /services
@@ -69,13 +80,13 @@ const QUOTES = {
 // ── Landlord topics ───────────────────────────────────────────────
 // Each says only what /landlords and /for/landlords say.
 // The ask at the foot of every landlord page.
-const PLAN_ASK = `${PLAN_SPAN}/month. Unlimited rentals. First month free.`;
+const PLAN_ASK = `${PLAN_UNTIL}. Unlimited rentals. First month free.`;
 
 const LANDLORD = [
   {
     slug: 'rent-collection',
     title: 'Online Rent Collection for Landlords | NOHM',
-    desc: `Collect rent online by bank transfer, straight to your own account. Autopay, reminders and late fees run themselves. $${PLAN} a month, first month free.`,
+    desc: `Collect rent online by bank transfer, straight to your own account. Autopay, reminders and late fees run themselves. $${PLAN} a month until ${FOUNDING_DAY}, first month free.`,
     h1: 'Collect rent online.',
     sub: 'Tenants pay by bank, straight to your account. Autopay, reminders and late fees run themselves.',
     img: ['renter', 1448, 1086, '50% 30%', 'A renter on his couch paying rent and sending a repair request from his phone'],
@@ -514,13 +525,13 @@ function landlordPage(t) {
   // account however many rentals, first month free, and the tenant's bank fee
   // unchanged. "Free" attaches to a landlord only as the first month; no
   // Founding Partner wording (the program is closed).
-  const PLAN_LEDE = `${PLAN_SPAN} a month per landlord account, for as many rentals as you add. First month free. Cancel any time.`;
+  const PLAN_LEDE = `${PLAN_SPAN} a month per landlord account until ${FOUNDING_SPAN}, then ${REGULAR_SPAN}, for as many rentals as you add. First month free. Cancel any time.`;
   if (t.price === 'rent' || t.price === 'books') {
     parts.push(section('One plan. Every rental.', `      <ul class="plans plans--2">
         <li class="plan plan--lead">
           <p class="name">Your plan</p>
           <p class="price">${PLAN_SPAN}</p>
-          <p class="per">a month, unlimited rentals</p>
+          <p class="per">a month, unlimited rentals. Founding price until ${FOUNDING_SPAN} &middot; then ${REGULAR_SPAN}/mo</p>
           <p>Rent collection and tracking, ledgers and financial records, payment reminders and financial reporting on every rental you add. Your first month is free.</p>
         </li>
         <li class="plan">
@@ -546,7 +557,7 @@ function landlordPage(t) {
         <li class="plan">
           <p class="name">Your plan</p>
           <p class="price">${PLAN_SPAN}</p>
-          <p class="per">a month, unlimited rentals</p>
+          <p class="per">a month, unlimited rentals. Founding price until ${FOUNDING_SPAN} &middot; then ${REGULAR_SPAN}/mo</p>
           <p>Rent collection and tracking, ledgers, reminders and reports. Your first month is free. Autopilot is on top, on the rentals you choose.</p>
         </li>
       </ul>
