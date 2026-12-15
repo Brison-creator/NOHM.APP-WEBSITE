@@ -41,8 +41,14 @@ const REGULAR_FROM = PRICING_JS.match(/^\s*regularFrom:\s*'(\d{4})-(\d{2})-(\d{2
 const FOUNDING_DAY = `${['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][Number(REGULAR_FROM[2]) - 1]} ${Number(REGULAR_FROM[3])}, ${REGULAR_FROM[1]}`;
 const REGULAR_SPAN = `<span data-rental="regular">$${REGULAR}</span>`;
 const FOUNDING_SPAN = `<span data-rental-date="regularFrom">${FOUNDING_DAY}</span>`;
-// "$7.99/month until March 20, 2027, then $14.99"
-const PLAN_UNTIL = `${PLAN_SPAN}/month until ${FOUNDING_SPAN}, then ${REGULAR_SPAN}`;
+// The founding price is a 24-month lock (owner, 2026-12-15): a landlord who
+// joins before March 20, 2027 keeps $7.99 a month for 24 months from the day
+// they join, then $14.99; anyone joining from March 20, 2027 pays $14.99.
+// "$7.99/month, locked for 24 months when you join before March 20, 2027 (then $14.99)"
+const LOCK = `locked for 24 months when you join before ${FOUNDING_SPAN}`;
+const PLAN_UNTIL = `${PLAN_SPAN}/month, ${LOCK} (then ${REGULAR_SPAN})`;
+// Said right under the price wherever it is shown big.
+const FOUNDING_LINE = `Founding price: join before ${FOUNDING_SPAN} and keep ${PLAN_SPAN}/mo for 24&nbsp;months. Then ${REGULAR_SPAN}/mo.`;
 // The landlord topic pages' lastmod in the sitemap: when their pricing or
 // their words last changed (2026-11-19: tenant screening is "coming soon").
 const LANDLORD_UPDATED = '2026-12-15';
@@ -86,7 +92,7 @@ const LANDLORD = [
   {
     slug: 'rent-collection',
     title: 'Online Rent Collection for Landlords | NOHM',
-    desc: `Collect rent online by bank transfer, straight to your own account. Autopay, reminders and late fees run themselves. $${PLAN} a month until ${FOUNDING_DAY}, first month free.`,
+    desc: `Rent by bank, straight to your account, with autopay, reminders and late fees. $${PLAN} a month, locked 24 months when you join before ${FOUNDING_DAY}.`,
     h1: 'Collect rent online.',
     sub: 'Tenants pay by bank, straight to your account. Autopay, reminders and late fees run themselves.',
     img: ['renter', 1448, 1086, '50% 30%', 'A renter on his couch paying rent and sending a repair request from his phone'],
@@ -525,13 +531,13 @@ function landlordPage(t) {
   // account however many rentals, first month free, and the tenant's bank fee
   // unchanged. "Free" attaches to a landlord only as the first month; no
   // Founding Partner wording (the program is closed).
-  const PLAN_LEDE = `${PLAN_SPAN} a month per landlord account until ${FOUNDING_SPAN}, then ${REGULAR_SPAN}, for as many rentals as you add. First month free. Cancel any time.`;
+  const PLAN_LEDE = `${PLAN_SPAN} a month per landlord account, ${LOCK} (then ${REGULAR_SPAN}), for as many rentals as you add. First month free. Cancel any time.`;
   if (t.price === 'rent' || t.price === 'books') {
     parts.push(section('One plan. Every rental.', `      <ul class="plans plans--2">
         <li class="plan plan--lead">
           <p class="name">Your plan</p>
           <p class="price">${PLAN_SPAN}</p>
-          <p class="per">a month, unlimited rentals. Founding price until ${FOUNDING_SPAN} &middot; then ${REGULAR_SPAN}/mo</p>
+          <p class="per">a month, unlimited rentals. ${FOUNDING_LINE}</p>
           <p>Rent collection and tracking, ledgers and financial records, payment reminders and financial reporting on every rental you add. Your first month is free.</p>
         </li>
         <li class="plan">
@@ -557,7 +563,7 @@ function landlordPage(t) {
         <li class="plan">
           <p class="name">Your plan</p>
           <p class="price">${PLAN_SPAN}</p>
-          <p class="per">a month, unlimited rentals. Founding price until ${FOUNDING_SPAN} &middot; then ${REGULAR_SPAN}/mo</p>
+          <p class="per">a month, unlimited rentals. ${FOUNDING_LINE}</p>
           <p>Rent collection and tracking, ledgers, reminders and reports. Your first month is free. Autopilot is on top, on the rentals you choose.</p>
         </li>
       </ul>

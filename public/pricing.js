@@ -32,13 +32,15 @@ var NOHM_PRICING = {
   //   <span data-rental-year="plan">$95.88</span>  twelve months of it
   //   <span data-rental-days="trialDays">30</span> the free days
   //   The founding price (owner, 2026-12-15: "website price says 7.99 it
-  //   needs to say till the date and 14.99 crossed out"): plan is the price
-  //   charged now, until regularFrom (March 20, 2027, the first day of
-  //   spring); regular is the plan's price from that day. The one place the
-  //   site shows a struck-through price, and always with the line that says
-  //   it is the regular price from March 20, 2027. No countdown, no "spots
-  //   left". On March 20, 2027 set plan to 14.99 and take the founding lines
-  //   off the pages.
+  //   needs to say till the date and 14.99 crossed out"), a 24-month lock: a
+  //   landlord who joins before regularFrom (March 20, 2027, the first day of
+  //   spring) keeps plan ($7.99) a month for 24 months from the day they join,
+  //   then pays regular ($14.99); anyone joining on or after regularFrom pays
+  //   regular. The one place the site shows a struck-through price, and always
+  //   with the line under it: "Founding price: join before March 20, 2027 and
+  //   keep $7.99/mo for 24 months. Then $14.99/mo." No countdown, no "spots
+  //   left". On March 20, 2027 the site's plan price becomes 14.99 (set plan to
+  //   14.99) and the founding lines come off the pages.
   //   <span data-rental="regular">$14.99</span>             from regularFrom
   //   <span data-rental-date="regularFrom">March 20, 2027</span>
   rentals: {

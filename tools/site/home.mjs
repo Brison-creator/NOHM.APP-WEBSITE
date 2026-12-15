@@ -43,8 +43,9 @@ const LD = {
       '@type': 'MobileApplication', '@id': `${HOST}/#app`, name: 'NOHM', operatingSystem: 'iOS, Android',
       applicationCategory: 'LifestyleApplication', url: `${HOST}/get/`, publisher: { '@id': `${HOST}/#org` },
       // The download is free; the landlord plan is the price charged now,
-      // the founding price, good until the regular price starts (owner,
-      // 2026-12-15). Both from /pricing.js.
+      // the founding price (owner, 2026-12-15: $7.99 a month for 24 months to
+      // a landlord who joins before March 20, 2027), offered until that day.
+      // Both from /pricing.js.
       offers: [
         { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
         {

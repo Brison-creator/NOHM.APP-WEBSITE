@@ -27,14 +27,18 @@ const PLAN = Number(pricing.match(/^\s*plan:\s*([\d.]+)/m)[1]);
 const PLAN_TEXT = `$${PLAN}`;
 const YEAR_TEXT = `$${(Math.round(PLAN * 12 * 100) / 100).toFixed(2)}`;
 // The founding price (owner, 2026-12-15: "website price says 7.99 it needs to
-// say till the date and 14.99 crossed out"): PLAN until March 20, 2027, then
-// REGULAR. The struck-through regular price is always beside the line that
-// says when it starts, and nothing counts down.
+// say till the date and 14.99 crossed out"), a 24-month lock: PLAN for 24
+// months to a landlord who joins before March 20, 2027, then REGULAR. The
+// struck-through regular price is always beside the line that says so, and
+// nothing counts down.
 const REGULAR = Number(pricing.match(/^\s*regular:\s*([\d.]+)/m)[1]);
 const D = '<span data-rental-date="regularFrom">March 20, 2027</span>';
 const R = '<span data-rental="regular">\\$14\\.99</span>';
 const P = '<span data-rental="plan">\\$7\\.99</span>';
-const UNTIL = `Founding price until ${D} &middot; then ${R}/mo`;
+// A 24-month lock (owner, 2026-12-15): join before March 20, 2027 and keep
+// $7.99 a month for 24 months from the day you join, then $14.99.
+const UNTIL = `Founding price: join before ${D} and keep ${P}/mo for 24&nbsp;months\\. Then ${R}/mo\\.`;
+const LOCK = `locked for 24 months when you join before ${D}`;
 // The card on file is charged for booked work, for NOHM Autopilot (the server
 // bills it to the rental card even when the plan was bought in a store) and,
 // on the web, for the plan. Never "charged only for".
@@ -128,7 +132,7 @@ test('/landlords, /for/landlords and /go/landlords say what the plan is, how it 
     assert.match(page, /cancel any time/i, name);
     assert.match(page, /billed by the App Store or Google Play when you (buy it )?in the app/i, name);
     assert.match(page, /(to|on) your card (when you buy it )?on the web/i, name);
-    assert.match(page, new RegExp(`one price(: | however many rentals you add: )${P} a month until ${D}, then ${R} a month`), name);
+    assert.match(page, new RegExp(`one price(: | however many rentals you add: )${P} a month, ${LOCK}, then ${R} a month`), name);
     assert.doesNotMatch(page, /never (pay )?more than <span data-rental="plan">\$7\.99<\/span> a month for (it|the plan), however/i, name);
     assert.match(page, /Financial Management on every rental: rent collection and tracking, ledgers and financial records, payment reminders and financial reporting/, name);
     // The card on file is still there, charged for booked work and (on the web) the plan.
@@ -168,8 +172,8 @@ test('"What does it cost?": the plan, the free month, cancel any time, and the u
     assert.ok(at > 0, name);
     const faq = page.slice(at, page.indexOf('</details>', at));
     assert.match(faq, /What does (NOHM|it) cost\?/, name);
-    assert.match(faq, new RegExp(`${P} a month per landlord account until ${D} \\(the founding price\\), then ${R} a month, for as many rentals as you add\\. Your first month is free, and you can cancel any time\\.`), name);
-    assert.match(faq, new RegExp(`<li>The plan: ${P} a month until ${D}, then ${R}, however many rentals\\.`), name);
+    assert.match(faq, new RegExp(`${P} a month per landlord account, ${LOCK} \\(the founding price\\), then ${R} a month, for as many rentals as you add\\. Your first month is free, and you can cancel any time\\.`), name);
+    assert.match(faq, new RegExp(`<li>The plan: ${P} a month, ${LOCK} \\(then ${R}\\), however many rentals\\.`), name);
     assert.match(faq, /<li>Your tenant&rsquo;s bank payment: <span data-(rental|price)="(achFee|ACH_RENT_FEE)">\$7<\/span> each time, paid by the tenant or covered by you\./, name);
     assert.match(faq, /<li>Applications: free\. Background and credit checks: paid by the applicant\.<\/li>/, name);
     assert.match(faq, /<li>NOHM Walkthrough: <span data-rental="walkthrough">\$79<\/span>, only if you order one\./, name);
@@ -196,7 +200,7 @@ test('the ad pages: the button says "Start your free month", and the sign-up tag
 });
 
 test('the role page and /landlords: "One plan. Every rental.", the plan card, and the vent box with no perk wording', () => {
-  assert.match(role, new RegExp(`<p class="sub">${P}/month until ${D}, then ${R}\\. Unlimited rentals\\. First month free\\.</p>`));
+  assert.match(role, new RegExp(`<p class="sub">${P}/month, ${LOCK} \\(then ${R}\\)\\. Unlimited rentals\\. First month free\\.</p>`));
   assert.match(role, new RegExp(`<p class="price">${P}<span class="mo">/mo</span> <s><span class="sr">Regular price </span>${R}</s></p>\\s*<p class="per until">${UNTIL}</p>`));
   assert.match(role, /<h2>One plan\.<br \/>Every rental\.<\/h2>/);
   assert.match(role, /<p class="name">Your plan<\/p>/);
@@ -209,7 +213,7 @@ test('the role page and /landlords: "One plan. Every rental.", the plan card, an
 });
 
 test('the landlord topic pages and every forms and guide page end on the plan, built from pricing.js', async () => {
-  const ASK = `<p><span data-rental="plan">${PLAN_TEXT}</span>/month until <span data-rental-date="regularFrom">March 20, 2027</span>, then <span data-rental="regular">$${REGULAR}</span>. Unlimited rentals. First month free.</p>`;
+  const ASK = `<p><span data-rental="plan">${PLAN_TEXT}</span>/month, locked for 24 months when you join before <span data-rental-date="regularFrom">March 20, 2027</span> (then <span data-rental="regular">$${REGULAR}</span>). Unlimited rentals. First month free.</p>`;
   for (const slug of ['rent-collection', 'tenant-screening', 'lease-signing', 'rental-listings', 'maintenance', 'accounting', 'autopilot']) {
     const page = await read(`landlords/${slug}/index.html`);
     assert.ok(page.includes(ASK), slug);
@@ -218,11 +222,11 @@ test('the landlord topic pages and every forms and guide page end on the plan, b
   for (const slug of ['rent-collection', 'accounting']) {
     const page = await read(`landlords/${slug}/index.html`);
     assert.match(page, /<h2>One plan\. Every rental\.<\/h2>/, slug);
-    assert.match(page, new RegExp(`<p class="lede">${P} a month per landlord account until ${D}, then ${R}, for as many rentals as you add\\. First month free\\. Cancel any time\\.</p>`), slug);
+    assert.match(page, new RegExp(`<p class="lede">${P} a month per landlord account, ${LOCK} \\(then ${R}\\), for as many rentals as you add\\. First month free\\. Cancel any time\\.</p>`), slug);
     assert.match(page, /<p class="name">Your tenant pays<\/p>/, slug);
     assert.match(page, /About \$5 of it is the bank processor&rsquo;s cost\. NOHM keeps about \$2\./, slug);
   }
-  assert.match(await read('landlords/rent-collection/index.html'), /<meta name="description" content="[^"]*\$7\.99 a month until March 20, 2027, first month free\./);
+  assert.match(await read('landlords/rent-collection/index.html'), /<meta name="description" content="[^"]*\$7\.99 a month, locked 24 months when you join before March 20, 2027\./);
   const autopilot = await read('landlords/autopilot/index.html');
   assert.match(autopilot, new RegExp(`<p class="name">Your plan</p>\\s*<p class="price">${P}</p>\\s*<p class="per">a month, unlimited rentals\\. ${UNTIL}</p>`));
   // Forms, guides and the hubs: the same ask.
@@ -291,7 +295,7 @@ test('the comparison: NOHM, a property manager and three apps, feature by featur
   const row = (name) => rows.find((m) => m[1] === name)[2];
   // NOHM's price: the founding price big, the regular price struck through
   // and explained beside it, from /pricing.js.
-  assert.match(row('Monthly price'), new RegExp(`<b class="big">${P}/mo</b> <s><span class="sr">Regular price </span>${R}</s><span class="cmp-note">${UNTIL}\\. First month free\\.</span>`));
+  assert.match(row('Monthly price'), new RegExp(`<b class="big">${P}/mo</b> <s><span class="sr">Regular price </span>${R}</s><span class="cmp-note">Join before ${D}: locked 24 months, then ${R}/mo\\. First month free\\.</span>`));
   // A property manager on a $1,450 rent: 8-12% is $116-$174, the leasing fee about 71%.
   assert.match(row('Monthly price'), /\$116&ndash;\$174\/mo<\/b><span class="cmp-note">8&ndash;12% of the rent, plus a leasing fee for each new tenant: about 71% of a month&rsquo;s rent on average, about \$1,024\./);
   assert.match(compare, /example rent of \$1,450 a month/);
@@ -320,7 +324,7 @@ test('the comparison: NOHM, a property manager and three apps, feature by featur
 // struck through, the line that says it starts March 20, 2027 is beside it,
 // so it reads as the price to come, not a made-up former price. A fixed date:
 // no countdown, no "only X left", no "hurry".
-test('the founding price: $7.99/mo until March 20, 2027, the struck-through $14.99 always explained, and no countdown', async () => {
+test('the founding price: $7.99/mo locked 24 months when you join before March 20, 2027, the struck-through $14.99 always explained, and no countdown', async () => {
   // The top of /landlords (and so the home page).
   assert.match(landlords, new RegExp(`<p class="plan-price"><b>${P}<small>/mo</small></b> <s><span class="sr">Regular price </span>${R}</s></p>\\s*<p class="plan-until">${UNTIL}</p>`));
   // "What you get", beside the plan's price.
@@ -337,7 +341,7 @@ test('the founding price: $7.99/mo until March 20, 2027, the struck-through $14.
     // Every struck-through price is the regular price, and the page says when it starts.
     for (const m of body.matchAll(/<s>([\s\S]*?)<\/s>/g)) {
       assert.equal(m[1], '<span class="sr">Regular price </span><span data-rental="regular">$14.99</span>', `${f}: a struck-through price`);
-      assert.ok(body.includes(`Founding price until <span data-rental-date="regularFrom">March 20, 2027</span> &middot; then <span data-rental="regular">$14.99</span>/mo`), `${f}: the struck-through price explained`);
+      assert.ok((body.includes('Founding price: join before <span data-rental-date="regularFrom">March 20, 2027</span> and keep <span data-rental="plan">$7.99</span>/mo for 24&nbsp;months. Then <span data-rental="regular">$14.99</span>/mo.') || body.includes('Join before <span data-rental-date="regularFrom">March 20, 2027</span>: locked 24 months, then <span data-rental="regular">$14.99</span>/mo.')), `${f}: the struck-through price explained`);
     }
     // $14.99 is never typed outside its span, and the date never counts down.
     for (const m of body.matchAll(/\$14\.99/g)) assert.ok(/data-rental="regular">$/.test(body.slice(Math.max(0, m.index - 24), m.index)), `${f}: a typed $14.99`);

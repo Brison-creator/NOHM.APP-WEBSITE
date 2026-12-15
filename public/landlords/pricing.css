@@ -336,3 +336,8 @@
     grid-template-columns: repeat(3, 1fr);
   }
 }
+
+/* The founding date never breaks across lines ("March 20, / 2027"). */
+[data-rental-date] {
+  white-space: nowrap;
+}
