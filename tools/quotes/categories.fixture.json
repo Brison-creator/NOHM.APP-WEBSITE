@@ -1,0 +1,2553 @@
+[
+ {
+  "key": "hvac_split",
+  "label": "HVAC system",
+  "description": "Central air conditioner or heat pump with indoor and outdoor equipment.",
+  "workflowFamily": "REPLACEMENT",
+  "eligibility": {
+   "question": "Are you replacing this item or system?",
+   "yesLabel": "Yes, I want to replace it",
+   "noLabel": "No, I need repair or diagnosis"
+  },
+  "preflightConfirmation": "I have 10–20 minutes and I’m ready to capture the project clearly.",
+  "questions": [
+   {
+    "key": "fuel_type",
+    "prompt": "What fuel does your system use?",
+    "type": "single_choice",
+    "required": true,
+    "options": [
+     {
+      "value": "electric_only",
+      "label": "Electric only"
+     },
+     {
+      "value": "natural_gas",
+      "label": "Natural gas"
+     },
+     {
+      "value": "propane",
+      "label": "Propane"
+     },
+     {
+      "value": "not_sure",
+      "label": "Not sure"
+     }
+    ]
+   },
+   {
+    "key": "thermostat_included",
+    "prompt": "Should the quote include a new thermostat?",
+    "type": "single_choice",
+    "required": true,
+    "options": [
+     {
+      "value": "yes",
+      "label": "Yes"
+     },
+     {
+      "value": "no",
+      "label": "No"
+     },
+     {
+      "value": "not_sure",
+      "label": "Not sure"
+     }
+    ]
+   }
+  ],
+  "upgrade": {
+   "question": "Would you also like quotes for a more efficient replacement?",
+   "supportingCopy": "Your base quote will cover a comparable replacement. Choose Yes if you also want contractors to price a higher-efficiency option."
+  },
+  "walkthrough": {
+   "photos": 8,
+   "videos": 2
+  }
+ },
+ {
+  "key": "hvac_package",
+  "label": "Packaged HVAC unit",
+  "description": "One combined heating and cooling cabinet on the ground, a pad, or the roof.",
+  "workflowFamily": "REPLACEMENT",
+  "eligibility": {
+   "question": "Are you replacing this item or system?",
+   "yesLabel": "Yes, I want to replace it",
+   "noLabel": "No, I need repair or diagnosis"
+  },
+  "preflightConfirmation": "I have 10–20 minutes and I’m ready to capture the project clearly.",
+  "questions": [
+   {
+    "key": "location",
+    "prompt": "Where is the unit?",
+    "type": "single_choice",
+    "required": true,
+    "options": [
+     {
+      "value": "ground",
+      "label": "Ground"
+     },
+     {
+      "value": "roof",
+      "label": "Roof"
+     },
+     {
+      "value": "raised_platform",
+      "label": "Raised platform"
+     }
+    ]
+   },
+   {
+    "key": "fuel_type",
+    "prompt": "What fuel does your system use?",
+    "type": "single_choice",
+    "required": true,
+    "options": [
+     {
+      "value": "electric",
+      "label": "Electric"
+     },
+     {
+      "value": "natural_gas",
+      "label": "Natural gas"
+     },
+     {
+      "value": "propane",
+      "label": "Propane"
+     },
+     {
+      "value": "not_sure",
+      "label": "Not sure"
+     }
+    ]
+   }
+  ],
+  "upgrade": {
+   "question": "Would you also like quotes for a more efficient replacement?",
+   "supportingCopy": "Your base quote will cover a comparable replacement. Choose Yes if you also want contractors to price a higher-efficiency option."
+  },
+  "walkthrough": {
+   "photos": 4,
+   "videos": 1
+  }
+ },
+ {
+  "key": "water_heater_tank",
+  "label": "Water heater",
+  "description": "Gas, propane, or electric tank water heater.",
+  "workflowFamily": "REPLACEMENT",
+  "eligibility": {
+   "question": "Are you replacing this item or system?",
+   "yesLabel": "Yes, I want to replace it",
+   "noLabel": "No, I need repair or diagnosis"
+  },
+  "preflightConfirmation": "I have 10–20 minutes and I’m ready to capture the project clearly.",
+  "questions": [
+   {
+    "key": "fuel_type",
+    "prompt": "What fuel does your water heater use?",
+    "type": "single_choice",
+    "required": true,
+    "options": [
+     {
+      "value": "electric",
+      "label": "Electric"
+     },
+     {
+      "value": "natural_gas",
+      "label": "Natural gas"
+     },
+     {
+      "value": "propane",
+      "label": "Propane"
+     },
+     {
+      "value": "not_sure",
+      "label": "Not sure"
+     }
+    ]
+   },
+   {
+    "key": "location",
+    "prompt": "Where is the water heater?",
+    "type": "single_choice",
+    "required": true,
+    "options": [
+     {
+      "value": "garage",
+      "label": "Garage"
+     },
+     {
+      "value": "closet",
+      "label": "Closet"
+     },
+     {
+      "value": "attic",
+      "label": "Attic"
+     },
+     {
+      "value": "basement",
+      "label": "Basement"
+     },
+     {
+      "value": "utility_room",
+      "label": "Utility room"
+     },
+     {
+      "value": "other",
+      "label": "Other"
+     }
+    ]
+   }
+  ],
+  "upgrade": {
+   "question": "Would you also like quotes for a more efficient replacement?",
+   "supportingCopy": "Your base quote will cover a comparable replacement. Choose Yes if you also want contractors to price a higher-efficiency option."
+  },
+  "walkthrough": {
+   "photos": 4,
+   "videos": 1
+  }
+ },
+ {
+  "key": "water_heater_tankless",
+  "label": "Tankless water heater",
+  "description": "Gas, propane, or electric tankless (on-demand) water heater.",
+  "workflowFamily": "REPLACEMENT",
+  "eligibility": {
+   "question": "Are you replacing this item or system?",
+   "yesLabel": "Yes, I want to replace it",
+   "noLabel": "No, I need repair or diagnosis"
+  },
+  "preflightConfirmation": "I have 10–20 minutes and I’m ready to capture the project clearly.",
+  "questions": [
+   {
+    "key": "fuel_type",
+    "prompt": "What fuel does your water heater use?",
+    "type": "single_choice",
+    "required": true,
+    "options": [
+     {
+      "value": "electric",
+      "label": "Electric"
+     },
+     {
+      "value": "natural_gas",
+      "label": "Natural gas"
+     },
+     {
+      "value": "propane",
+      "label": "Propane"
+     },
+     {
+      "value": "not_sure",
+      "label": "Not sure"
+     }
+    ]
+   },
+   {
+    "key": "location",
+    "prompt": "Is the water heater indoors or outdoors?",
+    "type": "single_choice",
+    "required": true,
+    "options": [
+     {
+      "value": "indoor",
+      "label": "Indoors"
+     },
+     {
+      "value": "outdoor",
+      "label": "Outdoors"
+     }
+    ]
+   },
+   {
+    "key": "unit_count",
+    "prompt": "How many tankless water heaters do you have?",
+    "type": "single_choice",
+    "required": true,
+    "options": [
+     {
+      "value": "1",
+      "label": "1"
+     },
+     {
+      "value": "2",
+      "label": "2"
+     },
+     {
+      "value": "3",
+      "label": "3"
+     },
+     {
+      "value": "4_or_more",
+      "label": "4 or more"
+     }
+    ]
+   }
+  ],
+  "upgrade": {
+   "question": "Would you also like quotes for a more efficient replacement?",
+   "supportingCopy": "Your base quote will cover a comparable replacement. Choose Yes if you also want contractors to price a higher-efficiency option."
+  },
+  "walkthrough": {
+   "photos": 4,
+   "videos": 1
+  }
+ },
+ {
+  "key": "electrical_panel",
+  "label": "Electrical panel",
+  "description": "Main electrical panel or service replacement.",
+  "workflowFamily": "REPLACEMENT",
+  "eligibility": {
+   "question": "Are you replacing this item or system?",
+   "yesLabel": "Yes, I want to replace it",
+   "noLabel": "No, I need repair or diagnosis"
+  },
+  "preflightConfirmation": "I have 10–20 minutes and I’m ready to capture the project clearly.",
+  "questions": [
+   {
+    "key": "location",
+    "prompt": "Where is the panel?",
+    "type": "single_choice",
+    "required": true,
+    "options": [
+     {
+      "value": "indoor",
+      "label": "Indoors"
+     },
+     {
+      "value": "outdoor",
+      "label": "Outdoors"
+     }
+    ]
+   },
+   {
+    "key": "current_service",
+    "prompt": "What size is your current service?",
+    "type": "single_choice",
+    "required": true,
+    "options": [
+     {
+      "value": "100a",
+      "label": "100A"
+     },
+     {
+      "value": "150a",
+      "label": "150A"
+     },
+     {
+      "value": "200a",
+      "label": "200A"
+     },
+     {
+      "value": "other",
+      "label": "Other"
+     },
+     {
+      "value": "not_sure",
+      "label": "Not sure"
+     }
+    ]
+   },
+   {
+    "key": "upgrade_requested",
+    "prompt": "Do you want to increase your service size?",
+    "type": "single_choice",
+    "required": true,
+    "options": [
+     {
+      "value": "yes",
+      "label": "Yes"
+     },
+     {
+      "value": "no",
+      "label": "No"
+     },
+     {
+      "value": "not_sure",
+      "label": "Not sure"
+     }
+    ]
+   },
+   {
+    "key": "service_entry",
+    "prompt": "How does power reach your home?",
+    "type": "single_choice",
+    "required": true,
+    "options": [
+     {
+      "value": "overhead",
+      "label": "Overhead wires from a pole"
+     },
+     {
+      "value": "underground",
+      "label": "Underground"
+     },
+     {
+      "value": "not_sure",
+      "label": "Not sure"
+     }
+    ]
+   }
+  ],
+  "upgrade": {
+   "question": "Would you also like quotes with future-ready capacity?",
+   "supportingCopy": "Your base quote will cover a comparable panel. Choose Yes if you also want contractors to price extra capacity for future needs, such as an EV charger, heat pump, or addition."
+  },
+  "walkthrough": {
+   "photos": 4,
+   "videos": 1
+  }
+ },
+ {
+  "key": "standby_generator",
+  "label": "Standby generator",
+  "description": "Home standby generator and automatic transfer switch.",
+  "workflowFamily": "REPLACEMENT",
+  "eligibility": {
+   "question": "Are you replacing this item or system?",
+   "yesLabel": "Yes, I want to replace it",
+   "noLabel": "No, I need repair or diagnosis"
+  },
+  "preflightConfirmation": "I have 10–20 minutes and I’m ready to capture the project clearly.",
+  "questions": [
+   {
+    "key": "fuel_type",
+    "prompt": "What fuel does (or will) the generator use?",
+    "type": "single_choice",
+    "required": true,
+    "options": [
+     {
+      "value": "natural_gas",
+      "label": "Natural gas"
+     },
+     {
+      "value": "propane",
+      "label": "Propane"
+     },
+     {
+      "value": "not_sure",
+      "label": "Not sure"
+     }
+    ]
+   },
+   {
+    "key": "coverage",
+    "prompt": "What should the generator power?",
+    "type": "single_choice",
+    "required": true,
+    "options": [
+     {
+      "value": "selected_circuits",
+      "label": "Selected circuits"
+     },
+     {
+      "value": "whole_home",
+      "label": "Whole home"
+     },
+     {
+      "value": "not_sure",
+      "label": "Not sure"
+     }
+    ]
+   },
+   {
+    "key": "existing_replacement",
+    "prompt": "Are you replacing an existing generator?",
+    "type": "single_choice",
+    "required": true,
+    "options": [
+     {
+      "value": "yes",
+      "label": "Yes"
+     },
+     {
+      "value": "no",
+      "label": "No"
+     }
+    ]
+   }
+  ],
+  "upgrade": {
+   "question": "Would you also like quotes for more whole-home capacity?",
+   "supportingCopy": "Your base quote will cover a comparable generator. Choose Yes if you also want contractors to price a larger system that can run more of your home."
+  },
+  "walkthrough": {
+   "photos": 4,
+   "videos": 1
+  }
+ },
+ {
+  "key": "roof_replacement",
+  "label": "Roof",
+  "description": "A new roof: shingles, metal, or tile.",
+  "workflowFamily": "REPLACEMENT",
+  "eligibility": {
+   "question": "Are you replacing this item or system?",
+   "yesLabel": "Yes, I want to replace it",
+   "noLabel": "No, I need repair or diagnosis"
+  },
+  "preflightConfirmation": "I have 10–20 minutes and I’m ready to capture the project clearly.",
+  "questions": [
+   {
+    "key": "current_material",
+    "prompt": "What is on your roof now?",
+    "type": "single_choice",
+    "required": true,
+    "options": [
+     {
+      "value": "asphalt_shingles",
+      "label": "Asphalt shingles"
+     },
+     {
+      "value": "metal",
+      "label": "Metal"
+     },
+     {
+      "value": "tile",
+      "label": "Tile"
+     },
+     {
+      "value": "flat_low_slope",
+      "label": "Flat or low slope"
+     },
+     {
+      "value": "not_sure",
+      "label": "Not sure"
+     }
+    ]
+   },
+   {
+    "key": "stories",
+    "prompt": "How many stories is your home?",
+    "type": "single_choice",
+    "required": true,
+    "options": [
+     {
+      "value": "one",
+      "label": "1 story"
+     },
+     {
+      "value": "two",
+      "label": "2 stories"
+     },
+     {
+      "value": "three_plus",
+      "label": "3 or more"
+     }
+    ]
+   },
+   {
+    "key": "layers",
+    "prompt": "How many layers of roofing are on it now?",
+    "type": "single_choice",
+    "required": true,
+    "options": [
+     {
+      "value": "one",
+      "label": "1 layer"
+     },
+     {
+      "value": "two_plus",
+      "label": "2 or more"
+     },
+     {
+      "value": "not_sure",
+      "label": "Not sure"
+     }
+    ]
+   },
+   {
+    "key": "leaking",
+    "prompt": "Is the roof leaking now?",
+    "type": "single_choice",
+    "required": true,
+    "options": [
+     {
+      "value": "yes",
+      "label": "Yes"
+     },
+     {
+      "value": "no",
+      "label": "No"
+     },
+     {
+      "value": "not_sure",
+      "label": "Not sure"
+     }
+    ]
+   }
+  ],
+  "upgrade": {
+   "question": "Would you also like quotes for upgraded shingles?",
+   "supportingCopy": "Your base quote will cover a comparable roof. Choose Yes if you also want pros to price a longer-lasting or impact-rated shingle."
+  },
+  "walkthrough": {
+   "photos": 3,
+   "videos": 1
+  }
+ },
+ {
+  "key": "windows",
+  "label": "Windows",
+  "description": "Replacement windows for your home.",
+  "workflowFamily": "REPLACEMENT",
+  "eligibility": {
+   "question": "Are you replacing this item or system?",
+   "yesLabel": "Yes, I want to replace it",
+   "noLabel": "No, I need repair or diagnosis"
+  },
+  "preflightConfirmation": "I have 10–20 minutes and I’m ready to capture the project clearly.",
+  "questions": [
+   {
+    "key": "window_count",
+    "prompt": "How many windows do you want replaced?",
+    "type": "single_choice",
+    "required": true,
+    "options": [
+     {
+      "value": "one_two",
+      "label": "1 or 2"
+     },
+     {
+      "value": "three_five",
+      "label": "3 to 5"
+     },
+     {
+      "value": "six_ten",
+      "label": "6 to 10"
+     },
+     {
+      "value": "eleven_twenty",
+      "label": "11 to 20"
+     },
+     {
+      "value": "over_twenty",
+      "label": "More than 20"
+     }
+    ]
+   },
+   {
+    "key": "frame_material",
+    "prompt": "What are the window frames made of now?",
+    "type": "single_choice",
+    "required": true,
+    "options": [
+     {
+      "value": "vinyl",
+      "label": "Vinyl"
+     },
+     {
+      "value": "wood",
+      "label": "Wood"
+     },
+     {
+      "value": "aluminum",
+      "label": "Aluminum"
+     },
+     {
+      "value": "fiberglass",
+      "label": "Fiberglass"
+     },
+     {
+      "value": "not_sure",
+      "label": "Not sure"
+     }
+    ]
+   },
+   {
+    "key": "highest_floor",
+    "prompt": "What is the highest floor with a window to replace?",
+    "type": "single_choice",
+    "required": true,
+    "options": [
+     {
+      "value": "first",
+      "label": "First floor"
+     },
+     {
+      "value": "second",
+      "label": "Second floor"
+     },
+     {
+      "value": "third_plus",
+      "label": "Third floor or higher"
+     }
+    ]
+   }
+  ],
+  "upgrade": {
+   "question": "Would you also like quotes for higher-efficiency windows?",
+   "supportingCopy": "Your base quote will cover comparable windows. Choose Yes if you also want pros to price windows that keep more heat and cold out."
+  },
+  "walkthrough": {
+   "photos": 3,
+   "videos": 1
+  }
+ },
+ {
+  "key": "exterior_doors",
+  "label": "Entry or patio doors",
+  "description": "Front, back, and patio or sliding doors.",
+  "workflowFamily": "REPLACEMENT",
+  "eligibility": {
+   "question": "Are you replacing this item or system?",
+   "yesLabel": "Yes, I want to replace it",
+   "noLabel": "No, I need repair or diagnosis"
+  },
+  "preflightConfirmation": "I have 10–20 minutes and I’m ready to capture the project clearly.",
+  "questions": [
+   {
+    "key": "door_count",
+    "prompt": "How many doors do you want replaced?",
+    "type": "single_choice",
+    "required": true,
+    "options": [
+     {
+      "value": "one",
+      "label": "1"
+     },
+     {
+      "value": "two",
+      "label": "2"
+     },
+     {
+      "value": "three_plus",
+      "label": "3 or more"
+     }
+    ]
+   },
+   {
+    "key": "door_type",
+    "prompt": "Which doors?",
+    "type": "single_choice",
+    "required": true,
+    "options": [
+     {
+      "value": "entry",
+      "label": "Front or back door"
+     },
+     {
+      "value": "patio",
+      "label": "Patio or sliding door"
+     },
+     {
+      "value": "both",
+      "label": "Both"
+     }
+    ]
+   },
+   {
+    "key": "material",
+    "prompt": "What kind of door do you want?",
+    "type": "single_choice",
+    "required": true,
+    "options": [
+     {
+      "value": "steel",
+      "label": "Steel"
+     },
+     {
+      "value": "fiberglass",
+      "label": "Fiberglass"
+     },
+     {
+      "value": "wood",
+      "label": "Wood"
+     },
+     {
+      "value": "glass_slider",
+      "label": "Glass slider"
+     },
+     {
+      "value": "not_sure",
+      "label": "Not sure"
+     }
+    ]
+   }
+  ],
+  "upgrade": {
+   "question": "Would you also like quotes for upgraded doors?",
+   "supportingCopy": "Your base quote will cover comparable doors. Choose Yes if you also want pros to price a sturdier or better-insulated door."
+  },
+  "walkthrough": {
+   "photos": 3,
+   "videos": 1
+  }
+ },
+ {
+  "key": "garage_door",
+  "label": "Garage door",
+  "description": "A new garage door, with or without a new opener.",
+  "workflowFamily": "REPLACEMENT",
+  "eligibility": {
+   "question": "Are you replacing this item or system?",
+   "yesLabel": "Yes, I want to replace it",
+   "noLabel": "No, I need repair or diagnosis"
+  },
+  "preflightConfirmation": "I have 10–20 minutes and I’m ready to capture the project clearly.",
+  "questions": [
+   {
+    "key": "door_count",
+    "prompt": "How many garage doors do you want replaced?",
+    "type": "single_choice",
+    "required": true,
+    "options": [
+     {
+      "value": "one",
+      "label": "1"
+     },
+     {
+      "value": "two",
+      "label": "2"
+     },
+     {
+      "value": "three_plus",
+      "label": "3 or more"
+     }
+    ]
+   },
+   {
+    "key": "door_size",
+    "prompt": "What size is the door?",
+    "type": "single_choice",
+    "required": true,
+    "options": [
+     {
+      "value": "single",
+      "label": "Single car"
+     },
+     {
+      "value": "double",
+      "label": "Double car"
+     },
+     {
+      "value": "not_sure",
+      "label": "Not sure"
+     }
+    ]
+   },
+   {
+    "key": "opener_included",
+    "prompt": "Should the quote include a new opener?",
+    "type": "single_choice",
+    "required": true,
+    "options": [
+     {
+      "value": "yes",
+      "label": "Yes"
+     },
+     {
+      "value": "no",
+      "label": "No"
+     },
+     {
+      "value": "not_sure",
+      "label": "Not sure"
+     }
+    ]
+   }
+  ],
+  "upgrade": {
+   "question": "Would you also like quotes for an insulated garage door?",
+   "supportingCopy": "Your base quote will cover a comparable door. Choose Yes if you also want pros to price an insulated door that keeps the garage warmer and quieter."
+  },
+  "walkthrough": {
+   "photos": 3,
+   "videos": 1
+  }
+ },
+ {
+  "key": "siding",
+  "label": "Siding",
+  "description": "New siding for part or all of your home.",
+  "workflowFamily": "REPLACEMENT",
+  "eligibility": {
+   "question": "Are you replacing this item or system?",
+   "yesLabel": "Yes, I want to replace it",
+   "noLabel": "No, I need repair or diagnosis"
+  },
+  "preflightConfirmation": "I have 10–20 minutes and I’m ready to capture the project clearly.",
+  "questions": [
+   {
+    "key": "current_material",
+    "prompt": "What siding is on your home now?",
+    "type": "single_choice",
+    "required": true,
+    "options": [
+     {
+      "value": "vinyl",
+      "label": "Vinyl"
+     },
+     {
+      "value": "wood",
+      "label": "Wood"
+     },
+     {
+      "value": "fiber_cement",
+      "label": "Fiber cement"
+     },
+     {
+      "value": "engineered_wood",
+      "label": "Engineered wood"
+     },
+     {
+      "value": "not_sure",
+      "label": "Not sure"
+     }
+    ]
+   },
+   {
+    "key": "scope",
+    "prompt": "How much siding needs replacing?",
+    "type": "single_choice",
+    "required": true,
+    "options": [
+     {
+      "value": "whole_house",
+      "label": "The whole house"
+     },
+     {
+      "value": "some_walls",
+      "label": "One or two walls"
+     },
+     {
+      "value": "spots",
+      "label": "Just a few spots"
+     }
+    ]
+   },
+   {
+    "key": "stories",
+    "prompt": "How many stories is your home?",
+    "type": "single_choice",
+    "required": true,
+    "options": [
+     {
+      "value": "one",
+      "label": "1 story"
+     },
+     {
+      "value": "two",
+      "label": "2 stories"
+     },
+     {
+      "value": "three_plus",
+      "label": "3 or more"
+     }
+    ]
+   }
+  ],
+  "upgrade": {
+   "question": "Would you also like quotes for upgraded siding?",
+   "supportingCopy": "Your base quote will cover comparable siding. Choose Yes if you also want pros to price a longer-lasting siding, like fiber cement."
+  },
+  "walkthrough": {
+   "photos": 3,
+   "videos": 1
+  }
+ },
+ {
+  "key": "fence",
+  "label": "Fence",
+  "description": "A new fence, or replace an old one.",
+  "workflowFamily": "PROJECT_SERVICE",
+  "eligibility": {
+   "question": "Is this a real project you want done in the next few months?",
+   "yesLabel": "Yes, I want quotes",
+   "noLabel": "No, I need a repair"
+  },
+  "preflightConfirmation": "I have about 10 minutes and I’m ready to show the project clearly.",
+  "questions": [
+   {
+    "key": "fence_length",
+    "prompt": "About how long is the fence? A guess is fine.",
+    "type": "single_choice",
+    "required": true,
+    "options": [
+     {
+      "value": "under_50_ft",
+      "label": "Under 50 feet"
+     },
+     {
+      "value": "50_to_100_ft",
+      "label": "50 to 100 feet"
+     },
+     {
+      "value": "100_to_200_ft",
+      "label": "100 to 200 feet"
+     },
+     {
+      "value": "over_200_ft",
+      "label": "Over 200 feet"
+     },
+     {
+      "value": "not_sure",
+      "label": "Not sure"
+     }
+    ]
+   },
+   {
+    "key": "material",
+    "prompt": "What kind of fence do you want?",
+    "type": "single_choice",
+    "required": true,
+    "options": [
+     {
+      "value": "wood",
+      "label": "Wood"
+     },
+     {
+      "value": "vinyl",
+      "label": "Vinyl"
+     },
+     {
+      "value": "chain_link",
+      "label": "Chain link"
+     },
+     {
+      "value": "metal",
+      "label": "Metal or aluminum"
+     },
+     {
+      "value": "not_sure",
+      "label": "Not sure"
+     }
+    ]
+   },
+   {
+    "key": "height",
+    "prompt": "How tall?",
+    "type": "single_choice",
+    "required": true,
+    "options": [
+     {
+      "value": "up_to_4_ft",
+      "label": "4 feet or less"
+     },
+     {
+      "value": "6_ft",
+      "label": "6 feet"
+     },
+     {
+      "value": "8_ft",
+      "label": "8 feet"
+     },
+     {
+      "value": "not_sure",
+      "label": "Not sure"
+     }
+    ]
+   },
+   {
+    "key": "old_fence",
+    "prompt": "Is there an old fence to take out?",
+    "type": "single_choice",
+    "required": true,
+    "options": [
+     {
+      "value": "yes",
+      "label": "Yes"
+     },
+     {
+      "value": "no",
+      "label": "No"
+     },
+     {
+      "value": "some",
+      "label": "Some of it"
+     }
+    ]
+   },
+   {
+    "key": "gates",
+    "prompt": "How many gates?",
+    "type": "single_choice",
+    "required": true,
+    "options": [
+     {
+      "value": "none",
+      "label": "None"
+     },
+     {
+      "value": "one",
+      "label": "1"
+     },
+     {
+      "value": "two_plus",
+      "label": "2 or more"
+     }
+    ]
+   }
+  ],
+  "upgrade": null,
+  "walkthrough": {
+   "photos": 3,
+   "videos": 1
+  }
+ },
+ {
+  "key": "deck_patio",
+  "label": "Deck or patio",
+  "description": "Build, replace, or repair a deck or patio.",
+  "workflowFamily": "PROJECT_SERVICE",
+  "eligibility": {
+   "question": "Is this a real project you want done in the next few months?",
+   "yesLabel": "Yes, I want quotes",
+   "noLabel": "No, I need a repair"
+  },
+  "preflightConfirmation": "I have about 10 minutes and I’m ready to show the project clearly.",
+  "questions": [
+   {
+    "key": "project_type",
+    "prompt": "What do you want done?",
+    "type": "single_choice",
+    "required": true,
+    "options": [
+     {
+      "value": "new_deck",
+      "label": "New deck"
+     },
+     {
+      "value": "replace_deck",
+      "label": "Replace a deck"
+     },
+     {
+      "value": "repair_deck",
+      "label": "Repair a deck"
+     },
+     {
+      "value": "new_patio",
+      "label": "New patio"
+     },
+     {
+      "value": "cover_pergola",
+      "label": "Patio cover or pergola"
+     }
+    ]
+   },
+   {
+    "key": "material",
+    "prompt": "What material do you want?",
+    "type": "single_choice",
+    "required": true,
+    "options": [
+     {
+      "value": "wood",
+      "label": "Wood"
+     },
+     {
+      "value": "composite",
+      "label": "Composite"
+     },
+     {
+      "value": "concrete",
+      "label": "Concrete"
+     },
+     {
+      "value": "pavers_stone",
+      "label": "Pavers or stone"
+     },
+     {
+      "value": "not_sure",
+      "label": "Not sure"
+     }
+    ]
+   },
+   {
+    "key": "size",
+    "prompt": "How big is it? A guess is fine.",
+    "type": "single_choice",
+    "required": true,
+    "options": [
+     {
+      "value": "small",
+      "label": "Small (under 150 sq ft)"
+     },
+     {
+      "value": "medium",
+      "label": "Medium (150 to 300 sq ft)"
+     },
+     {
+      "value": "large",
+      "label": "Large (over 300 sq ft)"
+     },
+     {
+      "value": "not_sure",
+      "label": "Not sure"
+     }
+    ]
+   },
+   {
+    "key": "height",
+    "prompt": "How high off the ground?",
+    "type": "single_choice",
+    "required": true,
+    "options": [
+     {
+      "value": "ground",
+      "label": "At ground level"
+     },
+     {
+      "value": "up_to_3_ft",
+      "label": "Up to 3 feet"
+     },
+     {
+      "value": "over_3_ft",
+      "label": "Higher than 3 feet"
+     }
+    ]
+   }
+  ],
+  "upgrade": null,
+  "walkthrough": {
+   "photos": 3,
+   "videos": 1
+  }
+ },
+ {
+  "key": "concrete",
+  "label": "Driveway, walkway or concrete",
+  "description": "Driveways, walkways, patios, and slabs.",
+  "workflowFamily": "PROJECT_SERVICE",
+  "eligibility": {
+   "question": "Is this a real project you want done in the next few months?",
+   "yesLabel": "Yes, I want quotes",
+   "noLabel": "No, I need a repair"
+  },
+  "preflightConfirmation": "I have about 10 minutes and I’m ready to show the project clearly.",
+  "questions": [
+   {
+    "key": "project_type",
+    "prompt": "What is the project?",
+    "type": "single_choice",
+    "required": true,
+    "options": [
+     {
+      "value": "driveway",
+      "label": "Driveway"
+     },
+     {
+      "value": "walkway",
+      "label": "Walkway or sidewalk"
+     },
+     {
+      "value": "patio",
+      "label": "Patio"
+     },
+     {
+      "value": "slab",
+      "label": "Slab or pad"
+     },
+     {
+      "value": "other",
+      "label": "Other"
+     }
+    ]
+   },
+   {
+    "key": "work_type",
+    "prompt": "What do you need?",
+    "type": "single_choice",
+    "required": true,
+    "options": [
+     {
+      "value": "new",
+      "label": "New concrete"
+     },
+     {
+      "value": "replace",
+      "label": "Replace old concrete"
+     },
+     {
+      "value": "repair",
+      "label": "Fix cracks or sunken spots"
+     }
+    ]
+   },
+   {
+    "key": "size",
+    "prompt": "How big is the area?",
+    "type": "single_choice",
+    "required": true,
+    "options": [
+     {
+      "value": "small",
+      "label": "Small, like a walkway or a pad"
+     },
+     {
+      "value": "medium",
+      "label": "Medium, like a patio or a 1-car driveway"
+     },
+     {
+      "value": "large",
+      "label": "Large, like a 2-car driveway or bigger"
+     },
+     {
+      "value": "not_sure",
+      "label": "Not sure"
+     }
+    ]
+   },
+   {
+    "key": "finish",
+    "prompt": "What finish do you want?",
+    "type": "single_choice",
+    "required": true,
+    "options": [
+     {
+      "value": "plain",
+      "label": "Plain"
+     },
+     {
+      "value": "decorative",
+      "label": "Stamped or colored"
+     },
+     {
+      "value": "not_sure",
+      "label": "Not sure"
+     }
+    ]
+   }
+  ],
+  "upgrade": null,
+  "walkthrough": {
+   "photos": 3,
+   "videos": 1
+  }
+ },
+ {
+  "key": "exterior_painting",
+  "label": "Exterior painting",
+  "description": "Paint the outside of your home.",
+  "workflowFamily": "PROJECT_SERVICE",
+  "eligibility": {
+   "question": "Is this a real project you want done in the next few months?",
+   "yesLabel": "Yes, I want quotes",
+   "noLabel": "No, I need a repair"
+  },
+  "preflightConfirmation": "I have about 10 minutes and I’m ready to show the project clearly.",
+  "questions": [
+   {
+    "key": "stories",
+    "prompt": "How many stories is your home?",
+    "type": "single_choice",
+    "required": true,
+    "options": [
+     {
+      "value": "one",
+      "label": "1 story"
+     },
+     {
+      "value": "two",
+      "label": "2 stories"
+     },
+     {
+      "value": "three_plus",
+      "label": "3 or more"
+     }
+    ]
+   },
+   {
+    "key": "surface",
+    "prompt": "What will be painted?",
+    "type": "single_choice",
+    "required": true,
+    "options": [
+     {
+      "value": "siding",
+      "label": "Siding"
+     },
+     {
+      "value": "brick",
+      "label": "Brick"
+     },
+     {
+      "value": "stucco",
+      "label": "Stucco"
+     },
+     {
+      "value": "trim_only",
+      "label": "Trim and doors only"
+     },
+     {
+      "value": "not_sure",
+      "label": "Not sure"
+     }
+    ]
+   },
+   {
+    "key": "scope",
+    "prompt": "How much of the outside?",
+    "type": "single_choice",
+    "required": true,
+    "options": [
+     {
+      "value": "whole_house",
+      "label": "The whole house"
+     },
+     {
+      "value": "some_walls",
+      "label": "Some walls"
+     },
+     {
+      "value": "trim_doors",
+      "label": "Trim and doors only"
+     }
+    ]
+   },
+   {
+    "key": "color_change",
+    "prompt": "Are you changing colors?",
+    "type": "single_choice",
+    "required": true,
+    "options": [
+     {
+      "value": "yes",
+      "label": "Yes"
+     },
+     {
+      "value": "no",
+      "label": "No"
+     },
+     {
+      "value": "not_sure",
+      "label": "Not sure"
+     }
+    ]
+   }
+  ],
+  "upgrade": null,
+  "walkthrough": {
+   "photos": 3,
+   "videos": 1
+  }
+ },
+ {
+  "key": "interior_painting",
+  "label": "Interior painting",
+  "description": "Paint rooms, ceilings, and trim.",
+  "workflowFamily": "PROJECT_SERVICE",
+  "eligibility": {
+   "question": "Is this a real project you want done in the next few months?",
+   "yesLabel": "Yes, I want quotes",
+   "noLabel": "No, I need a repair"
+  },
+  "preflightConfirmation": "I have about 10 minutes and I’m ready to show the project clearly.",
+  "questions": [
+   {
+    "key": "room_count",
+    "prompt": "How many rooms?",
+    "type": "single_choice",
+    "required": true,
+    "options": [
+     {
+      "value": "one",
+      "label": "1 room"
+     },
+     {
+      "value": "two_three",
+      "label": "2 or 3 rooms"
+     },
+     {
+      "value": "four_six",
+      "label": "4 to 6 rooms"
+     },
+     {
+      "value": "whole_house",
+      "label": "The whole house"
+     }
+    ]
+   },
+   {
+    "key": "surfaces",
+    "prompt": "What should be painted?",
+    "type": "single_choice",
+    "required": true,
+    "options": [
+     {
+      "value": "walls",
+      "label": "Walls only"
+     },
+     {
+      "value": "walls_ceilings",
+      "label": "Walls and ceilings"
+     },
+     {
+      "value": "walls_ceilings_trim",
+      "label": "Walls, ceilings, and trim"
+     }
+    ]
+   },
+   {
+    "key": "ceiling_height",
+    "prompt": "How tall are the ceilings?",
+    "type": "single_choice",
+    "required": true,
+    "options": [
+     {
+      "value": "standard",
+      "label": "Standard (8 to 9 feet)"
+     },
+     {
+      "value": "tall",
+      "label": "Tall or vaulted"
+     },
+     {
+      "value": "not_sure",
+      "label": "Not sure"
+     }
+    ]
+   },
+   {
+    "key": "wall_repair",
+    "prompt": "Do the walls need patching first?",
+    "type": "single_choice",
+    "required": true,
+    "options": [
+     {
+      "value": "yes",
+      "label": "Yes"
+     },
+     {
+      "value": "no",
+      "label": "No"
+     },
+     {
+      "value": "not_sure",
+      "label": "Not sure"
+     }
+    ]
+   }
+  ],
+  "upgrade": null,
+  "walkthrough": {
+   "photos": 2,
+   "videos": 1
+  }
+ },
+ {
+  "key": "flooring",
+  "label": "Flooring",
+  "description": "New hardwood, laminate, vinyl, tile, or carpet.",
+  "workflowFamily": "PROJECT_SERVICE",
+  "eligibility": {
+   "question": "Is this a real project you want done in the next few months?",
+   "yesLabel": "Yes, I want quotes",
+   "noLabel": "No, I need a repair"
+  },
+  "preflightConfirmation": "I have about 10 minutes and I’m ready to show the project clearly.",
+  "questions": [
+   {
+    "key": "material",
+    "prompt": "What floor do you want?",
+    "type": "single_choice",
+    "required": true,
+    "options": [
+     {
+      "value": "hardwood",
+      "label": "Hardwood"
+     },
+     {
+      "value": "laminate",
+      "label": "Laminate"
+     },
+     {
+      "value": "vinyl_plank",
+      "label": "Vinyl plank"
+     },
+     {
+      "value": "tile",
+      "label": "Tile"
+     },
+     {
+      "value": "carpet",
+      "label": "Carpet"
+     },
+     {
+      "value": "not_sure",
+      "label": "Not sure"
+     }
+    ]
+   },
+   {
+    "key": "size",
+    "prompt": "How much floor?",
+    "type": "single_choice",
+    "required": true,
+    "options": [
+     {
+      "value": "one_room",
+      "label": "One room"
+     },
+     {
+      "value": "few_rooms",
+      "label": "A few rooms"
+     },
+     {
+      "value": "most_of_house",
+      "label": "Most of the house"
+     },
+     {
+      "value": "not_sure",
+      "label": "Not sure"
+     }
+    ]
+   },
+   {
+    "key": "current_floor",
+    "prompt": "What is on the floor now?",
+    "type": "single_choice",
+    "required": true,
+    "options": [
+     {
+      "value": "carpet",
+      "label": "Carpet"
+     },
+     {
+      "value": "hardwood",
+      "label": "Hardwood"
+     },
+     {
+      "value": "tile",
+      "label": "Tile"
+     },
+     {
+      "value": "vinyl_laminate",
+      "label": "Vinyl or laminate"
+     },
+     {
+      "value": "bare",
+      "label": "Bare concrete or plywood"
+     }
+    ]
+   },
+   {
+    "key": "stairs",
+    "prompt": "Are there stairs to cover too?",
+    "type": "single_choice",
+    "required": true,
+    "options": [
+     {
+      "value": "yes",
+      "label": "Yes"
+     },
+     {
+      "value": "no",
+      "label": "No"
+     },
+     {
+      "value": "not_sure",
+      "label": "Not sure"
+     }
+    ]
+   }
+  ],
+  "upgrade": null,
+  "walkthrough": {
+   "photos": 2,
+   "videos": 1
+  }
+ },
+ {
+  "key": "kitchen_remodel",
+  "label": "Kitchen remodel",
+  "description": "Cabinets, counters, or a full kitchen remodel.",
+  "workflowFamily": "PROJECT_SERVICE",
+  "eligibility": {
+   "question": "Is this a real project you want done in the next few months?",
+   "yesLabel": "Yes, I want quotes",
+   "noLabel": "No, I need a repair"
+  },
+  "preflightConfirmation": "I have about 10 minutes and I’m ready to show the project clearly.",
+  "questions": [
+   {
+    "key": "scope",
+    "prompt": "How big is the project?",
+    "type": "single_choice",
+    "required": true,
+    "options": [
+     {
+      "value": "full",
+      "label": "Full remodel"
+     },
+     {
+      "value": "cabinets_counters",
+      "label": "Cabinets and counters"
+     },
+     {
+      "value": "counters",
+      "label": "Counters only"
+     },
+     {
+      "value": "refresh",
+      "label": "Refresh and update"
+     }
+    ]
+   },
+   {
+    "key": "layout_change",
+    "prompt": "Will you move walls, plumbing, or appliances?",
+    "type": "single_choice",
+    "required": true,
+    "options": [
+     {
+      "value": "yes",
+      "label": "Yes"
+     },
+     {
+      "value": "no",
+      "label": "No"
+     },
+     {
+      "value": "not_sure",
+      "label": "Not sure"
+     }
+    ]
+   },
+   {
+    "key": "kitchen_size",
+    "prompt": "How big is the kitchen?",
+    "type": "single_choice",
+    "required": true,
+    "options": [
+     {
+      "value": "small",
+      "label": "Small"
+     },
+     {
+      "value": "medium",
+      "label": "Medium"
+     },
+     {
+      "value": "large",
+      "label": "Large"
+     }
+    ]
+   },
+   {
+    "key": "appliances",
+    "prompt": "Are new appliances part of it?",
+    "type": "single_choice",
+    "required": true,
+    "options": [
+     {
+      "value": "yes",
+      "label": "Yes"
+     },
+     {
+      "value": "no",
+      "label": "No"
+     },
+     {
+      "value": "not_sure",
+      "label": "Not sure"
+     }
+    ]
+   }
+  ],
+  "upgrade": null,
+  "walkthrough": {
+   "photos": 2,
+   "videos": 1
+  }
+ },
+ {
+  "key": "bathroom_remodel",
+  "label": "Bathroom remodel",
+  "description": "Showers, tubs, vanities, or a full bathroom remodel.",
+  "workflowFamily": "PROJECT_SERVICE",
+  "eligibility": {
+   "question": "Is this a real project you want done in the next few months?",
+   "yesLabel": "Yes, I want quotes",
+   "noLabel": "No, I need a repair"
+  },
+  "preflightConfirmation": "I have about 10 minutes and I’m ready to show the project clearly.",
+  "questions": [
+   {
+    "key": "bathroom_type",
+    "prompt": "Which bathroom?",
+    "type": "single_choice",
+    "required": true,
+    "options": [
+     {
+      "value": "full",
+      "label": "Full bath"
+     },
+     {
+      "value": "half",
+      "label": "Half bath"
+     },
+     {
+      "value": "main",
+      "label": "Main bedroom bath"
+     }
+    ]
+   },
+   {
+    "key": "scope",
+    "prompt": "How big is the project?",
+    "type": "single_choice",
+    "required": true,
+    "options": [
+     {
+      "value": "full",
+      "label": "Full remodel"
+     },
+     {
+      "value": "shower_tub",
+      "label": "Shower or tub only"
+     },
+     {
+      "value": "vanity_fixtures",
+      "label": "Vanity and fixtures"
+     },
+     {
+      "value": "refresh",
+      "label": "Refresh and update"
+     }
+    ]
+   },
+   {
+    "key": "tub_to_shower",
+    "prompt": "Do you want to change a tub to a shower?",
+    "type": "single_choice",
+    "required": true,
+    "options": [
+     {
+      "value": "yes",
+      "label": "Yes"
+     },
+     {
+      "value": "no",
+      "label": "No"
+     },
+     {
+      "value": "not_sure",
+      "label": "Not sure"
+     }
+    ]
+   },
+   {
+    "key": "accessibility",
+    "prompt": "Do you want grab bars or a step-free shower?",
+    "type": "single_choice",
+    "required": true,
+    "options": [
+     {
+      "value": "yes",
+      "label": "Yes"
+     },
+     {
+      "value": "no",
+      "label": "No"
+     },
+     {
+      "value": "not_sure",
+      "label": "Not sure"
+     }
+    ]
+   }
+  ],
+  "upgrade": null,
+  "walkthrough": {
+   "photos": 2,
+   "videos": 1
+  }
+ },
+ {
+  "key": "gutters",
+  "label": "Gutters",
+  "description": "New gutters, downspouts, or gutter guards.",
+  "workflowFamily": "PROJECT_SERVICE",
+  "eligibility": {
+   "question": "Is this a real project you want done in the next few months?",
+   "yesLabel": "Yes, I want quotes",
+   "noLabel": "No, I need a repair"
+  },
+  "preflightConfirmation": "I have about 10 minutes and I’m ready to show the project clearly.",
+  "questions": [
+   {
+    "key": "project_type",
+    "prompt": "What do you need?",
+    "type": "single_choice",
+    "required": true,
+    "options": [
+     {
+      "value": "new",
+      "label": "New gutters"
+     },
+     {
+      "value": "replace",
+      "label": "Replace old gutters"
+     },
+     {
+      "value": "guards",
+      "label": "Gutter guards"
+     },
+     {
+      "value": "repair",
+      "label": "Repairs"
+     }
+    ]
+   },
+   {
+    "key": "stories",
+    "prompt": "How many stories is your home?",
+    "type": "single_choice",
+    "required": true,
+    "options": [
+     {
+      "value": "one",
+      "label": "1 story"
+     },
+     {
+      "value": "two",
+      "label": "2 stories"
+     },
+     {
+      "value": "three_plus",
+      "label": "3 or more"
+     }
+    ]
+   },
+   {
+    "key": "material",
+    "prompt": "What kind of gutters?",
+    "type": "single_choice",
+    "required": true,
+    "options": [
+     {
+      "value": "aluminum",
+      "label": "Seamless aluminum"
+     },
+     {
+      "value": "copper",
+      "label": "Copper"
+     },
+     {
+      "value": "vinyl",
+      "label": "Vinyl"
+     },
+     {
+      "value": "not_sure",
+      "label": "Not sure"
+     }
+    ]
+   }
+  ],
+  "upgrade": null,
+  "walkthrough": {
+   "photos": 3,
+   "videos": 1
+  }
+ },
+ {
+  "key": "insulation",
+  "label": "Insulation",
+  "description": "Attic, wall, or crawlspace insulation.",
+  "workflowFamily": "PROJECT_SERVICE",
+  "eligibility": {
+   "question": "Is this a real project you want done in the next few months?",
+   "yesLabel": "Yes, I want quotes",
+   "noLabel": "No, I need a repair"
+  },
+  "preflightConfirmation": "I have about 10 minutes and I’m ready to show the project clearly.",
+  "questions": [
+   {
+    "key": "area",
+    "prompt": "Where do you want insulation?",
+    "type": "single_choice",
+    "required": true,
+    "options": [
+     {
+      "value": "attic",
+      "label": "Attic"
+     },
+     {
+      "value": "walls",
+      "label": "Walls"
+     },
+     {
+      "value": "crawlspace_basement",
+      "label": "Crawlspace or basement"
+     },
+     {
+      "value": "garage",
+      "label": "Garage"
+     },
+     {
+      "value": "not_sure",
+      "label": "Not sure"
+     }
+    ]
+   },
+   {
+    "key": "insulation_type",
+    "prompt": "What kind?",
+    "type": "single_choice",
+    "required": true,
+    "options": [
+     {
+      "value": "blown_in",
+      "label": "Blown-in"
+     },
+     {
+      "value": "rolls",
+      "label": "Rolls"
+     },
+     {
+      "value": "spray_foam",
+      "label": "Spray foam"
+     },
+     {
+      "value": "not_sure",
+      "label": "Not sure"
+     }
+    ]
+   },
+   {
+    "key": "remove_old",
+    "prompt": "Should the old insulation be removed?",
+    "type": "single_choice",
+    "required": true,
+    "options": [
+     {
+      "value": "yes",
+      "label": "Yes"
+     },
+     {
+      "value": "no",
+      "label": "No"
+     },
+     {
+      "value": "not_sure",
+      "label": "Not sure"
+     }
+    ]
+   },
+   {
+    "key": "reason",
+    "prompt": "Why now?",
+    "type": "single_choice",
+    "required": true,
+    "options": [
+     {
+      "value": "comfort",
+      "label": "Rooms too hot or cold"
+     },
+     {
+      "value": "bills",
+      "label": "High energy bills"
+     },
+     {
+      "value": "damage",
+      "label": "Damage or pests"
+     },
+     {
+      "value": "not_sure",
+      "label": "Not sure"
+     }
+    ]
+   }
+  ],
+  "upgrade": null,
+  "walkthrough": {
+   "photos": 3,
+   "videos": 1
+  }
+ },
+ {
+  "key": "foundation_repair",
+  "label": "Foundation repair",
+  "description": "Cracks, settling, or uneven floors.",
+  "workflowFamily": "PROJECT_SERVICE",
+  "eligibility": {
+   "question": "Is this a real project you want done in the next few months?",
+   "yesLabel": "Yes, I want quotes",
+   "noLabel": "No, I need a repair"
+  },
+  "preflightConfirmation": "I have about 10 minutes and I’m ready to show the project clearly.",
+  "questions": [
+   {
+    "key": "problem",
+    "prompt": "What are you seeing?",
+    "type": "single_choice",
+    "required": true,
+    "options": [
+     {
+      "value": "cracks",
+      "label": "Cracks in walls or floors"
+     },
+     {
+      "value": "sticking",
+      "label": "Doors or windows that stick"
+     },
+     {
+      "value": "sloping",
+      "label": "Uneven or sloping floors"
+     },
+     {
+      "value": "water",
+      "label": "Water in the basement or crawlspace"
+     },
+     {
+      "value": "not_sure",
+      "label": "Not sure"
+     }
+    ]
+   },
+   {
+    "key": "foundation_type",
+    "prompt": "What kind of foundation?",
+    "type": "single_choice",
+    "required": true,
+    "options": [
+     {
+      "value": "slab",
+      "label": "Slab"
+     },
+     {
+      "value": "crawlspace",
+      "label": "Crawlspace"
+     },
+     {
+      "value": "basement",
+      "label": "Basement"
+     },
+     {
+      "value": "not_sure",
+      "label": "Not sure"
+     }
+    ]
+   },
+   {
+    "key": "engineer",
+    "prompt": "Has an engineer looked at it?",
+    "type": "single_choice",
+    "required": true,
+    "options": [
+     {
+      "value": "yes",
+      "label": "Yes"
+     },
+     {
+      "value": "no",
+      "label": "No"
+     }
+    ]
+   }
+  ],
+  "upgrade": null,
+  "walkthrough": {
+   "photos": 3,
+   "videos": 1
+  }
+ },
+ {
+  "key": "repipe",
+  "label": "Repiping",
+  "description": "Replace old water pipes in your home.",
+  "workflowFamily": "PROJECT_SERVICE",
+  "eligibility": {
+   "question": "Is this a real project you want done in the next few months?",
+   "yesLabel": "Yes, I want quotes",
+   "noLabel": "No, I need a repair"
+  },
+  "preflightConfirmation": "I have about 10 minutes and I’m ready to show the project clearly.",
+  "questions": [
+   {
+    "key": "pipe_material",
+    "prompt": "What are your pipes made of now?",
+    "type": "single_choice",
+    "required": true,
+    "options": [
+     {
+      "value": "galvanized",
+      "label": "Galvanized steel"
+     },
+     {
+      "value": "polybutylene",
+      "label": "Gray plastic (polybutylene)"
+     },
+     {
+      "value": "copper",
+      "label": "Copper"
+     },
+     {
+      "value": "not_sure",
+      "label": "Not sure"
+     }
+    ]
+   },
+   {
+    "key": "bathrooms",
+    "prompt": "How many bathrooms?",
+    "type": "single_choice",
+    "required": true,
+    "options": [
+     {
+      "value": "one",
+      "label": "1"
+     },
+     {
+      "value": "two",
+      "label": "2"
+     },
+     {
+      "value": "three_plus",
+      "label": "3 or more"
+     }
+    ]
+   },
+   {
+    "key": "stories",
+    "prompt": "How many stories is your home?",
+    "type": "single_choice",
+    "required": true,
+    "options": [
+     {
+      "value": "one",
+      "label": "1 story"
+     },
+     {
+      "value": "two",
+      "label": "2 stories"
+     },
+     {
+      "value": "three_plus",
+      "label": "3 or more"
+     }
+    ]
+   },
+   {
+    "key": "foundation_type",
+    "prompt": "What is under your home?",
+    "type": "single_choice",
+    "required": true,
+    "options": [
+     {
+      "value": "slab",
+      "label": "Slab"
+     },
+     {
+      "value": "crawlspace",
+      "label": "Crawlspace"
+     },
+     {
+      "value": "basement",
+      "label": "Basement"
+     },
+     {
+      "value": "not_sure",
+      "label": "Not sure"
+     }
+    ]
+   }
+  ],
+  "upgrade": null,
+  "walkthrough": {
+   "photos": 3,
+   "videos": 1
+  }
+ },
+ {
+  "key": "sewer_line",
+  "label": "Sewer or main water line",
+  "description": "Repair or replace a sewer or main water line.",
+  "workflowFamily": "PROJECT_SERVICE",
+  "eligibility": {
+   "question": "Is this a real project you want done in the next few months?",
+   "yesLabel": "Yes, I want quotes",
+   "noLabel": "No, I need a repair"
+  },
+  "preflightConfirmation": "I have about 10 minutes and I’m ready to show the project clearly.",
+  "questions": [
+   {
+    "key": "line_type",
+    "prompt": "Which line?",
+    "type": "single_choice",
+    "required": true,
+    "options": [
+     {
+      "value": "sewer",
+      "label": "Sewer line"
+     },
+     {
+      "value": "water_main",
+      "label": "Main water line"
+     },
+     {
+      "value": "not_sure",
+      "label": "Not sure"
+     }
+    ]
+   },
+   {
+    "key": "problem",
+    "prompt": "What is happening?",
+    "type": "single_choice",
+    "required": true,
+    "options": [
+     {
+      "value": "backups",
+      "label": "Backups or slow drains"
+     },
+     {
+      "value": "wet_spots",
+      "label": "Leak or wet spots in the yard"
+     },
+     {
+      "value": "low_pressure",
+      "label": "Low water pressure"
+     },
+     {
+      "value": "old_pipe",
+      "label": "Old pipe"
+     },
+     {
+      "value": "not_sure",
+      "label": "Not sure"
+     }
+    ]
+   },
+   {
+    "key": "camera_inspected",
+    "prompt": "Has a camera been run through the line?",
+    "type": "single_choice",
+    "required": true,
+    "options": [
+     {
+      "value": "yes",
+      "label": "Yes"
+     },
+     {
+      "value": "no",
+      "label": "No"
+     },
+     {
+      "value": "not_sure",
+      "label": "Not sure"
+     }
+    ]
+   },
+   {
+    "key": "surface",
+    "prompt": "What is over the line?",
+    "type": "single_choice",
+    "required": true,
+    "options": [
+     {
+      "value": "grass_dirt",
+      "label": "Grass or dirt"
+     },
+     {
+      "value": "concrete",
+      "label": "Driveway or concrete"
+     },
+     {
+      "value": "not_sure",
+      "label": "Not sure"
+     }
+    ]
+   }
+  ],
+  "upgrade": null,
+  "walkthrough": {
+   "photos": 3,
+   "videos": 1
+  }
+ },
+ {
+  "key": "tree_removal",
+  "label": "Tree removal",
+  "description": "Take down one or more trees, with stump grinding.",
+  "workflowFamily": "PROJECT_SERVICE",
+  "eligibility": {
+   "question": "Is this a real project you want done in the next few months?",
+   "yesLabel": "Yes, I want quotes",
+   "noLabel": "No, I need a repair"
+  },
+  "preflightConfirmation": "I have about 10 minutes and I’m ready to show the project clearly.",
+  "questions": [
+   {
+    "key": "tree_count",
+    "prompt": "How many trees?",
+    "type": "single_choice",
+    "required": true,
+    "options": [
+     {
+      "value": "one",
+      "label": "1"
+     },
+     {
+      "value": "two_three",
+      "label": "2 or 3"
+     },
+     {
+      "value": "four_plus",
+      "label": "4 or more"
+     }
+    ]
+   },
+   {
+    "key": "tree_height",
+    "prompt": "How tall is the biggest one?",
+    "type": "single_choice",
+    "required": true,
+    "options": [
+     {
+      "value": "under_30_ft",
+      "label": "Under 30 feet"
+     },
+     {
+      "value": "30_60_ft",
+      "label": "30 to 60 feet"
+     },
+     {
+      "value": "over_60_ft",
+      "label": "Over 60 feet"
+     },
+     {
+      "value": "not_sure",
+      "label": "Not sure"
+     }
+    ]
+   },
+   {
+    "key": "near_structures",
+    "prompt": "Is a tree near the house, a fence, or power lines?",
+    "type": "single_choice",
+    "required": true,
+    "options": [
+     {
+      "value": "yes",
+      "label": "Yes"
+     },
+     {
+      "value": "no",
+      "label": "No"
+     },
+     {
+      "value": "not_sure",
+      "label": "Not sure"
+     }
+    ]
+   },
+   {
+    "key": "stump_grinding",
+    "prompt": "Should the stumps be ground down?",
+    "type": "single_choice",
+    "required": true,
+    "options": [
+     {
+      "value": "yes",
+      "label": "Yes"
+     },
+     {
+      "value": "no",
+      "label": "No"
+     },
+     {
+      "value": "not_sure",
+      "label": "Not sure"
+     }
+    ]
+   }
+  ],
+  "upgrade": null,
+  "walkthrough": {
+   "photos": 3,
+   "videos": 1
+  }
+ },
+ {
+  "key": "landscaping",
+  "label": "Landscaping",
+  "description": "Plants, beds, sod, rock, and yard makeovers.",
+  "workflowFamily": "PROJECT_SERVICE",
+  "eligibility": {
+   "question": "Is this a real project you want done in the next few months?",
+   "yesLabel": "Yes, I want quotes",
+   "noLabel": "No, I need a repair"
+  },
+  "preflightConfirmation": "I have about 10 minutes and I’m ready to show the project clearly.",
+  "questions": [
+   {
+    "key": "project_type",
+    "prompt": "What do you want done?",
+    "type": "single_choice",
+    "required": true,
+    "options": [
+     {
+      "value": "beds_plants",
+      "label": "New beds and plants"
+     },
+     {
+      "value": "sod_lawn",
+      "label": "New sod or lawn"
+     },
+     {
+      "value": "rock_mulch",
+      "label": "Rock, mulch, or edging"
+     },
+     {
+      "value": "drainage",
+      "label": "Drainage fix"
+     },
+     {
+      "value": "makeover",
+      "label": "Whole yard makeover"
+     }
+    ]
+   },
+   {
+    "key": "size",
+    "prompt": "How big is the area?",
+    "type": "single_choice",
+    "required": true,
+    "options": [
+     {
+      "value": "small",
+      "label": "A small area"
+     },
+     {
+      "value": "front_or_back",
+      "label": "The front or back yard"
+     },
+     {
+      "value": "whole_yard",
+      "label": "The whole yard"
+     }
+    ]
+   },
+   {
+    "key": "irrigation",
+    "prompt": "Do you want sprinklers or drip lines?",
+    "type": "single_choice",
+    "required": true,
+    "options": [
+     {
+      "value": "yes",
+      "label": "Yes"
+     },
+     {
+      "value": "no",
+      "label": "No"
+     },
+     {
+      "value": "not_sure",
+      "label": "Not sure"
+     }
+    ]
+   }
+  ],
+  "upgrade": null,
+  "walkthrough": {
+   "photos": 3,
+   "videos": 1
+  }
+ }
+]

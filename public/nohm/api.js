@@ -109,6 +109,18 @@ export function createApi(http, session, { signupRef } = {}) {
       enroll: (body) => http.post('/rentals/plans', body),
     },
 
+    // ── Three Quotes from the website (/quotes/start) ───────────
+    quotes: {
+      /** The jobs and what each asks, before there's an account (404 while Three Quotes is off on the server). */
+      categories: () => http.get('/three-quotes/web/categories', { auth: false }),
+      /** { covered, reason }: can a pro near this home quote this job. A no is noted on the server. */
+      coverage: (propertyId, categoryKey) => http.post('/three-quotes/web/coverage', { propertyId, categoryKey }),
+      /** The app's own routes: My requests, start one, save its answers. */
+      list: () => http.get('/replacement-requests'),
+      create: (body) => http.post('/replacement-requests', body),
+      update: (id, body) => http.patch(`/replacement-requests/${encodeURIComponent(id)}`, body),
+    },
+
     // ── Card on file ────────────────────────────────────────────
     // `forWhat` 'rentals': the landlord's rental card (the one the plan is charged to).
     stripe: {

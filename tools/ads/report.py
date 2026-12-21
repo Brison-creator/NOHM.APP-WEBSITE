@@ -48,6 +48,9 @@ PAGES = {
     # (owner, 2026-11-14): the same ads send half the people here.
     '/go/landlords/old': 'Landlord ad page, old version (page test control)',
     '/join/landlord': 'Landlord sign-up page',
+    # "Get 3 quotes free" on the web (owner, 2026-12-21): a homeowner
+    # starts a Three Quotes request from the Quotes page.
+    '/quotes/start': 'Three Quotes on the web',
     '/start': 'Handout card page',
     # The card pros hand homeowners (owner, 2026-11-10).
     '/home': 'Homeowner card page',
@@ -256,6 +259,11 @@ def build(rows):
     report['setup'] = collections.Counter(
         query(r).get('step') for r in rows
         if r.get('cs-method') == 'HEAD' and page_of(r['cs-uri-stem']) == '/join/landlord' and query(r).get('step') in SETUP_STEPS)
+    # How far homeowners get asking for three quotes on the web
+    # (public/quotes/lib/quotes.js COUNTED_STEPS): a count per step, never who.
+    report['quotes'] = collections.Counter(
+        query(r).get('step') for r in rows
+        if r.get('cs-method') == 'HEAD' and page_of(r['cs-uri-stem']) == '/quotes/start' and query(r).get('step') in QUOTES_STEPS)
     return report
 
 
@@ -284,6 +292,11 @@ def hero_test(visits):
 
 # The web setup's steps, in order (public/join/lib/landlord.js COUNTED_STEPS).
 SETUP_STEPS = ('rental_added', 'rent_set', 'details_set', 'offer_seen', 'offer_started', 'done')
+# /quotes/start: the job and its answers, the account, the home, then one of
+# two endings: the request saved where a pro can quote it (it goes to pros
+# from the app, after the photos), or a home no pro quotes for yet.
+QUOTES_STEPS = ('job_set', 'account_done', 'address_set', 'request_sent', 'no_coverage')
+QUOTES_WORDS = {'job_set': 'job and answers', 'account_done': 'account', 'address_set': 'home', 'request_sent': 'request saved (a pro can quote it)', 'no_coverage': 'no pro in their area yet'}
 SETUP_WORDS = {'rental_added': 'rental added', 'rent_set': 'rent set', 'details_set': 'details', 'offer_seen': 'saw the free month', 'offer_started': 'started it', 'done': 'reached the end'}
 
 
@@ -292,7 +305,7 @@ def summarize(report, label):
     leads = report.get('leads') or collections.Counter()
     signups = report.get('signups') or collections.Counter()
     for path, visits in report.items():
-        if path in ('leads', 'signups', 'setup'):
+        if path in ('leads', 'signups', 'setup', 'quotes'):
             continue
         people = [v for v in visits if not v['robot']]
         robots = len(visits) - len(people)
@@ -347,6 +360,10 @@ def summarize(report, label):
             setup = report.get('setup') or collections.Counter()
             if setup:
                 lines.append('  Web setup: ' + ', '.join(f'{SETUP_WORDS[k]} {setup[k]}' for k in SETUP_STEPS))
+        if path == '/quotes/start':
+            quotes = report.get('quotes') or collections.Counter()
+            if quotes:
+                lines.append('  Three Quotes on the web: ' + ', '.join(f'{QUOTES_WORDS[k]} {quotes[k]}' for k in QUOTES_STEPS))
         if path.startswith('/pro'):
             lines.append(f"  Sent the pro form (went on to sign-up): {sum(1 for v in people if v['applied'])}")
         went = collections.Counter(p for v in people for p in v['other'] if not p.startswith('/join'))
@@ -389,7 +406,7 @@ def main():
 
 def as_json(report, label):
     """The counts only: what the morning task reads to decide the hero test."""
-    out = {'label': label, 'leads': dict(report['leads']), 'signups': dict(report['signups']), 'setup': {k: report.get('setup', collections.Counter())[k] for k in SETUP_STEPS}, 'pages': {}}
+    out = {'label': label, 'leads': dict(report['leads']), 'signups': dict(report['signups']), 'setup': {k: report.get('setup', collections.Counter())[k] for k in SETUP_STEPS}, 'quotes': {k: report.get('quotes', collections.Counter())[k] for k in QUOTES_STEPS}, 'pages': {}}
     for path in PAGES:
         people = [v for v in report[path] if not v['robot']]
         out['pages'][path] = {'people': len(people), 'robots': len(report[path]) - len(people),

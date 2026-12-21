@@ -1,0 +1,59 @@
+/* /quotes/start: on top of /book/book.css and /join/join.css (the bottom
+   bar, the step segments, the picked address and the checklists are
+   /join/landlord's). Phone first: 390 wide is the design, 320 and 430
+   checked; tap targets 44px or more; nothing scrolls sideways. */
+.tq-segs { grid-template-columns: repeat(4, 1fr); }
+body[data-quotes] .b-tab { height: 44px; }
+body[data-quotes] .b-inline { min-height: 44px; }
+body[data-quotes] .b-small .b-inline, body[data-quotes] .b-small a { display: inline-block; padding: 13px 0; margin: -13px 0; }
+
+/* Step 1: the jobs. */
+.tq-group { margin: 26px 0 10px; font: var(--weight-ui-strong) 13px/1.2 var(--font-text); letter-spacing: .06em; text-transform: uppercase; color: #6e6e73; }
+.tq-grid { gap: 10px; }
+.tq-tile { min-height: 104px; padding: 14px 12px; gap: 4px; min-width: 0; }
+.tq-tile svg { width: 26px; height: 26px; margin-bottom: 6px; }
+.tq-tile b { font-size: 15.5px; line-height: 1.25; overflow-wrap: anywhere; }
+.tq-tile span { font-size: 12.5px; line-height: 1.35; overflow-wrap: anywhere; }
+.tq-tile.on { border-color: #356ca3; box-shadow: inset 0 0 0 1px #356ca3; }
+.tq-repair { margin-top: 22px; font-size: 14px; }
+
+/* Step 2: the answers. */
+.tq-job { margin: 0 0 14px; }
+.tq-job > span { flex: 1; min-width: 0; }
+.tq-job .b-inline { font-size: 15px; padding: 0 2px 0 10px; }
+.tq-form { display: grid; gap: 26px; margin: 24px 0 0; }
+.tq-q { margin: 0; padding: 0; border: 0; min-width: 0; scroll-margin: 90px; }
+.tq-q[hidden] { display: none; }
+.tq-prompt { padding: 0; margin: 0 0 10px; font: var(--weight-ui-strong) 17px/1.3 var(--font-text); color: #171a20; }
+.tq-note { margin: -4px 0 12px; font-size: 14px; line-height: 1.45; color: #6e6e73; }
+.tq-opts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.tq-opts-wide { grid-template-columns: 1fr; }
+.tq-opt { min-height: 50px; padding: 10px 14px; border: 1.5px solid #d0d1d2; border-radius: 10px; background: #fff; text-align: left; cursor: pointer; font: var(--weight-ui) 15.5px/1.3 var(--font-text); color: #171a20; overflow-wrap: anywhere; }
+.tq-opt:hover { border-color: #356ca3; }
+.tq-opt.on { border-color: #356ca3; background: #356ca3; color: #fff; }
+.tq-miss .tq-prompt, .tq-miss.b-check { color: #356ca3; }
+.tq-miss .tq-opt, .tq-miss.b-check { border-color: #356ca3; }
+.tq-repairnote { padding: 14px 16px; border-radius: 12px; background: #f4f4f4; }
+.tq-repairnote[hidden] { display: none; }
+.tq-repairnote p { margin: 0 0 12px; font-size: 15px; line-height: 1.5; color: #393c41; }
+.tq-repairnote .store-cta { margin: 0; }
+.tq-next { margin: 28px 0 0; padding: 16px; border: 1px solid #e3e4e6; border-radius: 12px; }
+.tq-next-head { display: flex; gap: 10px; align-items: center; }
+.tq-next-head b { font-size: 16px; line-height: 1.3; font-weight: var(--weight-ui-strong); color: #171a20; }
+.tq-next p { margin: 8px 0 0; font-size: 15px; line-height: 1.5; color: #393c41; }
+.tq-ready { margin-top: 14px; min-height: 48px; border-radius: 10px; scroll-margin: 90px; }
+.tq-ready input { width: 22px; height: 22px; margin: 0; }
+.tq-tally { margin: 0 0 8px; font-size: 13px; color: #6e6e73; }
+
+/* Step 4: the home. */
+.tq-home { min-height: 60px; }
+.tq-home .lp-ic { flex: none; }
+.tq-kind .tq-prompt { font-size: 15px; }
+
+/* The result. */
+.lp-checklist .lp-tick svg { width: 14px; height: 14px; fill: none; stroke: #fff; stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; }
+.tq-fallback { margin-top: 24px; }
+[data-tq-step="result"] .b-link { margin-top: 10px; min-height: 44px; }
+/* A 320 phone stacks the two badges: there the result's bar sits in the page, not over it. */
+@media (max-width: 359px) { [data-tq-step="result"] .lp-cta { position: static; } }
+.lp-cta .b-err { margin: 0 0 8px; text-align: center; }

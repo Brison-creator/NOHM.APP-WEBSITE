@@ -46,6 +46,11 @@
     .top h1 { margin: 0; font-size: clamp(34px, 4.6vw, 60px); line-height: 1.08; font-family: var(--font-display); font-weight: var(--weight-hero); letter-spacing: var(--tracking-headline); word-spacing: var(--word-spacing-headline); }
     .top p { margin: 14px auto 0; max-width: 640px; font-size: clamp(16px, 1.5vw, 20px); line-height: 1.5; }
     .top .store-cta { margin-top: 10px; }
+    /* The page's one blue button: start the request here, on the web (/quotes/start). The badges stay the download. */
+    .q-start { display: inline-flex; align-items: center; justify-content: center; min-height: 52px; min-width: min(100%, 280px); margin-top: 20px; padding: 0 28px; border-radius: 4px; background: #356ca3; color: #fff; text-decoration: none; font-family: var(--font-text); font-weight: var(--weight-ui); font-size: 17px; }
+    .q-start:hover { background: #2b5885; }
+    /* A 320 phone stacks the two badges, which pushes the headline off the photo: there the button stands alone (the badges are at the end of the page). */
+    @media (max-width: 359px) { .top .store-cta__badges { display: none; } }
 
     /* Tesla-style panels: one picture or video, one headline, one line. */
     .panel { position: relative; height: calc(100svh - 110px); min-height: 480px; margin: 24px 12px 0; border-radius: 12px; overflow: hidden; background: #16171a; }
@@ -154,6 +159,7 @@
       <div class="copy">
         <h1>Get Three Quotes.</h1>
         <p>Replacing something big? Up to three local pros quote it, side by side. And the best part: you stay private. No high-pressure sales visits.</p>
+        <a class="q-start" href="/quotes/start/">Get 3 quotes free</a>
         <div class="store-cta store-cta--center store-cta--on-dark">
           <ul class="store-cta__badges">
             <li><a class="store-badge store-badge--app-store" href="https://apps.apple.com/us/app/nohm-app/id6761128513" aria-label="Download NOHM on the App Store"><img src="/img/badges/app-store.svg" width="144" height="48" alt="" /></a></li>
