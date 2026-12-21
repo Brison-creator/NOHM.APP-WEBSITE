@@ -21,14 +21,32 @@ export const DOC_TYPES = {
 };
 
 /**
- * Document types to ask for. Whether a trade license is needed is the
+ * Document types to show. Whether a trade license is needed is the
  * server's answer (GET /contractors/dashboard tradeLicenseRequired).
+ * When it isn't, every pro still has the slot, last and marked optional
+ * (tradeLicenseOptional; owner, 2026-12-22: "need an add license on
+ * every trade regardless — they can skip it or add it").
  */
-export function docTypesFor(tradeLicenseRequired) {
+export function docTypesFor(tradeLicenseRequired, tradeLicenseOptional) {
   const out = ['HEADSHOT', 'DRIVERS_LICENSE'];
   if (tradeLicenseRequired) out.push('TRADE_LICENSE');
   out.push('INSURANCE_PROOF');
+  if (!tradeLicenseRequired && tradeLicenseOptional) out.push('TRADE_LICENSE');
   return out;
+}
+
+/** The pro's trades need no license: they may add one or skip it. */
+export function tradeLicenseIsOptional(dash) {
+  return Boolean(dash && dash.tradeLicenseOptional && !dash.tradeLicenseRequired);
+}
+
+/** A document's row: its label and line, and whether it says "optional". */
+export function docMetaFor(type, dash) {
+  const meta = DOC_TYPES[type];
+  if (type !== 'TRADE_LICENSE') return { ...meta, optional: !meta.required };
+  return tradeLicenseIsOptional(dash)
+    ? { ...meta, line: 'Add it if you have one, or skip it. Nothing waits on it.', optional: true }
+    : { ...meta, optional: false };
 }
 
 /** Where the person is, from GET /contractors/dashboard. Null when there's no dashboard yet. */
@@ -58,7 +76,11 @@ export function submitBlockers(checklist) {
   return out;
 }
 
-/** Documents still missing for dispatch (headshot and license) or asked for (trade license, insurance). */
+/**
+ * Documents still missing for dispatch (headshot and license) or asked
+ * for (a trade license the trade needs, insurance). An optional trade
+ * license is never missing.
+ */
 export function docsMissing(checklist, tradeLicenseRequired) {
   const c = checklist || {};
   const have = { HEADSHOT: c.headshot, DRIVERS_LICENSE: c.driversLicense, TRADE_LICENSE: c.tradeLicense, INSURANCE_PROOF: c.insurance };
