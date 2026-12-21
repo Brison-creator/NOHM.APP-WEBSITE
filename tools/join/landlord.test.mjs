@@ -1,6 +1,8 @@
 // node --test tools/join
 // nohm.app/join/landlord: the landlord's sign-up (Google or a phone, as
 // PROPERTY_MANAGER), Google from inside Facebook's browser, and the count.
+// The setup after it (rental, rent, details, free month) is in
+// landlord-setup.test.mjs.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -41,11 +43,12 @@ test('the page runs the join app as a landlord, kept out of search and frames', 
   assert.match(readFileSync(new URL('../../customHttp.yml', import.meta.url), 'utf8'), /pattern: '\/join\/landlord\/\*'\n    headers:\n      - key: X-Frame-Options\n        value: DENY/);
   const app = read('join/app.js');
   assert.match(app, /landlord: 'PROPERTY_MANAGER'/);
-  assert.match(app, /if \(MODE === 'landlord'\) return 'done';/);
+  // After the account: the setup's first step not done (lib/landlord.js landlordStepFor), not straight to the stores.
+  assert.match(app, /if \(MODE === 'landlord'\) return a\.state\.needsSide \? 'add-side' : a\.state\.loadError \? 'retry' : landlord\.landlordStep\(a\);/);
   assert.match(app, /if \(MODE === 'landlord' && signedUp\) landlord\.countSignup\(location\.search\);/);
 });
 
-test('the done screen sends them to their phone’s store through /get, and counts nothing personal', () => {
+test('the done screen (after the setup) sends them to their phone’s store through /get, and counts nothing personal', () => {
   const ui = read('join/ui/landlord-screens.js');
   assert.match(ui, /href: `\/get\/\?to=\$\{store\}&from=\$\{from\}`/);
   assert.match(ui, /fetch\(`\/join\/landlord\/\?signup=done&src=\$\{encodeURIComponent\(landlordSource\(search, tags\)\)\}`, \{ method: 'HEAD'/);

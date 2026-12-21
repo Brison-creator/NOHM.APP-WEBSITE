@@ -1,4 +1,4 @@
-# Web sign-up for pros and renters: `/join` and `/join/renter`
+# Web sign-up for pros, renters and landlords: `/join`, `/join/renter`, `/join/landlord`
 
 The same NOHM sign-up the app uses, then each role's onboarding against the server. A pro can do the long part (profile, documents, Stripe identity, the Standard) from a desk; a renter accepts the landlord's invite in two codes. Jobs, shifts, estimates, rent and repairs stay in the app.
 
@@ -51,6 +51,34 @@ tools/join/
 ```
 
 Also: `public/menu.js` (Join as a Pro), `public/pros/index.html` (hero button and the join section point to `/join`; the mailto form stays), `public/renters/index.html` (hero button → `/join/renter`), `tools/book/stub-server.mjs` (pro and renter routes).
+
+## Landlord: `/join/landlord` (the web setup, 2026-12-21)
+
+Owner, 2026-12-21: do what ZipRecruiter does on the web: the whole setup first, then the offer with a real date. Landlords used to stop at "Next: add your rentals in the NOHM app". Now the account is followed by five numbered steps, each saved on the server with the landlord's own sign-in and the same routes the app uses, every call with `X-NOHM-Context: rentals` (as the app's Rentals side sends it).
+
+| Step | Screen | Server |
+|---|---|---|
+| Account | Google, a phone, or an email (unchanged), as `PROPERTY_MANAGER`. An account without the Rentals side is offered it (`POST /me/profiles/PROPERTY_MANAGER`). | auth routes, `GET /auth/me` |
+| 1 Rental | "Add your rental. Free, takes 30 seconds." The address with the server's autocomplete, unit optional. An address already on NOHM under someone else, or the landlord's own home, is sent to the app (claim, or rent out your home). | `GET /places/autocomplete`, `GET /places/details`, `POST /properties/check-type`, `POST /properties/shell`, `POST /properties/:id/confirm` (`SINGLE`; with a unit `MULTI` with that one unit), `GET /properties` |
+| 2 Rent | Amount, due day (1–28), the day it's available (all required). | `PUT /rentals/:id/planned-rent` (and the open listing's rent and date when one exists) |
+| 3 Details | Beds, baths, square feet (optional), a description (30–1,000 characters, with an example and a counter), photos (optional, one request each). Saved as the app's draft listing; nothing is published. | `POST /rentals/listings/property/:id`, `POST /rentals/listings/:id/photos` |
+| Payoff | "104 Oak St is in." The rental, the server's estimated value, the state's deposit, late-fee and notice figures. A piece the server doesn't return is left out. | `GET /rentals/portfolio-value`, `GET /landlord-law/states/:code` |
+| 4 Free month | "Collect January rent free." The date is the server's trial (30 days, `RENTAL_PLAN_TRIAL_DAYS`) as a Central-time day; "$7.99/mo, locked for 24 months" only before March 20, 2027 at the founding price, else the server's price. Offered only to a plans-v2 account that never agreed to a plan (the free month is once per account); a Founding Partner or a plan already on skips it. "Start my free month": the rental card in Stripe's card form, the plan terms (the server's words) agreed to, the rental put on the plan; the server starts it with its 30-day trial ($0 today). No Stripe key from the server: the button goes on to done and the plan starts in the app. "Not now": done. | `GET /rentals/plans`, `POST /stripe/customer/setup-intent?for=rentals`, `POST /stripe/customer/confirm-card?for=rentals`, `GET /rentals/plans/preview`, `POST /rentals/plans` |
+| 5 Done | What's done, the app's next steps (invite the tenant, connect the bank, turn on rent collection), the stores in the bottom bar, business.nohm.app. | |
+
+Where a returning landlord lands is `landlordStepFor` (lib/landlord.js) from the server's answers; the browser keeps only which rental and how the offer was answered (localStorage, no address, amount or name). Each step is counted with a HEAD to `/join/landlord/?step=rental_added|rent_set|details_set|offer_seen|offer_started|done&src=…` (`tools/ads/report.py`: "Web setup").
+
+Phone first: one job a screen with its button in a bar at the bottom, lifted above an iPhone's keyboard (`--lp-kb` from `visualViewport`; Android resizes the page with `interactive-widget=resizes-content`); inputs 16px or more; tap targets 44px or more; no sideways scroll at 320.
+
+Tests:
+
+```
+node --test tools/join/*.test.mjs                       # landlord-setup.test.mjs: the rules, dates, offer, payoff, counts
+SHOTS=/tmp/shots node tools/join/landlord-shots.mjs     # every step at 320/390/430 on a mocked server, keyboard open, 200% zoom, failures
+SERVER=http://localhost:3999 SERVER_LOG=server.log node tools/join/landlord-server-e2e.mjs   # a real local server, then the app's own calls
+```
+
+`landlord-server-e2e.mjs` needs the backend built and running locally on a throwaway database (`RENTAL_PLANS_V2=true RENTALS_FREE=true FOUNDING_PARTNER_LIMIT=0`, `CORS_ORIGIN=http://localhost:8091`, the admin prices at 799 and 0, as the live server's). It stands in only for Google Places; Stripe has no test key there, so the card step is covered by the mocked run.
 
 ## nohm.app/pro (the supply-house flyer)
 

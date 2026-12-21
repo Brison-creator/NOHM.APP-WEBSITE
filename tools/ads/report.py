@@ -251,6 +251,11 @@ def build(rows):
     report['signups'] = collections.Counter(
         query(r).get('src', 'unknown') for r in rows
         if r.get('cs-method') == 'HEAD' and page_of(r['cs-uri-stem']) == '/join/landlord' and query(r).get('signup') == 'done')
+    # How far new landlords get in the web setup after the account
+    # (public/join/lib/landlord.js COUNTED_STEPS): a count per step, never who.
+    report['setup'] = collections.Counter(
+        query(r).get('step') for r in rows
+        if r.get('cs-method') == 'HEAD' and page_of(r['cs-uri-stem']) == '/join/landlord' and query(r).get('step') in SETUP_STEPS)
     return report
 
 
@@ -277,12 +282,17 @@ def hero_test(visits):
     return out
 
 
+# The web setup's steps, in order (public/join/lib/landlord.js COUNTED_STEPS).
+SETUP_STEPS = ('rental_added', 'rent_set', 'details_set', 'offer_seen', 'offer_started', 'done')
+SETUP_WORDS = {'rental_added': 'rental added', 'rent_set': 'rent set', 'details_set': 'details', 'offer_seen': 'saw the free month', 'offer_started': 'started it', 'done': 'reached the end'}
+
+
 def summarize(report, label):
     lines = [f'NOHM ad report, {label}']
     leads = report.get('leads') or collections.Counter()
     signups = report.get('signups') or collections.Counter()
     for path, visits in report.items():
-        if path in ('leads', 'signups'):
+        if path in ('leads', 'signups', 'setup'):
             continue
         people = [v for v in visits if not v['robot']]
         robots = len(visits) - len(people)
@@ -334,6 +344,9 @@ def summarize(report, label):
                     lines.append(f"  Headline test (ended 2026-11-03): A (finally in your area) {t['a']['acted']} of {t['a']['people']} acted, B (rent in, repairs handled) {t['b']['acted']} of {t['b']['people']}")
         if path == '/join/landlord':
             lines.append(f"  New landlord accounts: {sum(signups.values())}" + (' (' + ', '.join(f'{k} {n}' for k, n in signups.items()) + ')' if signups else ''))
+            setup = report.get('setup') or collections.Counter()
+            if setup:
+                lines.append('  Web setup: ' + ', '.join(f'{SETUP_WORDS[k]} {setup[k]}' for k in SETUP_STEPS))
         if path.startswith('/pro'):
             lines.append(f"  Sent the pro form (went on to sign-up): {sum(1 for v in people if v['applied'])}")
         went = collections.Counter(p for v in people for p in v['other'] if not p.startswith('/join'))
@@ -376,7 +389,7 @@ def main():
 
 def as_json(report, label):
     """The counts only: what the morning task reads to decide the hero test."""
-    out = {'label': label, 'leads': dict(report['leads']), 'signups': dict(report['signups']), 'pages': {}}
+    out = {'label': label, 'leads': dict(report['leads']), 'signups': dict(report['signups']), 'setup': {k: report.get('setup', collections.Counter())[k] for k in SETUP_STEPS}, 'pages': {}}
     for path in PAGES:
         people = [v for v in report[path] if not v['robot']]
         out['pages'][path] = {'people': len(people), 'robots': len(report[path]) - len(people),

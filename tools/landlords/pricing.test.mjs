@@ -186,12 +186,15 @@ test('"What does it cost?": the plan, the free month, cancel any time, and the u
   assert.match(ad, /NOHM is paid by the plan and about \$2 of each \$7 bank payment fee\. NOHM takes no cut of your rent\./);
 });
 
-test('the ad pages: the button says "Start your free month", and the sign-up tags stay', () => {
+// Owner, 2026-12-21 (the web setup, "the ZipRecruiter playbook"): the
+// button that leads to /join/landlord says "Add your rental free". Adding
+// a rental costs nothing; the plan's free month comes after it, with its date.
+test('the ad pages: the button says "Add your rental free", and the sign-up tags stay', () => {
   for (const from of ['lp-hero', 'lp-final', 'lp-ps']) {
-    assert.match(ad, new RegExp(`<a class="btn" href="/join/landlord/\\?from=${from}">Start your free month</a>`), from);
+    assert.match(ad, new RegExp(`<a class="btn" href="/join/landlord/\\?from=${from}">Add your rental free</a>`), from);
   }
   for (const from of ['old-hero', 'old-final']) {
-    assert.match(adOld, new RegExp(`<a class="btn" href="/join/landlord/\\?from=${from}">Start your free month</a>`), from);
+    assert.match(adOld, new RegExp(`<a class="btn" href="/join/landlord/\\?from=${from}">Add your rental free</a>`), from);
   }
   assert.match(ad, /<h1>Rent paid straight to your bank\. Every rental run from your phone\.<\/h1>/);
   assert.match(adOld, /<h1>Rental software\. <span data-rental="plan">\$7\.99<\/span> a month, first month free\.<\/h1>/);

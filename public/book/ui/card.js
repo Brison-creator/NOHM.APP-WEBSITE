@@ -26,8 +26,9 @@ function loadStripeJs() {
  * Mount Stripe's card element into `host`. Returns { confirm(), destroy() }.
  * `confirm()` creates the SetupIntent, confirms it with the card the
  * person typed, then tells the server. Resolves to { last4, brand }.
+ * `forWhat` 'rentals': a landlord's rental card (/join/landlord's free month).
  */
-export async function mountCardForm({ host, publishableKey, api, name }) {
+export async function mountCardForm({ host, publishableKey, api, name, forWhat }) {
   const Stripe = await loadStripeJs();
   const stripe = Stripe(publishableKey);
   const elements = stripe.elements({ fonts: [{ cssSrc: '/type.css' }] });
@@ -55,12 +56,12 @@ export async function mountCardForm({ host, publishableKey, api, name }) {
       return complete;
     },
     async confirm() {
-      const { clientSecret } = await api.stripe.setupIntent();
+      const { clientSecret } = await api.stripe.setupIntent(forWhat);
       const { error } = await stripe.confirmCardSetup(clientSecret, {
         payment_method: { card, billing_details: name ? { name } : undefined },
       });
       if (error) throw new Error(error.message || 'That card was declined.');
-      return api.stripe.confirmCard();
+      return api.stripe.confirmCard(forWhat);
     },
     destroy() {
       card.destroy();

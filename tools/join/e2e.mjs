@@ -430,7 +430,9 @@ fs.writeFileSync(tmp, Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJA
   await ctx.close();
 }
 
-// ── Landlord (the ad page's "Start your free month"): phone sign-up → the app ──
+// ── Landlord (the ad page's "Add your rental free"): phone sign-up → the rental's address ──
+// The setup after it is run against mocked answers in tools/join/landlord-shots.mjs
+// and against a real local server in tools/join/landlord-server-e2e.mjs.
 {
   await reset();
   const { ctx, page } = await fresh();
@@ -438,20 +440,20 @@ fs.writeFileSync(tmp, Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJA
   page.on('request', (r) => { if (r.method() === 'HEAD') heads.push(r.url()); });
   await page.goto(`${BASE}/join/landlord/${api}&from=lp-hero`);
   await page.waitForSelector('[data-key=phone-signup]');
-  assert.match(await page.textContent('main'), /Set up NOHM for your rentals/);
+  assert.match(await page.textContent('main'), /Add your rental free/);
   await snap(page, 'landlord-account');
   await phoneSignUp(page);
-  await page.waitForFunction(() => document.body.textContent.includes('You’re in, Ray.'));
-  await snap(page, 'landlord-done');
-  const stores = await page.$$eval('.store-cta a', (as) => as.map((a) => a.getAttribute('href')));
-  assert.deepEqual(stores, ['/get/?to=ios&from=join-landlord', '/get/?to=android&from=join-landlord'], 'not an Android phone: the App Store first');
+  await page.waitForSelector('[data-ll-step=address]');
+  assert.match(await page.textContent('main'), /Add your rental\. Free, takes 30 seconds\./);
+  assert.match(await page.textContent('main'), /Step 1 of 5/);
+  await snap(page, 'landlord-address');
   const calls = await log();
   assert.equal(calls.find((c) => c.path === '/auth/phone-signup/verify-otp').body.role, 'PROPERTY_MANAGER');
   await page.waitForTimeout(200);
   assert.ok(heads.some((u) => u.endsWith('/join/landlord/?signup=done&src=web')), `the sign-up is counted: ${heads}`);
   await page.reload();
-  await page.waitForFunction(() => document.body.textContent.includes('You’re in, Ray.'));
-  console.log('✓ Landlord: phone sign-up as PROPERTY_MANAGER → “You’re in” with the stores through /get, counted, survives reload');
+  await page.waitForSelector('[data-ll-step=address]');
+  console.log('✓ Landlord: phone sign-up as PROPERTY_MANAGER → “Add your rental” (step 1 of 5), counted, survives reload');
   await ctx.close();
 }
 

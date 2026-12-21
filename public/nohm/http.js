@@ -13,13 +13,12 @@
 // hands the server's message to onAccountStop, so the page can say why
 // instead of quietly dropping the person at the sign-in screen.
 //
-// It never sends X-NOHM-Context: the server's CORS allowedHeaders
-// (backend/src/main.ts) is ['Content-Type', 'Authorization'], so a
-// browser preflight carrying it is refused and every call would fail.
-// Without it the server uses the person's primary role (right for a
-// homeowner; an account with both homeowner and property-manager hats
-// gets the server's default side). Sending it needs one server line:
-//   allowedHeaders: ['Content-Type', 'Authorization', 'X-NOHM-Context'],
+// X-NOHM-Context (which side of the app is asking: "rentals" or "home")
+// is sent only when the page asks for it (`context`, /join/landlord's
+// "rentals"), and only with a signed-in call: the server's CORS has
+// allowed it since 2026-10-12 (backend src/common/http/cors.ts). Without
+// it the server uses the person's primary role, so an account with both
+// a home and rentals could file a landlord's new rental as a home.
 
 export class ApiError extends Error {
   constructor(status, body, fallback) {
@@ -53,7 +52,7 @@ function parse(text) {
   }
 }
 
-export function createHttp({ baseUrl, session, fetchImpl = fetch, onAccountStop = () => {} }) {
+export function createHttp({ baseUrl, session, fetchImpl = fetch, onAccountStop = () => {}, context = null }) {
   const base = String(baseUrl).replace(/\/+$/, '');
   let refreshing = null;
 
@@ -100,6 +99,7 @@ export function createHttp({ baseUrl, session, fetchImpl = fetch, onAccountStop 
     const headers = {};
     const withToken = auth && Boolean(session.accessToken);
     if (withToken) headers.Authorization = `Bearer ${session.accessToken}`;
+    if (withToken && context) headers['X-NOHM-Context'] = context;
     let payload;
     if (form) payload = form; // FormData: the browser sets the multipart boundary
     else if (body !== undefined) {
@@ -127,6 +127,7 @@ export function createHttp({ baseUrl, session, fetchImpl = fetch, onAccountStop 
     get: (path, opts) => send('GET', path, opts),
     post: (path, body, opts) => send('POST', path, { ...opts, body }),
     patch: (path, body, opts) => send('PATCH', path, { ...opts, body }),
+    put: (path, body, opts) => send('PUT', path, { ...opts, body }),
     postForm: (path, form, opts) => send('POST', path, { ...opts, form }),
     delete: (path, opts) => send('DELETE', path, opts),
   };

@@ -14,10 +14,10 @@ const old = readFileSync(new URL('../../public/go/landlords/old/index.html', imp
 const track = readFileSync(new URL('../../public/go/landlords/track.js', import.meta.url), 'utf8');
 const report = readFileSync(new URL('./report.py', import.meta.url), 'utf8');
 
-test('Start your free month and the stores: at the top and at the end, each marked where it was tapped', () => {
+test('Add your rental free (owner, 2026-12-21) and the stores: at the top and at the end, each marked where it was tapped', () => {
   for (const [p, froms] of [[page, ['lp-hero', 'lp-final', 'lp-ps']], [old, ['old-hero', 'old-final']]]) {
     for (const from of froms) {
-      assert.match(p, new RegExp(`href="/join/landlord/\\?from=${from}">Start your free month<`), from);
+      assert.match(p, new RegExp(`href="/join/landlord/\\?from=${from}">Add your rental free<`), from);
     }
   }
   for (const from of ['lp-hero', 'lp-final']) {

@@ -6,8 +6,12 @@
 // Connect) → agreement → submit → status. The server's dashboard says
 // where a returning pro is; nothing is tracked here.
 // Renter: account → the landlord's invite code → a text code → done.
-// Landlord: account (Google or a phone, one tap from the ad page) → done,
-// which hands them to the app to add their rentals.
+// Landlord: account (Google or a phone, one tap from the ad page) → the
+// rental's address → its rent → its details → what NOHM knows about it →
+// the free month → done, which hands them to the app for the tenant, the
+// bank and rent collection (ui/landlord-screens.js, lib/landlord.js). Each
+// step is saved on the server; a returning landlord lands on the first one
+// not done.
 
 import { createSession } from '../nohm/session.js';
 import { createHttp } from '../nohm/http.js';
@@ -30,7 +34,9 @@ const toastEl = document.getElementById('join-toast');
 
 const apiBase = apiBaseFor(location.hostname, location.search, config.apiBase);
 const session = createSession(window.localStorage, { deviceName: navigator.userAgent.slice(0, 80) });
-const http = createHttp({ baseUrl: apiBase, session, onAccountStop: (err) => a.accountStopped(err) });
+// A landlord's calls say they're from the Rentals side (X-NOHM-Context), as
+// the app's do, so an account with a home too files the rental as a rental.
+const http = createHttp({ baseUrl: apiBase, session, onAccountStop: (err) => a.accountStopped(err), context: MODE === 'landlord' ? 'rentals' : null });
 const api = createApi(http, session);
 
 // From nohm.app/pro (the flyer): what they typed there fills this in.
@@ -57,7 +63,7 @@ const COPY = {
     },
   },
   renter: { signupTitle: 'Join NOHM as a renter', signupSub: 'Use the phone number your landlord has for you; the invite is matched to it.', signinSub: 'Sign in to accept your landlord’s invite.' },
-  landlord: { signupTitle: 'Set up NOHM for your rentals', signupSub: 'First month free. One tap with Google, or your phone. Then add your rentals in the app.', signinSub: 'Sign in to your NOHM landlord account.' },
+  landlord: { signupTitle: 'Add your rental free', signupSub: 'Your account first: one tap with Google, or your phone. Then the address, the rent and a few details, right here.', signinSub: 'Sign in to pick up where you left off.' },
 };
 
 const a = {
@@ -89,6 +95,15 @@ const a = {
   },
   onLeave(fn) {
     this.leave.push(fn);
+  },
+  /** Now (a function so tests can hold the clock). */
+  now() {
+    return new Date();
+  },
+  /** The account read again (a side just added), then on to where it is. */
+  async reloadAccount() {
+    await loadAccount();
+    this.go(firstStep());
   },
   toast(msg) {
     toastEl.textContent = msg;
@@ -133,7 +148,8 @@ const a = {
       try {
         await loadAccount();
       } catch (ex) {
-        a.toast(ex.message || "Signed in, but your details didn't load.");
+        if (MODE === 'landlord') a.state.loadError = ex;
+        else a.toast(ex.message || "Signed in, but your details didn't load.");
       }
       a.go(MODE === 'pro' && signedUp && !a.state.wrongRole ? 'invite' : firstStep());
     },
@@ -166,6 +182,22 @@ const a = {
 async function loadAccount() {
   const me = await api.auth.me();
   a.state.user = me && me.user ? me.user : me;
+  if (MODE === 'landlord') {
+    // An account without the Rentals side is offered it first; otherwise
+    // where its rental setup is, from the server. A failed read keeps the
+    // sign-in and says so, with Try again (never signs them out).
+    a.state.needsSide = landlord.needsRentalsSide(a.state.user);
+    a.state.loadError = null;
+    if (!a.state.needsSide) {
+      try {
+        await landlord.loadLandlord(a);
+      } catch (ex) {
+        if (ex && ex.accountStop) throw ex;
+        a.state.loadError = ex;
+      }
+    }
+    return;
+  }
   // Whether this account can be onboarded here is the server's answer
   // (a 403 on the dashboard or the lease), not a role rule kept here.
   a.state.wrongRole = false;
@@ -179,7 +211,7 @@ async function loadAccount() {
 
 function firstStep() {
   if (a.state.wrongRole) return 'wrong-role';
-  if (MODE === 'landlord') return 'done';
+  if (MODE === 'landlord') return a.state.needsSide ? 'add-side' : a.state.loadError ? 'retry' : landlord.landlordStep(a);
   return MODE === 'pro' ? proStepFor(a.state.dashboard) : renterStepFor(a.state.myProperty);
 }
 
@@ -226,6 +258,17 @@ function wrongRoleScreen() {
   ]);
 }
 
+/** The server didn't answer while reading where the landlord is: still signed in, Try again. */
+function retryScreen() {
+  const err = h('p.b-err', { role: 'alert' }, landlord.friendly(a.state.loadError));
+  const again = button('Try again', { key: 'retry' });
+  again.addEventListener('click', async () => {
+    again.busy(true, 'One moment…');
+    try { await a.reloadAccount(); } catch (ex) { again.busy(false); err.textContent = landlord.friendly(ex); }
+  });
+  return h('section.b-screen', [h('h1.b-h1', 'NOHM is taking a moment.'), h('p.b-sub', 'Everything you saved is kept.'), err, h('div.b-foot', [again])]);
+}
+
 function render() {
   clear(root);
   if (a.state.stopMessage) {
@@ -235,7 +278,7 @@ function render() {
     return;
   }
   const screens = MODE === 'landlord'
-    ? { account: (app) => accountScreen(app, { role: ROLE, ...COPY.landlord }), done: landlord.doneScreen }
+    ? { account: (app) => accountScreen(app, { role: ROLE, ...COPY.landlord }), 'add-side': landlord.addSideScreen, retry: retryScreen, address: landlord.addressScreen, rent: landlord.rentScreen, details: landlord.detailsScreen, payoff: landlord.payoffScreen, offer: landlord.offerScreen, checkout: landlord.checkoutScreen, done: landlord.doneScreen }
     : MODE === 'pro'
     ? { account: (app) => accountScreen(app, { role: ROLE, ...COPY.pro, prefill: app.state.prefill }), invite: pro.inviteScreen, profile: pro.profileScreen, documents: pro.documentsScreen, payouts: pro.payoutsScreen, agreement: pro.agreementScreen, review: pro.reviewScreen, status: pro.statusScreen, 'wrong-role': wrongRoleScreen }
     : { account: (app) => accountScreen(app, { role: ROLE, ...COPY.renter }), invite: renter.inviteScreen, confirm: renter.confirmScreen, done: renter.doneScreen, 'wrong-role': wrongRoleScreen };

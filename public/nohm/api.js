@@ -79,15 +79,42 @@ export function createApi(http, session, { signupRef } = {}) {
       list: () => http.get('/properties'),
       checkType: (body) => http.post('/properties/check-type', body),
       shell: (body) => http.post('/properties/shell', body),
-      /** structureType is the person's answer (SINGLE here; multi-unit homes are set up in the app). */
-      confirm: (id, structureType) => http.post(`/properties/${encodeURIComponent(id)}/confirm`, { structureType }),
+      /** structureType is the person's answer (SINGLE here; multi-unit homes are set up in the app). `extra`: a landlord's unit ({ unitLabels, unitCount }). */
+      confirm: (id, structureType, extra = {}) => http.post(`/properties/${encodeURIComponent(id)}/confirm`, { structureType, ...extra }),
+    },
+
+    // ── A landlord's rental (/join/landlord; the same routes as the app) ──
+    rentals: {
+      /** GET/PUT /rentals/:propertyId/planned-rent: { rentCents, dueDay, startsOn } (app 2.2.2 "Set rent"). */
+      plannedRent: (id) => http.get(`/rentals/${encodeURIComponent(id)}/planned-rent`),
+      setPlannedRent: (id, body) => http.put(`/rentals/${encodeURIComponent(id)}/planned-rent`, body),
+      /** { listing, lastLeased }: the rental's open listing (a DRAFT until it's published in the app). */
+      listing: (id) => http.get(`/rentals/listings/property/${encodeURIComponent(id)}`),
+      /** Makes the open listing, or changes it: { rentCents, availableOn, beds, baths, sqft, description }. */
+      saveListing: (id, body) => http.post(`/rentals/listings/property/${encodeURIComponent(id)}`, body),
+      /** One photo per request (field `file`, 10 MB), added to the listing. */
+      addListingPhoto: (listingId, file) => {
+        const form = new FormData();
+        form.append('file', file, file.name);
+        return http.postForm(`/rentals/listings/${encodeURIComponent(listingId)}/photos`, form);
+      },
+      /** Each rental's estimated value and how it was reached (only the landlord's own). */
+      portfolioValue: () => http.get('/rentals/portfolio-value'),
+      /** A state's landlord rules: topics with their figures, as general information. */
+      lawState: (code) => http.get(`/landlord-law/states/${encodeURIComponent(code)}`),
+      /** The plans, their prices and terms, and each rental's (404 while the server's switch is off). */
+      plans: () => http.get('/rentals/plans'),
+      planPreview: (changes) => http.get(`/rentals/plans/preview?changes=${encodeURIComponent(changes.map((c) => `${c.propertyId}:${c.plan}`).join(','))}`),
+      /** POST /rentals/plans: the change with the total shown and the terms agreed to. */
+      enroll: (body) => http.post('/rentals/plans', body),
     },
 
     // ── Card on file ────────────────────────────────────────────
+    // `forWhat` 'rentals': the landlord's rental card (the one the plan is charged to).
     stripe: {
-      paymentMethod: () => http.get('/stripe/customer/payment-method'),
-      setupIntent: () => http.post('/stripe/customer/setup-intent'),
-      confirmCard: () => http.post('/stripe/customer/confirm-card'),
+      paymentMethod: (forWhat) => http.get(`/stripe/customer/payment-method${forWhat ? `?for=${encodeURIComponent(forWhat)}` : ''}`),
+      setupIntent: (forWhat) => http.post(`/stripe/customer/setup-intent${forWhat ? `?for=${encodeURIComponent(forWhat)}` : ''}`),
+      confirmCard: (forWhat) => http.post(`/stripe/customer/confirm-card${forWhat ? `?for=${encodeURIComponent(forWhat)}` : ''}`),
     },
 
     // ── NOHM Credits (read-only here) ───────────────────────────
