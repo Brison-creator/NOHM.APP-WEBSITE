@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <title>Rent paid straight to your bank. $7.99 a month, locked 24 months | NOHM</title>
-  <meta name="description" content="Collect rent straight to your bank and run every rental from your phone. No cut of your rent. $7.99 a month for 24 months when you join before March 20, 2027 (then $14.99), for as many rentals as you add, and your first month is free. Here is how NOHM gets paid." />
+  <title>Free landlord app. Rent collection $7.99 a month, first month free | NOHM</title>
+  <meta name="description" content="Free to add your rentals, take applications, message tenants and track repairs. Rent collection is $7.99 a month, first month free, locked for 24 months when you join before March 20, 2027 (then $14.99). No cut of your rent. Here is how NOHM gets paid." />
   <!-- The Facebook ad's page: kept out of search and the menu, like /try. -->
   <meta name="robots" content="noindex, follow" />
   <meta name="theme-color" content="#ffffff" />
@@ -26,7 +26,12 @@
        proof louder than claims, the whole catch said out loud, a plain
        call to action, and a P.S. Still white, still no invented proof:
        every line is already on /landlords or in the app, and the pictures
-       are the app on sample data (labelled). Never a live count. */
+       are the app on sample data (labelled). Never a live count.
+       Owner, 2026-12-22 ("just do it like they do ... we need to get some
+       people in"): the top leads with free and one button, "Sign up free",
+       with the rent-collection price in the line right under it; then a
+       property manager beside NOHM, what is free and what the plan adds,
+       the founding price, and the costs said plainly as before. */
     body { margin: 0; background: #fff; color: #393c41; font-family: var(--font-text); }
 
     .bar .role {
@@ -45,6 +50,8 @@
     .lede { margin: 16px 0 0; font-size: 19px; line-height: 1.5; color: #171a20; }
     .lede b { font-weight: var(--weight-ui-strong); }
     .card-note { margin: 14px 0 0; font-size: 14px; line-height: 1.5; color: #6e6e73; }
+    .hero-note { margin: 14px 0 0; font-size: 16px; line-height: 1.5; color: #393c41; }
+    .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
     h2 {
       margin: 56px 0 14px; font-size: clamp(24px, 6vw, 30px); line-height: 1.15;
       font-family: var(--font-display); font-weight: var(--weight-heading); letter-spacing: var(--tracking-headline);
@@ -68,6 +75,33 @@
       font-family: var(--font-text); font-weight: var(--weight-ui-strong); font-size: 16px;
     }
     .btn:hover { background: #2b5885; }
+    /* The one button at the top: a thumb tall, the width of the words on a phone. */
+    .btn--big { display: flex; width: 100%; max-width: 380px; height: 56px; box-sizing: border-box; font-size: 18px; }
+
+    /* A property manager beside NOHM: two cards, stacked on a phone. */
+    .versus { display: grid; gap: 12px; margin: 20px 0 0; }
+    .versus > div { padding: 18px 18px 20px; border: 1px solid #e3e4e6; border-radius: 12px; }
+    .versus > div.nohm { border: 1.5px solid #356CA3; }
+    .versus h3 { margin: 0 0 8px; font-family: var(--font-text); font-size: 14px; font-weight: var(--weight-ui-strong); letter-spacing: 0.08em; text-transform: uppercase; color: #6e6e73; }
+    .versus .nohm h3 { color: #356CA3; }
+    .versus .big { margin: 0 0 6px; font-family: var(--font-display); font-weight: var(--weight-heading); font-size: 28px; line-height: 1.1; letter-spacing: var(--tracking-headline); color: #171a20; }
+    .versus .big s { font-family: var(--font-text); font-weight: var(--weight-body); font-size: 17px; letter-spacing: 0; color: #6e6e73; }
+    .versus p { margin: 0; font-size: 16px; line-height: 1.5; }
+    .versus p + p { margin-top: 8px; }
+    .sources { margin: 12px 0 0; font-size: 13px; line-height: 1.5; color: #6e6e73; }
+    .sources a { color: #6e6e73; }
+    @media (min-width: 620px) { .versus { grid-template-columns: 1fr 1fr; } }
+
+    /* What you get: what is free, and what rent collection adds. */
+    .gets-two { display: grid; gap: 12px; margin: 20px 0 0; }
+    .gets-two > div { padding: 18px 18px 8px; border-radius: 12px; background: #f4f4f4; }
+    .gets-two h3 { margin: 0 0 4px; font-size: 20px; }
+    .gets-two ul { margin: 8px 0 0; padding: 0; list-style: none; }
+    .gets-two li { position: relative; padding: 9px 0 9px 28px; border-top: 1px solid #e3e4e6; font-size: 16px; line-height: 1.45; color: #171a20; }
+    .gets-two li:first-child { border-top: 0; }
+    .gets-two li::before { content: ""; position: absolute; left: 4px; top: 15px; width: 11px; height: 6px; border-left: 2px solid #356CA3; border-bottom: 2px solid #356CA3; transform: rotate(-45deg); }
+    .founding { margin: 16px 0 0; font-size: 16px; line-height: 1.5; color: #171a20; }
+    @media (min-width: 620px) { .gets-two { grid-template-columns: 1fr 1fr; align-items: start; } }
     .start .store-cta { --store-badge-h: 44px; margin-top: 4px; }
     .start .store-cta__badges { justify-content: flex-start; }
 
@@ -129,52 +163,62 @@
   <main>
 
     <section data-seen="hero">
-      <p class="tag">For landlords who collect their own rent</p>
+      <p class="tag">Free landlord app</p>
       <h1>Rent paid straight to your bank. Every rental run from your phone.</h1>
-      <p class="lede">NOHM takes <b>no cut of your rent</b>. The plan is <b><span data-rental="plan">$7.99</span> a month</b>, locked for 24 months when you join before <span data-rental-date="regularFrom">March 20, 2027</span> (then <span data-rental="regular">$14.99</span>), for as many rentals as you add, and <b>your first month is free</b>. Here&rsquo;s how NOHM gets paid.</p>
       <div class="start">
-        <a class="btn" href="/join/landlord/?from=lp-hero">Add your rental free</a>
-        <div class="store-cta">
-          <ul class="store-cta__badges">
-            <li><a class="store-badge store-badge--app-store" href="/get/?to=ios&amp;from=lp-hero" aria-label="Download NOHM on the App Store"><img src="/img/badges/app-store.svg" width="132" height="44" alt="" /></a></li>
-            <li><a class="store-badge store-badge--google-play" href="/get/?to=android&amp;from=lp-hero" aria-label="Get NOHM on Google Play"><img src="/img/badges/google-play.png" width="148" height="44" alt="" /></a></li>
-          </ul>
-        </div>
+        <a class="btn btn--big" href="/join/landlord/?from=lp-hero">Sign up free</a>
       </div>
-      <p class="card-note">First month free, then <span data-rental="plan">$7.99</span>/month for unlimited rentals, locked for 24 months when you join before <span data-rental-date="regularFrom">March 20, 2027</span> (then <span data-rental="regular">$14.99</span>). Cancel any time. No ads. No spam.</p>
+      <p class="hero-note">Free to add your rentals, take applications, message tenants and track repairs. Rent collection is <span data-rental="plan">$7.99</span>/mo, first month free.</p>
     </section>
 
-    <section data-seen="problem">
-      <h2>If rent day still starts with a text, this is for you.</h2>
-      <p>You send the reminder. They say Friday. Friday turns into the 8th.</p>
-      <p>Then a pipe leaks, the handyman&rsquo;s number is buried in your messages, and in April you&rsquo;re digging through a shoebox of receipts to work out what you actually made.</p>
-      <p><b>None of that is a you problem.</b> It&rsquo;s a tools problem. A rental is rent, repairs, a lease, a tenant and the books. They belong in one place.</p>
+    <section data-seen="compare">
+      <h2>A property manager, or NOHM.</h2>
+      <p>What you pay for one rental, on an example rent of $1,450 a month.</p>
+      <div class="versus">
+        <div>
+          <h3>Property manager</h3>
+          <p class="big">$116&ndash;$174/mo</p>
+          <p>8&ndash;12% of the rent, plus a leasing fee for each new tenant: about 71% of a month&rsquo;s rent on average, about $1,024.</p>
+        </div>
+        <div class="nohm">
+          <h3>NOHM</h3>
+          <p class="big"><span data-rental="plan">$7.99</span>/mo <s><span class="sr">Regular price </span><span data-rental="regular">$14.99</span></s></p>
+          <p>For rent collection, however many rentals you have. Join before <span data-rental-date="regularFrom">March 20, 2027</span>: locked 24 months, then <span data-rental="regular">$14.99</span>/mo. First month free.</p>
+          <p>Adding your rentals, taking applications, messaging tenants and tracking repairs are free. NOHM takes no percentage of your rent. Rent paid by bank has a <span data-price="ACH_RENT_FEE">$7</span> fee a payment: your tenant pays it, or you cover it.</p>
+        </div>
+      </div>
+      <p class="sources">Property manager range from <a href="https://ipropertymanagement.com/research/property-management-fees" target="_blank" rel="noopener">iPropertyManagement</a> and <a href="https://www.biggerpockets.com/blog/what-a-property-manager-really-costs-and-how-to-self-manage-for-less" target="_blank" rel="noopener">BiggerPockets</a>, Dec 2026.</p>
     </section>
 
     <section data-seen="what">
-      <h2>NOHM puts the whole rental in one app.</h2>
-      <p>Rent, repairs, leases, tenants and the books for every unit, on your phone or on a computer at <a href="https://business.nohm.app/">business.nohm.app</a>. Here&rsquo;s what that looks like.</p>
-
-      <h3>Rent lands in your bank. Not ours.</h3>
-      <p>Tenants pay by bank, straight to your connected account. NOHM takes no percentage of the rent. Autopay, reminders and late fees run themselves.</p>
-
-      <h3>Know who&rsquo;s paid before you open a single text.</h3>
-      <p>Every rental shows paid up, due or late on your home screen, with the month&rsquo;s rent in, costs and profit right at the top.</p>
-
-      <h3>Repairs without the phone tag.</h3>
-      <p>Tenants send a repair request with photos. You approve it, or let NOHM Autopilot handle it. You see the price before you book, you approve estimates before work starts, and you pay only for work you book.</p>
-
-      <h3>Keep the contractor you already trust.</h3>
-      <p>Invite your own handyman, plumber or electrician right from NOHM. After their first job at a rental, make them its go-to pro, and that rental&rsquo;s next repairs of that kind go to them first.</p>
-
-      <h3>Take applications on your phone.</h3>
-      <p>Send an application from the app. Your applicant fills it in on their phone. Applying is free. You see their background and credit check in the app and approve or deny.</p>
-
-      <h3>Sign the lease in the app. Keep it there.</h3>
-      <p>Upload your lease and you and your tenant e-sign it, with a signing certificate kept alongside. Condition reports go room by room with photos, so at move-out every room sits beside how it looked on day one. Eviction notices and forms are there by state too (<a href="/landlords/forms/">see them</a>); they aren&rsquo;t legal advice.</p>
-
-      <h3>See your profit on every unit. Tax time takes one tap.</h3>
-      <p>Income, costs and profit for each rental, sorted into IRS Schedule E categories. At tax time, email your accountant a year-end report as a PDF and a spreadsheet.</p>
+      <h2>What you get.</h2>
+      <div class="gets-two">
+        <div>
+          <h3>Free</h3>
+          <ul>
+            <li>Add and keep your rentals</li>
+            <li>Publish listings</li>
+            <li>Take inquiries and applications</li>
+            <li>Invite your tenants</li>
+            <li>Repair requests from your tenants</li>
+            <li>Messages with your tenants</li>
+            <li>Emergency reports</li>
+          </ul>
+        </div>
+        <div>
+          <h3>With rent collection (<span data-rental="plan">$7.99</span>/mo)</h3>
+          <ul>
+            <li>Rent by bank, straight to your account</li>
+            <li>Rent tracking: paid up, due or late</li>
+            <li>Payment reminders sent for you</li>
+            <li>Ledgers and financial records</li>
+            <li>Financial reports, your Schedule E report included</li>
+            <li>One price for as many rentals as you add</li>
+            <li>First month free. Cancel any time</li>
+          </ul>
+        </div>
+      </div>
+      <p class="founding">Founding price: join before <span data-rental-date="regularFrom">March 20, 2027</span> and keep <span data-rental="plan">$7.99</span>/mo for 24&nbsp;months. Then <span data-rental="regular">$14.99</span>/mo.</p>
     </section>
 
     <section data-seen="proof">
@@ -197,27 +241,28 @@
       <h2>What&rsquo;s the catch?</h2>
       <p>Here is how NOHM gets paid, and what you pay NOHM.</p>
       <dl class="facts">
-        <div><dt>The plan</dt><dd><span data-rental="plan">$7.99</span> a month per landlord account, locked for 24 months when you join before <span data-rental-date="regularFrom">March 20, 2027</span> (the founding price), then <span data-rental="regular">$14.99</span> a month, for as many rentals as you add. The first month is free, and you can cancel any time. It includes Financial Management on every rental: rent collection and tracking, ledgers and financial records, payment reminders and financial reporting, your Schedule E report included. You&rsquo;re billed by the App Store or Google Play when you buy it in the app, or on your card when you buy it on the web, and it is one price however many rentals you add: <span data-rental="plan">$7.99</span> a month, locked for 24 months when you join before <span data-rental-date="regularFrom">March 20, 2027</span>, then <span data-rental="regular">$14.99</span> a month.</dd></div>
+        <div><dt>Free</dt><dd>Adding and keeping your rentals, publishing listings, inquiries and applications, inviting tenants, repair requests, messages and emergency reports. You don&rsquo;t need a card to sign up.</dd></div>
+        <div><dt>The plan</dt><dd>Rent collection and the financial tools: <span data-rental="plan">$7.99</span> a month per landlord account, locked for 24 months when you join before <span data-rental-date="regularFrom">March 20, 2027</span> (the founding price), then <span data-rental="regular">$14.99</span> a month, for as many rentals as you add. The first month is free, and you can cancel any time. It includes Financial Management on every rental: rent collection and tracking, ledgers and financial records, payment reminders and financial reporting, your Schedule E report included. You&rsquo;re billed by the App Store or Google Play when you buy it in the app, or on your card when you buy it on the web, and it is one price however many rentals you add: <span data-rental="plan">$7.99</span> a month, locked for 24 months when you join before <span data-rental-date="regularFrom">March 20, 2027</span>, then <span data-rental="regular">$14.99</span> a month.</dd></div>
         <div><dt>Rent</dt><dd>Tenants pay by bank, straight to your account. NOHM takes no part of the rent. Each bank payment has a <span data-price="ACH_RENT_FEE">$7</span> fee: the tenant pays it, or you can. About $5 of it is the bank processor&rsquo;s cost, and NOHM keeps about $2.</dd></div>
         <div><dt>Returned payment</dt><dd>If a tenant&rsquo;s bank payment is returned, the bank&rsquo;s return fee (about $4) is taken from your next payout.</dd></div>
         <div><dt>Applications</dt><dd>Applying is free for you and for your applicant. Your applicant pays for the background and credit check.</dd></div>
         <div><dt>Repairs</dt><dd>You pay only for repairs and walkthroughs you book, and you see the price first.</dd></div>
         <div><dt>Autopilot</dt><dd>Optional, <span data-price="RENTAL_AUTOPILOT_PER_RENTAL_MONTHLY">$19.99</span> a month per rental. It answers your tenants and handles repairs up to a limit you set. A property manager takes about 10% of the rent: $150 a month on a $1,500 home.</dd></div>
-        <div><dt>Card on file</dt><dd>To keep out fake accounts. You add it when you add a rental or invite a contractor. It&rsquo;s charged for repairs you approve, work you book, and NOHM Autopilot if you turn it on. If you start your plan on the web, it is also charged for the plan after your free month.</dd></div>
+        <div><dt>Card on file</dt><dd>To keep out fake accounts. You don&rsquo;t need one to sign up or to add your first rental. You add it when you add another rental or invite a contractor. It&rsquo;s charged for repairs you approve, work you book, and NOHM Autopilot if you turn it on. If you start your plan on the web, it is also charged for the plan after your free month.</dd></div>
         <div><dt>Ads</dt><dd>None. No spam.</dd></div>
       </dl>
     </section>
 
     <section data-seen="start">
-      <h2>What happens when you tap &ldquo;Add your rental free.&rdquo;</h2>
+      <h2>What happens when you tap &ldquo;Sign up free.&rdquo;</h2>
       <ol class="steps">
-        <li>Make your account.</li>
-        <li>Add your rentals.</li>
+        <li>Answer two quick questions and make your account.</li>
+        <li>Add your rental: the address, the rent and a few details.</li>
         <li>Invite your tenants, and the contractors you already use.</li>
       </ol>
-      <p style="margin-top:16px">Then rent goes from your tenant&rsquo;s bank to yours.</p>
+      <p style="margin-top:16px">Start rent collection when you&rsquo;re ready: <span data-rental="plan">$7.99</span>/mo, first month free. Then rent goes from your tenant&rsquo;s bank to yours.</p>
       <div class="start">
-        <a class="btn" href="/join/landlord/?from=lp-final">Add your rental free</a>
+        <a class="btn btn--big" href="/join/landlord/?from=lp-final">Sign up free</a>
         <div class="store-cta">
           <ul class="store-cta__badges">
             <li><a class="store-badge store-badge--app-store" href="/get/?to=ios&amp;from=lp-final" aria-label="Download NOHM on the App Store"><img src="/img/badges/app-store.svg" width="132" height="44" alt="" /></a></li>
@@ -240,7 +285,7 @@
       <h2>Questions landlords ask.</h2>
       <div class="faq">
         <details data-q="cut"><summary>Does NOHM take a cut of my rent?</summary><p>No. Rent goes straight to your connected payout account. Your tenant pays the bank payment fee, or you can cover it for them.</p></details>
-        <details data-q="cost"><summary>What does it cost?</summary><p><span data-rental="plan">$7.99</span> a month per landlord account, locked for 24 months when you join before <span data-rental-date="regularFrom">March 20, 2027</span> (the founding price), then <span data-rental="regular">$14.99</span> a month, for as many rentals as you add. Your first month is free, and you can cancel any time. The rest, in short:</p>
+        <details data-q="cost"><summary>What does it cost?</summary><p>Adding your rentals, taking applications, messaging tenants and tracking repairs are free. Rent collection and the financial tools are the plan: <span data-rental="plan">$7.99</span> a month per landlord account, locked for 24 months when you join before <span data-rental-date="regularFrom">March 20, 2027</span> (the founding price), then <span data-rental="regular">$14.99</span> a month, for as many rentals as you add. Your first month is free, and you can cancel any time. The rest, in short:</p>
           <ul>
             <li>The plan: <span data-rental="plan">$7.99</span> a month, locked for 24 months when you join before <span data-rental-date="regularFrom">March 20, 2027</span> (then <span data-rental="regular">$14.99</span>), however many rentals.</li>
             <li>Your tenant&rsquo;s bank payment: <span data-price="ACH_RENT_FEE">$7</span> each time, paid by the tenant or covered by you.</li>
@@ -250,7 +295,7 @@
             <li>Repairs: you pay the pro you book, and you see the price first.</li>
           </ul>
           <p>NOHM is paid by the plan and about $2 of each $7 bank payment fee. NOHM takes no cut of your rent.</p></details>
-        <details data-q="card"><summary>Do I have to put a card on file?</summary><p>Yes, you add one when you add a rental or invite a contractor. It&rsquo;s kept to keep fake accounts out. It&rsquo;s charged for work you book, and for NOHM Autopilot if you turn it on. If you start your plan on the web, it is also charged for the plan after your free month.</p></details>
+        <details data-q="card"><summary>Do I have to put a card on file?</summary><p>Not to sign up or to add your first rental. You add one when you add another rental or invite a contractor, and when you start rent collection on the web. It&rsquo;s kept to keep fake accounts out. It&rsquo;s charged for work you book, and for NOHM Autopilot if you turn it on. If you start your plan on the web, it is also charged for the plan after your free month.</p></details>
         <details data-q="cancel"><summary>Can I cancel?</summary><p>Yes, any time. Your first month is free, and you&rsquo;re billed by the App Store or Google Play when you buy in the app, or on your card on the web.</p></details>
         <details data-q="autopilot"><summary>What does Autopilot do?</summary><p>It answers tenant messages from your house notes, books repairs, reviews every estimate, relists the unit after move-out and sends you a weekly summary. Emergencies always come straight to you. It&rsquo;s optional.</p></details>
         <details data-q="legal"><summary>Are the notices and forms legal advice?</summary><p>No. They&rsquo;re tools to help you get the paperwork done. <a href="/landlords/forms/">See the forms by state.</a></p></details>
@@ -258,10 +303,10 @@
     </section>
 
     <section class="ps" data-seen="ps">
-      <p><b>P.S.</b> The short version: rent straight to your bank, no cut of it, <span data-rental="plan">$7.99</span>/month for unlimited rentals, locked for 24 months when you join before <span data-rental-date="regularFrom">March 20, 2027</span> (then <span data-rental="regular">$14.99</span>), and the first month is free.</p>
-      <p>If you do nothing, rent day stays a chase and tax time stays a scramble. Start your free month, add a rental, and see how it feels with everything in one place.</p>
+      <p><b>P.S.</b> The short version: free to add your rentals, take applications, message tenants and track repairs. Rent collection is <span data-rental="plan">$7.99</span>/month for unlimited rentals, locked for 24 months when you join before <span data-rental-date="regularFrom">March 20, 2027</span> (then <span data-rental="regular">$14.99</span>), and the first month is free. Rent goes straight to your bank, and NOHM takes no cut of it.</p>
+      <p>If you do nothing, rent day stays a chase and tax time stays a scramble. Sign up free, add a rental, and see how it feels with everything in one place.</p>
       <div class="start">
-        <a class="btn" href="/join/landlord/?from=lp-ps">Add your rental free</a>
+        <a class="btn btn--big" href="/join/landlord/?from=lp-ps">Sign up free</a>
       </div>
       <p class="call">Questions? Call or text <a href="tel:+18882306646">888-230-NOHM</a>.</p>
     </section>

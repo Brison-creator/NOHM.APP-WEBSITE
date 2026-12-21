@@ -1,7 +1,8 @@
 // /join/landlord without a browser: the rules of the landlord's web setup
 // (owner, 2026-12-21: "the ZipRecruiter playbook": add the rental, its
 // rent and its details on the web, see what NOHM already knows about it,
-// then the free month with its real date). Pure: no DOM, no network, so
+// then the free month with its real date; owner, 2026-12-22: two tap
+// questions first and the account form last). Pure: no DOM, no network, so
 // tools/join tests every rule in Node. The server decides everything that
 // matters (the rental, the rent, the plan, its price and its trial); these
 // only read its answers and say them.
@@ -33,18 +34,109 @@ export function stepPing(step, src) {
   return `/join/landlord/?step=${encodeURIComponent(step)}&src=${encodeURIComponent(src || 'web')}`;
 }
 
+// ── The two questions before the account ────────────────────────────
+// Owner, 2026-12-22 ("just do it like they do"): easy taps first, the
+// account form last. The answers are counted (HEAD /join/landlord/?step=
+// q_rentals&v=2-4), never tied to a person: the server has no field for
+// them, so nothing is sent to it.
+
+/** The questions, in order; `v` is what the count carries, `label` what the tile says. */
+export const QUESTIONS = [
+  {
+    key: 'rentals', step: 'q-rentals', ping: 'q_rentals', param: 'qr',
+    title: 'How many rentals do you have?',
+    options: [
+      { v: '1', label: '1' },
+      { v: '2-4', label: '2–4' },
+      { v: '5-10', label: '5–10' },
+      { v: '10plus', label: 'More than 10' },
+      { v: 'none', label: 'None yet' },
+    ],
+  },
+  {
+    key: 'pay', step: 'q-pay', ping: 'q_pay', param: 'qp',
+    title: 'How do your tenants pay rent now?',
+    options: [
+      { v: 'cash', label: 'Cash or check' },
+      { v: 'zelle', label: 'Zelle, Venmo or Cash App' },
+      { v: 'app', label: 'Another app' },
+      { v: 'none', label: 'I don’t have a tenant yet' },
+    ],
+  },
+];
+
+const questionOf = (key) => QUESTIONS.find((q) => q.key === key) || null;
+const allowed = (q, v) => typeof v === 'string' && q.options.some((o) => o.v === v);
+
+/** Only the answers the tiles offer: { rentals?, pay? } (anything else is dropped). */
+export function cleanAnswers(raw) {
+  const out = {};
+  for (const q of QUESTIONS) if (raw && allowed(q, raw[q.key])) out[q.key] = raw[q.key];
+  return out;
+}
+
+/**
+ * The answers so far: what the tab kept (sessionStorage's JSON) and, where
+ * it has none, the address's own ?qr= / ?qp= (the page opened again in
+ * Chrome from Facebook's browser carries them, so nobody is asked twice).
+ */
+export function answersFrom(stored, search) {
+  let kept = {};
+  try { kept = JSON.parse(stored || '{}') || {}; } catch { kept = {}; }
+  const q = new URLSearchParams(search || '');
+  const fromAddress = {};
+  for (const x of QUESTIONS) fromAddress[x.key] = q.get(x.param);
+  return { ...cleanAnswers(fromAddress), ...cleanAnswers(kept) };
+}
+
+/** The address's query with the answers in it (?qr=2-4&qp=zelle), everything else kept. */
+export function searchWithAnswers(search, answers) {
+  const q = new URLSearchParams(search || '');
+  const clean = cleanAnswers(answers);
+  for (const x of QUESTIONS) {
+    if (clean[x.key]) q.set(x.param, clean[x.key]);
+    else q.delete(x.param);
+  }
+  const s = q.toString();
+  return s ? `?${s}` : '';
+}
+
+/** Where someone not signed in starts: the first question not answered, else the account. */
+export function entryStep(answers) {
+  const clean = cleanAnswers(answers);
+  for (const q of QUESTIONS) if (!clean[q.key]) return q.step;
+  return 'account';
+}
+
+/** The HEAD ping for an answer (`?step=q_rentals&v=2-4&src=web`), or null for one the tiles don't offer. */
+export function answerPing(key, value, src) {
+  const q = questionOf(key);
+  if (!q || !allowed(q, value)) return null;
+  return `/join/landlord/?step=${q.ping}&v=${encodeURIComponent(value)}&src=${encodeURIComponent(src || 'web')}`;
+}
+
+/** The new-account ping, with the two answers when there are any (counts, never who). */
+export function signupPing(src, answers) {
+  const clean = cleanAnswers(answers);
+  let url = `/join/landlord/?signup=done&src=${encodeURIComponent(src || 'web')}`;
+  for (const q of QUESTIONS) if (clean[q.key]) url += `&${q.param}=${encodeURIComponent(clean[q.key])}`;
+  return url;
+}
+
 // ── The steps ───────────────────────────────────────────────────────
 
-/** The five numbered steps after the account: "Step 2 of 5". */
+/** The seven numbered steps: "Step 4 of 7". The done screen comes after them. */
 export const STEPS = [
+  { key: 'q-rentals', label: 'Rentals' },
+  { key: 'q-pay', label: 'Rent today' },
+  { key: 'account', label: 'Account' },
   { key: 'address', label: 'Rental' },
   { key: 'rent', label: 'Rent' },
   { key: 'details', label: 'Details' },
   { key: 'offer', label: 'Free month' },
-  { key: 'done', label: 'Done' },
 ];
 
-/** 1-based number of a step ('payoff' belongs to the step it follows, 'checkout' to the offer). */
+/** 1-based number of a step ('payoff' belongs to the step it follows, 'checkout' to the offer); null for done. */
 export function stepNumber(step) {
   const key = step === 'payoff' ? 'details' : step === 'checkout' ? 'offer' : step;
   const i = STEPS.findIndex((s) => s.key === key);
@@ -280,6 +372,18 @@ export function trialEndsAt(now, days = TRIAL_DAYS) {
 export const FOUNDING_CUTOFF = new Date('2027-03-20T05:00:00.000Z');
 export const FOUNDING_CENTS = 799;
 export const FOUNDING_AFTER_CENTS = 1499;
+
+/**
+ * The rent-collection price as the site says it now ("$7.99"): pricing.js's
+ * rentals.plan when the page has it, else the founding price until the
+ * cutoff and the regular price after. Said beside every "free" on the
+ * sign-up (owner, 2026-12-22: free-led wording always carries the price).
+ */
+export function planPriceWords(pricing, now) {
+  const plan = pricing && pricing.rentals && Number(pricing.rentals.plan);
+  if (plan > 0) return dollars(Math.round(plan * 100));
+  return dollars(foundingOpen(now) ? FOUNDING_CENTS : FOUNDING_AFTER_CENTS);
+}
 
 /** A plan started now keeps the founding price (24 months). */
 export function foundingOpen(now) {

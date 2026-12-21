@@ -1,5 +1,6 @@
-// /join/landlord after the account: the landlord's setup on the web
-// (owner, 2026-12-21, the "ZipRecruiter playbook"): the rental's address,
+// /join/landlord: two tap questions before the account (owner, 2026-12-22:
+// easy taps first, the account form last), then the landlord's setup on
+// the web (owner, 2026-12-21, the "ZipRecruiter playbook"): the rental's address,
 // its rent, its details, what NOHM already knows about it, the free month
 // with its real date, and the app for the rest. Every step saves to the
 // server through the same routes the app uses, with the landlord's own
@@ -20,6 +21,7 @@ import {
   rentInput, detailsInput, listingBody, ordinal, BEDS, BATHS, bedsWords, bathsWords,
   DESCRIPTION_MIN, DESCRIPTION_MAX, dollars, roughDollars, streetOf, ymdWords, longDate, shortDate,
   offerFor, offerWords, planStartedBy, valueFor, lawHighlights, stateCodeOf,
+  QUESTIONS, answersFrom, searchWithAnswers, entryStep, answerPing, signupPing,
 } from '../lib/landlord.js';
 
 // ── Small pieces ────────────────────────────────────────────────────
@@ -31,6 +33,7 @@ const ICON = {
   home: 'M4 11.5 12 5l8 6.5V20h-5v-5h-6v5H4z',
   scale: 'M12 4v16M5 20h14M6 8h12M6 8l-3 6a3 3 0 0 0 6 0zM18 8l-3 6a3 3 0 0 0 6 0z',
   camera: 'M4 8h3l2-2.5h6L17 8h3v11H4zM12 17a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z',
+  next: 'M9 5l7 7-7 7',
 };
 
 function icon(name, cls = 'lp-ic') {
@@ -44,8 +47,8 @@ function icon(name, cls = 'lp-ic') {
   return s;
 }
 
-/** "Step 2 of 5" with the five segments; `doneThrough` marks steps finished (the payoff). */
-function counter(step, { doneThrough } = {}) {
+/** "Step 2 of 7" with a segment a step; `doneThrough` marks steps finished (the payoff, the end). */
+export function counter(step, { doneThrough } = {}) {
   const n = stepNumber(step);
   const last = doneThrough != null ? doneThrough : n - 1;
   return h('div.lp-count', [
@@ -81,12 +84,71 @@ export function countStep(step) {
 
 /**
  * A new landlord account, counted in the site's access logs
- * (tools/ads/report.py): where they came from, never who.
+ * (tools/ads/report.py): where they came from and the two answers they
+ * tapped before it, never who. The answers have done their job then.
  */
 export function countSignup(search) {
   let tags = '';
   try { tags = sessionStorage.getItem('nohm:utm') || ''; } catch { /* no storage */ }
-  fetch(`/join/landlord/?signup=done&src=${encodeURIComponent(landlordSource(search, tags))}`, { method: 'HEAD', cache: 'no-store' }).catch(() => {});
+  fetch(signupPing(landlordSource(search, tags), readAnswers()), { method: 'HEAD', cache: 'no-store' }).catch(() => {});
+  try { sessionStorage.removeItem(ANSWERS_KEY); } catch { /* no storage */ }
+}
+
+// ── The two questions before the account ────────────────────────────
+// Kept for the tab only (sessionStorage) until the account is made, and in
+// the address (?qr=&qp=) so the page opened again in Chrome from
+// Facebook's browser doesn't ask twice. Counted, never sent to the server:
+// it has no field for them (lib/landlord.js QUESTIONS).
+
+const ANSWERS_KEY = 'nohm.join.landlord.answers';
+const COUNTED_KEY = 'nohm.join.landlord.answers.counted';
+
+/** The answers this tab has so far: { rentals?, pay? }. */
+export function readAnswers() {
+  let kept = '';
+  try { kept = sessionStorage.getItem(ANSWERS_KEY) || ''; } catch { /* no storage */ }
+  return answersFrom(kept, location.search);
+}
+
+/** Where someone not signed in starts: the first question not answered, else the account. */
+export function entryStepNow() {
+  return entryStep(readAnswers());
+}
+
+function keepAnswer(key, value) {
+  const answers = { ...readAnswers(), [key]: value };
+  try { sessionStorage.setItem(ANSWERS_KEY, JSON.stringify(answers)); } catch { /* no storage: the address still has them */ }
+  try { history.replaceState(null, '', `${location.pathname}${searchWithAnswers(location.search, answers)}${location.hash}`); } catch { /* fine */ }
+  // Counted once a question per tab (a changed answer isn't counted twice).
+  let counted = [];
+  try { counted = JSON.parse(sessionStorage.getItem(COUNTED_KEY) || '[]') || []; } catch { counted = []; }
+  if (counted.includes(key)) return;
+  let tags = '';
+  try { tags = sessionStorage.getItem('nohm:utm') || ''; } catch { /* no storage */ }
+  const url = answerPing(key, value, landlordSource(location.search, tags));
+  if (url) fetch(url, { method: 'HEAD', cache: 'no-store' }).catch(() => {});
+  try { sessionStorage.setItem(COUNTED_KEY, JSON.stringify([...counted, key])); } catch { /* no storage */ }
+}
+
+/** One question: its tiles, each a tap that answers and moves on. No typing. */
+export function questionScreen(a, key) {
+  const i = QUESTIONS.findIndex((q) => q.key === key);
+  const q = QUESTIONS[i];
+  const now = readAnswers()[key];
+  const next = QUESTIONS[i + 1] ? QUESTIONS[i + 1].step : 'account';
+  const tiles = q.options.map((o) => h('button.lp-tile', {
+    type: 'button', class: now === o.v ? 'on' : '', 'aria-pressed': now === o.v ? 'true' : 'false', dataset: { answer: o.v },
+    onClick: () => { keepAnswer(key, o.v); a.go(next); },
+  }, [h('span', o.label), icon('next', 'lp-tile-go')]));
+  return screen(q.step, [
+    counter(q.step),
+    h('h1.b-h1', q.title),
+    h('p.b-sub', i === 0 ? 'Two quick questions, then your account.' : 'Tap the one that fits best.'),
+    h('div.lp-tiles', { role: 'group', 'aria-label': q.title }, tiles),
+    i === 0
+      ? h('p.lp-have', ['Already have an account? ', h('button.b-inline', { type: 'button', dataset: { key: 'have-account' }, onClick: () => { a.state.accountMode = 'signin'; a.go('account'); } }, 'Sign in')])
+      : h('button.b-link.lp-back', { type: 'button', dataset: { key: 'q-back' }, onClick: () => a.go(QUESTIONS[i - 1].step) }, 'Back'),
+  ]);
 }
 
 // What this browser remembers for an account: which rental the setup is
@@ -195,7 +257,7 @@ export function addSideScreen(a) {
   ], [go]);
 }
 
-// ── Step 1: the address ─────────────────────────────────────────────
+// ── The address (the first step after the account) ─────────────────────────────────────────────
 
 export function addressScreen(a) {
   keyboardAware();
@@ -319,7 +381,7 @@ async function findRental(a, id) {
   return p;
 }
 
-// ── Step 2: rent ────────────────────────────────────────────────────
+// ── Rent ────────────────────────────────────────────────────
 
 export function rentScreen(a) {
   keyboardAware();
@@ -380,7 +442,7 @@ export function rentScreen(a) {
   ], [go]);
 }
 
-// ── Step 3: details (the listing the app keeps for the rental) ──────
+// ── Details (the listing the app keeps for the rental) ──────
 
 const PLACEHOLDER = 'Example: Bright 3-bedroom brick home on a quiet street. New floors, central heat and air, washer and dryer hookups, fenced backyard. 5 minutes to downtown.';
 
@@ -522,7 +584,7 @@ export function payoffScreen(a) {
 
   const go = button('Continue', { key: 'payoff-next', onClick: () => a.go(landlordStep(a)) });
   return screen('payoff', [
-    counter('payoff', { doneThrough: 3 }),
+    counter('payoff', { doneThrough: stepNumber('details') }),
     h('h1.b-h1', `${streetOf(p)} is in.`),
     h('p.b-sub', 'Here’s what NOHM already knows about it.'),
     h('div.lp-summary', [icon('check', 'lp-ic lp-ic-ok'), h('div', [h('b', streetOf(p)), ...facts.map((f) => h('span', f))])]),
@@ -532,7 +594,7 @@ export function payoffScreen(a) {
   ], [go]);
 }
 
-// ── Step 4: the free month ──────────────────────────────────────────
+// ── The free month ──────────────────────────────────────────
 
 export function offerScreen(a) {
   const ll = a.state.ll;
@@ -675,7 +737,7 @@ export function checkoutScreen(a) {
   ], [go, h('button.b-link', { type: 'button', onClick: () => answer(a, 'later') }, 'Not now')]);
 }
 
-// ── Step 5: done, and the app for the rest ──────────────────────────
+// ── Done, and the app for the rest ──────────────────────────
 
 function badge(store, from) {
   const ios = store === 'ios';
@@ -696,7 +758,7 @@ export function doneScreen(a) {
   const did = (title, sub) => h('li.done', [h('span.lp-tick', icon('check')), h('span', [h('b', title), sub ? h('small', sub) : null])]);
   const todo = (title, sub) => h('li', [h('span.lp-tick'), h('span', [h('b', title), sub ? h('small', sub) : null])]);
   return screen('done', [
-    counter('done'),
+    counter('done', { doneThrough: STEPS.length }),
     h('h1.b-h1', 'You’re set up.'),
     h('p.b-sub', ll.rental ? `${streetOf(ll.rental)} is on NOHM. Three more steps in the app and rent comes to your bank.` : 'Your NOHM landlord account is ready.'),
     h('ul.lp-checklist.lp-did', [

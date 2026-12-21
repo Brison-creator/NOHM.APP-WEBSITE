@@ -1,4 +1,5 @@
-// /join/landlord's web setup, every step, on a mocked NOHM server with
+// /join/landlord, the two tap questions, the account and the web setup,
+// every step, on a mocked NOHM server with
 // realistic answers (104 Oak St, Fayetteville, AR; about $245,000;
 // Arkansas's rules as the server's law pack words them; the plan view as
 // GET /rentals/plans gives it, its terms word for word). Phone first:
@@ -123,6 +124,18 @@ const FAKE_STRIPE = `window.Stripe = function () { return {
     on: function (ev, f) { if (ev === 'change') cbs.push(f); }, destroy: function () { if (el) el.remove(); } }; } }; },
   confirmCardSetup: function () { return Promise.resolve({}); } }; };`;
 
+// Google Identity Services stand-in (no network to accounts.google.com):
+// a box the size and look of Google's own "Continue with Google" button,
+// which the real script draws in its own frame. Not a control.
+const FAKE_GIS = `window.google = { accounts: { id: { initialize: function () {}, renderButton: function (host, o) {
+  var probe = document.createElement('a'); probe.className = 'b-google-out'; probe.style.display = 'none'; document.body.appendChild(probe);
+  var logo = getComputedStyle(probe, '::before').backgroundImage; probe.remove();
+  var b = document.createElement('div'); b.className = 'fake-google';
+  b.style.cssText = 'display:flex;align-items:center;justify-content:center;gap:10px;box-sizing:border-box;height:40px;width:' + Math.min(400, (o && o.width) || 320) + 'px;border:1px solid #dadce0;border-radius:4px;background:#fff;font:500 14px Roboto, Arial, sans-serif;color:#3c4043';
+  var g = document.createElement('span'); g.style.cssText = 'width:18px;height:18px;background:' + logo + ' center/contain no-repeat';
+  var t = document.createElement('span'); t.textContent = 'Continue with Google';
+  b.append(g, t); host.appendChild(b); } } } };`;
+
 const browser = await chromium.launch();
 const problems = [];
 let count = 0;
@@ -133,6 +146,7 @@ async function newPage(width, height, { mock = mockServer(), dsf = 2, ua } = {})
   await page.clock.install({ time: NOW });
   page.on('pageerror', (e) => problems.push(`page error: ${e.message}`));
   await page.route('https://js.stripe.com/**', (r) => r.fulfill({ status: 200, contentType: 'text/javascript', body: FAKE_STRIPE }));
+  await page.route('https://accounts.google.com/**', (r) => r.fulfill({ status: 200, contentType: 'text/javascript', body: FAKE_GIS }));
   await page.route(`${API}/**`, async (r) => {
     const req = r.request();
     const u = new URL(req.url());
@@ -181,9 +195,20 @@ async function shot(page, name, { full = false, keepScroll = false } = {}) {
   return file;
 }
 
+/** The two tap questions (asked once a tab), on to the account screen. */
+async function toAccount(page, { rentals = '2-4', pay = 'zelle' } = {}) {
+  await page.waitForSelector('[data-ll-step=q-rentals], [data-key=phone-signup]');
+  if (await page.locator('[data-ll-step=q-rentals]').count()) {
+    await page.click(`[data-answer="${rentals}"]`);
+    await page.waitForSelector('[data-ll-step=q-pay]');
+    await page.click(`[data-answer="${pay}"]`);
+  }
+  await page.waitForSelector('[data-key=phone-signup]');
+}
+
 async function signUp(page) {
   await page.goto(`http://localhost:${PORT}/join/landlord/?api=${encodeURIComponent(API)}&from=lp-hero`);
-  await page.waitForSelector('[data-key=phone-signup]');
+  await toAccount(page);
   await page.click('[data-key=phone-signup]');
   await page.fill('#f-firstName', 'Jordan');
   await page.fill('#f-lastName', 'Avery');
@@ -200,8 +225,20 @@ async function walk(width, height, { prefix, keyboard = false, zoomName } = {}) 
   const { ctx, page, mock } = await newPage(width, height);
   const P = (s) => `${prefix}-${s}`;
   await page.goto(`http://localhost:${PORT}/join/landlord/?api=${encodeURIComponent(API)}&from=lp-hero`);
+  // Taps first (owner, 2026-12-22): two questions, then the account.
+  await page.waitForSelector('[data-ll-step=q-rentals]');
+  assert.match(await page.textContent('main'), /Step 1 of 7.*How many rentals do you have\?/s);
+  await shot(page, P('00a-q-rentals'));
+  await page.click('[data-answer="2-4"]');
+  await page.waitForSelector('[data-ll-step=q-pay]');
+  assert.match(await page.textContent('main'), /Step 2 of 7.*How do your tenants pay rent now\?/s);
+  await shot(page, P('00b-q-pay'));
+  await page.click('[data-answer=zelle]');
   await page.waitForSelector('[data-key=phone-signup]');
+  await page.waitForSelector('.fake-google');
+  assert.match(await page.textContent('main'), /Step 3 of 7.*Create your free account.*Free to add your rentals\. No card needed to sign up\..*Rent collection is optional: \$7\.99\/mo, first month free\./s);
   await shot(page, P('00-account'));
+  await shot(page, P('00-account-full'), { full: true });
   await signUp(page);
   await shot(page, P('01-address'));
   await page.fill('#f-address', '104 Oak');
@@ -260,8 +297,17 @@ try {
   assert.deepEqual(enroll, { changes: [{ propertyId: 'r-104', plan: 'FINANCIAL' }], expectedMonthlyTotalCents: 799, agreed: true, termsVersion: 'rental-plans-2026-12-15' });
   assert.ok(m390.w.calls.some((c) => c.p.startsWith('/stripe/customer/setup-intent?for=rentals')), 'the rental card');
   const steps = m390.w.heads.filter((u) => u.includes('step=')).map((u) => new URL(u).searchParams.get('step'));
-  assert.deepEqual([...new Set(steps)], ['rental_added', 'rent_set', 'details_set', 'offer_seen', 'offer_started', 'done']);
-  console.log('✓ 390: every step, the app’s routes with the right bodies, counted rental_added → done');
+  assert.deepEqual([...new Set(steps)], ['q_rentals', 'q_pay', 'rental_added', 'rent_set', 'details_set', 'offer_seen', 'offer_started', 'done']);
+  // The two answers: counted once each with what was tapped, and again on the new account; never sent to the server.
+  const heads = m390.w.heads.map((u) => new URL(u).search);
+  assert.deepEqual(heads.filter((q) => q.includes('step=q_')), ['?step=q_rentals&v=2-4&src=web', '?step=q_pay&v=zelle&src=web']);
+  assert.deepEqual(heads.filter((q) => q.includes('signup=done')), ['?signup=done&src=web&qr=2-4&qp=zelle']);
+  assert.ok(!JSON.stringify(m390.w.calls).includes('zelle'), 'the answers are not sent to the server');
+  // No card before the free month: the card form is asked for only on its own step.
+  const firstCard = m390.w.calls.findIndex((c) => c.p.startsWith('/stripe/customer/setup-intent'));
+  const offerSeen = m390.w.calls.findIndex((c) => c.p === '/rentals/plans' && c.method === 'GET');
+  assert.ok(offerSeen >= 0 && firstCard > offerSeen, 'no card is asked before the free-month step');
+  console.log('✓ 390: two tap questions, the account, every step, the app’s routes with the right bodies, counted q_rentals → done, no card before the free month');
   await walk(320, 640, { prefix: '320' });
   await walk(430, 932, { prefix: '430' });
   console.log('✓ 320 and 430: every step');

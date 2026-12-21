@@ -3,7 +3,7 @@
 // the person is; these screens show it and send the next thing.
 
 import { h, append, field, button, clear } from '../../nohm/dom.js';
-import { RADII, DOC_TYPES, docTypesFor, profileProblems, profileBody, profileFormFrom, submitBlockers, docsMissing, statusCopy, attestationProblem, proInviteCode, proInviteCodeProblem, inviteStatusLine, proStepFor, pledgeAsked, pledgeProblems, pledgeCounter, pledgeBody } from '../lib/pro-flow.js';
+import { RADII, DOC_TYPES, docTypesFor, profileProblems, profileBody, profileFormFrom, submitBlockers, docsMissing, statusCopy, attestationProblem, proInviteCode, proInviteCodeProblem, inviteStatusLine, payLaterFrom, PAY_LATER_WORDS, docMetaFor, tradeLicenseIsOptional, proStepFor, pledgeAsked, pledgeProblems, pledgeCounter, pledgeBody } from '../lib/pro-flow.js';
 import { prettyPhone } from '../../nohm/format.js';
 
 const LOCAL_STUB = /^(localhost|127\.0\.0\.1)$/;
@@ -155,13 +155,13 @@ export function documentsScreen(a) {
   const err = h('p.b-err', { role: 'alert' });
   const locked = dash.applicationStatus === 'PENDING_DOC_REVIEW' || dash.applicationStatus === 'PENDING_BG_CHECK';
 
-  for (const type of docTypesFor(dash.tradeLicenseRequired)) {
-    const meta = DOC_TYPES[type];
+  for (const type of docTypesFor(dash.tradeLicenseRequired, dash.tradeLicenseOptional)) {
+    const meta = docMetaFor(type, dash);
     const have = docs[type];
     const input = h('input', { type: 'file', accept: 'image/jpeg,image/png,image/heic,image/heif,application/pdf', hidden: true, id: `f-doc-${type}` });
     const state = h('small', have ? (have.reviewStatus === 'REJECTED' ? `Rejected${have.rejectionNotes ? `: ${have.rejectionNotes}` : ''}. Upload a new one.` : have.reviewStatus === 'APPROVED' ? 'Approved' : 'Uploaded, waiting for review') : meta.line);
     const row = h('div.b-choice.b-doc', { class: have && have.reviewStatus !== 'REJECTED' ? 'on' : '', dataset: { doc: type } }, [
-      h('span', [h('b', [meta.label, meta.required ? '' : h('span.b-muted', ' · optional')]), state]),
+      h('span', [h('b', [meta.label, meta.optional ? h('span.b-muted', ' · optional') : '']), state]),
       locked ? null : h('button.b-btn.sec.b-mini', { type: 'button', onClick: () => input.click(), dataset: { upload: type } }, have ? 'Replace' : 'Upload'),
       input,
     ]);
@@ -243,13 +243,29 @@ export function payoutsScreen(a) {
   const onLeave = () => clearInterval(polling);
   a.onLeave(onLeave);
 
+  // "Set up later" (owner, 2026-12-22): only while the server says
+  // payouts can wait. The choice is noted on the server so the step
+  // isn't asked again; going on never waits on that.
+  const later = a.state.payLater || payLaterFrom(null);
+  const done = dash.checklist && dash.checklist.stripeConnect;
+  const laterBtn = later.canWait && !done ? button(later.setUpLater, { kind: 'sec', key: 'later' }) : null;
+  if (laterBtn)
+    laterBtn.addEventListener('click', async () => {
+      laterBtn.busy(true);
+      clearInterval(polling);
+      try { a.state.payLater = payLaterFrom(await a.api.payWaiting.later()); } catch { /* still on to the agreement */ }
+      a.state.payLater = { ...(a.state.payLater || later), chose: true };
+      a.go('agreement');
+    });
+
   return h('section.b-screen', [
     stepsBar('payouts', a.state.dashboard),
     head('Get paid', 'NOHM pays you through Stripe: the homeowner pays NOHM, Stripe deposits to your bank. Takes about five minutes and your ID.'),
     h('div.b-card', [h('b', 'Stripe handles the identity check'), h('p', 'Stripe asks for what it needs to pay you: your details and a bank account. NOHM never sees the numbers.')]),
     status,
+    laterBtn ? h('p.b-small', { dataset: { key: 'later-note' } }, later.note) : null,
     err,
-    h('div.b-foot', [a.canGoBack() ? button('Back', { kind: 'sec', onClick: () => a.back() }) : null, dash.checklist && dash.checklist.stripeConnect ? button('Continue', { onClick: () => a.go('agreement'), key: 'next' }) : btn]),
+    h('div.b-foot', [a.canGoBack() ? button('Back', { kind: 'sec', onClick: () => a.back() }) : null, laterBtn, done ? button('Continue', { onClick: () => a.go('agreement'), key: 'next' }) : btn]),
   ]);
 }
 
@@ -384,7 +400,7 @@ export function pledgeScreen(a) {
       // A No goes straight on; a Yes gets the server's calm screen first.
       if (signed && signed.state === 'SIGNED_NO') {
         if (signed.after) a.toast(signed.after.line);
-        a.go(proStepFor(a.state.dashboard));
+        a.go(proStepFor(a.state.dashboard, a.state.payLater));
       } else a.rerender();
     } catch (ex) {
       btn.busy(false);
@@ -415,7 +431,8 @@ export function pledgeScreen(a) {
 export function reviewScreen(a) {
   const dash = a.state.dashboard || {};
   const p = dash.profile || {};
-  const blockers = submitBlockers(dash.checklist);
+  const later = a.state.payLater || payLaterFrom(null);
+  const blockers = submitBlockers(dash.checklist, later);
   const missingDocs = docsMissing(dash.checklist, dash.tradeLicenseRequired);
   const err = h('p.b-err', { role: 'alert' });
   const btn = button('Submit for review', { key: 'submit' });
@@ -435,7 +452,7 @@ export function reviewScreen(a) {
       row('Business', p.businessName || '', 'profile'),
       row('Trades', (dash.trades || []).map((t) => t.label).join(', '), 'profile'),
       row('Area', p.baseZip ? `${p.baseZip} · ${p.serviceRadius} miles` : '', 'profile'),
-      row('Payouts', dash.checklist && dash.checklist.stripeConnect ? 'Stripe connected' : 'Not yet', 'payouts'),
+      row('Payouts', dash.checklist && dash.checklist.stripeConnect ? 'Stripe connected' : later.canWait ? PAY_LATER_WORDS.row : 'Not yet', 'payouts'),
       row('Agreement', dash.checklist && dash.checklist.attestation ? 'Signed' : 'Not yet', 'agreement'),
       dash.safetyPledge ? row('Safety pledge', dash.safetyPledge.ask ? 'Not yet' : 'Answered', dash.safetyPledge.ask ? 'pledge' : null) : null,
       row('Documents', missingDocs.length ? `${missingDocs.length} to upload` : 'All uploaded', 'documents'),
@@ -463,12 +480,15 @@ export function statusScreen(a) {
   const missingDocs = docsMissing(dash.checklist, dash.tradeLicenseRequired);
   const rejected = (dash.documents || []).filter((d) => d.reviewStatus === 'REJECTED');
   const canUpload = dash.applicationStatus !== 'PENDING_DOC_REVIEW' && dash.applicationStatus !== 'PENDING_BG_CHECK';
+  // Nothing missing, but an optional trade license can still be added.
+  const canAddLicense = tradeLicenseIsOptional(dash) && !(dash.documents || []).some((d) => d.docType === 'TRADE_LICENSE');
   return h('section.b-screen', [
     head(copy.title, copy.line),
     h('div.b-card', [h('b', p.businessName || ''), h('p', `${dash.contractorId || ''}${dash.trades && dash.trades.length ? ' · ' + dash.trades.map((t) => t.label).join(', ') : ''}`), p.baseZip ? h('p.b-small', `${p.baseZip} · ${p.serviceRadius} miles`) : null]),
     rejected.length ? h('div.b-card.alert', [h('b', 'Needs a new upload'), ...rejected.map((d) => h('p', `${DOC_TYPES[d.docType] ? DOC_TYPES[d.docType].label : d.docType}${d.rejectionNotes ? `: ${d.rejectionNotes}` : ''}`))]) : null,
     pledgeNote(a),
-    canUpload && (missingDocs.length || rejected.length) ? button('Upload documents', { kind: 'sec', onClick: () => a.go('documents'), key: 'docs' }) : null,
+    canUpload && (missingDocs.length || rejected.length) ? button('Upload documents', { kind: 'sec', onClick: () => a.go('documents'), key: 'docs' })
+      : canUpload && canAddLicense ? button('Add a trade license (optional)', { kind: 'sec', onClick: () => a.go('documents'), key: 'docs' }) : null,
     dash.applicationStatus === 'ACTION_REQUIRED' ? button('Finish the steps', { kind: 'sec', onClick: () => a.go('profile') }) : null,
     h('div.b-card.blue', [h('b', 'Jobs come through the app.'), h('p', 'Go on shift, take offers, write estimates, get paid. Install it now so you’re ready the day you’re approved.'), h('a.b-btn', { href: a.storeUrl() }, 'Get the NOHM app')]),
     h('p.b-small', ['Signed in as ', h('b', a.state.user ? a.state.user.email || prettyPhone(a.state.user.phone) : ''), ' · ', h('button.b-inline', { type: 'button', onClick: () => a.signOut() }, 'Sign out')]),

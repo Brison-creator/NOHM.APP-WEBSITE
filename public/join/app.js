@@ -6,12 +6,14 @@
 // Connect) → agreement → submit → status. The server's dashboard says
 // where a returning pro is; nothing is tracked here.
 // Renter: account → the landlord's invite code → a text code → done.
-// Landlord: account (Google or a phone, one tap from the ad page) → the
-// rental's address → its rent → its details → what NOHM knows about it →
-// the free month → done, which hands them to the app for the tenant, the
-// bank and rent collection (ui/landlord-screens.js, lib/landlord.js). Each
-// step is saved on the server; a returning landlord lands on the first one
-// not done.
+// Landlord (owner, 2026-12-22: easy taps first, the account form last):
+// two tap questions (how many rentals, how rent is paid now) → account
+// (Google first, then a phone, then email) → the rental's address → its
+// rent → its details → what NOHM knows about it → the free month → done,
+// which hands them to the app for the tenant, the bank and rent collection
+// (ui/landlord-screens.js, lib/landlord.js). Each step after the account is
+// saved on the server; a signed-in landlord skips the questions and lands
+// on the first step not done.
 
 import { createSession } from '../nohm/session.js';
 import { createHttp } from '../nohm/http.js';
@@ -19,12 +21,13 @@ import { createApi, apiBaseFor } from '../nohm/api.js';
 import { createWebConfig } from '../nohm/web-config.js';
 import { h, clear, button } from '../nohm/dom.js';
 import { accountScreen, clearPending, signingUp, accountStoppedScreen } from '../nohm/account.js';
-import { proStepFor, proWalk } from './lib/pro-flow.js';
+import { proStepFor, proWalk, payLaterFrom } from './lib/pro-flow.js';
 import { renterStepFor } from './lib/renter-flow.js';
 import { readPrefill, clearPrefill } from '../nohm/pro-prefill.js';
 import * as pro from './ui/pro-screens.js';
 import * as renter from './ui/renter-screens.js';
 import * as landlord from './ui/landlord-screens.js';
+import { planPriceWords } from './lib/landlord.js';
 
 const config = window.NOHM_BOOK;
 const MODE = ['renter', 'landlord'].includes(document.body.dataset.join) ? document.body.dataset.join : 'pro';
@@ -63,7 +66,17 @@ const COPY = {
     },
   },
   renter: { signupTitle: 'Join NOHM as a renter', signupSub: 'Use the phone number your landlord has for you; the invite is matched to it.', signinSub: 'Sign in to accept your landlord’s invite.' },
-  landlord: { signupTitle: 'Add your rental free', signupSub: 'Your account first: one tap with Google, or your phone. Then the address, the rent and a few details, right here.', signinSub: 'Sign in to pick up where you left off.' },
+  // Owner, 2026-12-22: free-led, with the rent-collection price in the same
+  // view (signupNote, from /pricing.js). No card is asked to sign up or to
+  // add the first rental; the card comes with the free month, or with a
+  // second rental (the server's rule), so the line says "to sign up".
+  landlord: {
+    signupTitle: 'Create your free account',
+    signupSub: 'Free to add your rentals. No card needed to sign up.',
+    signupNote: `Rent collection is optional: ${planPriceWords(window.NOHM_PRICING, new Date())}/mo, first month free.`,
+    signinSub: 'Sign in to pick up where you left off.',
+    above: () => landlord.counter('account'),
+  },
 };
 
 const a = {
@@ -135,6 +148,9 @@ const a = {
       this.state.dashboard = await api.contractors.dashboard();
       // The safety pledge's words and standing, only while the server has it on.
       this.state.pledge = this.state.dashboard && this.state.dashboard.safetyPledge ? await api.contractors.safetyPledge().catch(() => null) : null;
+      // Whether payouts can wait ("Set up later"). An older server has
+      // no such route: then they can't, as before.
+      this.state.payLater = payLaterFrom(await api.payWaiting.mine().catch(() => null));
     } else
       this.state.myProperty = await api.tenants.myProperty().catch((ex) => {
         if (ex && ex.status === 403 && !ex.accountStop) throw ex;
@@ -220,7 +236,7 @@ async function loadAccount() {
 function firstStep() {
   if (a.state.wrongRole) return 'wrong-role';
   if (MODE === 'landlord') return a.state.needsSide ? 'add-side' : a.state.loadError ? 'retry' : landlord.landlordStep(a);
-  return MODE === 'pro' ? proStepFor(a.state.dashboard) : renterStepFor(a.state.myProperty);
+  return MODE === 'pro' ? proStepFor(a.state.dashboard, a.state.payLater) : renterStepFor(a.state.myProperty);
 }
 
 function wrongRoleScreen() {
@@ -286,7 +302,7 @@ function render() {
     return;
   }
   const screens = MODE === 'landlord'
-    ? { account: (app) => accountScreen(app, { role: ROLE, ...COPY.landlord }), 'add-side': landlord.addSideScreen, retry: retryScreen, address: landlord.addressScreen, rent: landlord.rentScreen, details: landlord.detailsScreen, payoff: landlord.payoffScreen, offer: landlord.offerScreen, checkout: landlord.checkoutScreen, done: landlord.doneScreen }
+    ? { 'q-rentals': (app) => landlord.questionScreen(app, 'rentals'), 'q-pay': (app) => landlord.questionScreen(app, 'pay'), account: (app) => accountScreen(app, { role: ROLE, ...COPY.landlord }), 'add-side': landlord.addSideScreen, retry: retryScreen, address: landlord.addressScreen, rent: landlord.rentScreen, details: landlord.detailsScreen, payoff: landlord.payoffScreen, offer: landlord.offerScreen, checkout: landlord.checkoutScreen, done: landlord.doneScreen }
     : MODE === 'pro'
     ? { account: (app) => accountScreen(app, { role: ROLE, ...COPY.pro, prefill: app.state.prefill }), invite: pro.inviteScreen, profile: pro.profileScreen, documents: pro.documentsScreen, payouts: pro.payoutsScreen, agreement: pro.agreementScreen, pledge: pro.pledgeScreen, review: pro.reviewScreen, status: pro.statusScreen, 'wrong-role': wrongRoleScreen }
     : { account: (app) => accountScreen(app, { role: ROLE, ...COPY.renter }), invite: renter.inviteScreen, confirm: renter.confirmScreen, done: renter.doneScreen, 'wrong-role': wrongRoleScreen };
@@ -307,7 +323,9 @@ async function boot() {
     root.append(h('section.b-screen', [h('h1.b-h1', 'NOHM is taking a moment.'), h('p.b-sub', ex.message), h('a.b-btn', { href: location.pathname }, 'Try again')]));
     return;
   }
-  a.step = a.state.user ? firstStep() : 'account';
+  // A landlord not signed in starts on the questions (the first one not
+  // answered in this tab); signed in, they are skipped.
+  a.step = a.state.user ? firstStep() : MODE === 'landlord' ? landlord.entryStepNow() : 'account';
   render();
 }
 

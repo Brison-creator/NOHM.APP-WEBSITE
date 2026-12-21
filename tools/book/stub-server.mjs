@@ -54,7 +54,7 @@ function proChecklist(p) {
     headshot: Boolean(docs.HEADSHOT), driversLicense: Boolean(docs.DRIVERS_LICENSE), tradeLicense: primary && primary.licenseRequired ? Boolean(docs.TRADE_LICENSE) : null, insurance: Boolean(docs.INSURANCE_PROOF),
     videoCompleted: p.profile.videoCompleted, attestation: Boolean(p.profile.attestedAt),
     // The safety pledge's item: only while the server has it on (/__pledge?on=1).
-    ...(world.pledgeOn ? { safetyPledge: !pledgeSummary(p).ask } : {}) }, tradeLicenseRequired: Boolean(primary && primary.licenseRequired),
+    ...(world.pledgeOn ? { safetyPledge: !pledgeSummary(p).ask } : {}) }, tradeLicenseRequired: Boolean(primary && primary.licenseRequired), tradeLicenseOptional: !(primary && primary.licenseRequired),
     ...(world.pledgeOn ? { safetyPledge: pledgeSummary(p) } : {}) };
 }
 // The safety pledge (backend src/modules/pro-safety-pledge): the server's
