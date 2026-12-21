@@ -64,9 +64,11 @@ PAGES = {
 PARTS = [
     ('hero', 'Top'), ('email', 'Email form'), ('facts', 'The facts'), ('start', 'How to start'),
 ]
-# The long page (2026-11-13) has its own parts, top to bottom.
+# The long page (2026-11-13) has its own parts, top to bottom. Since
+# 2026-12-22 (owner: lead with free, one button) the top is followed by a
+# property manager beside NOHM and what is free / what rent collection adds.
 PARTS_NEW = [
-    ('hero', 'Top'), ('problem', 'The problem'), ('what', 'What it is'), ('proof', 'Proof'), ('catch', 'The catch'),
+    ('hero', 'Top'), ('compare', 'Property manager or NOHM'), ('what', 'What you get'), ('proof', 'Proof'), ('catch', 'The catch'),
     ('start', 'How to start'), ('email', 'Email form'), ('faq', 'Questions'), ('ps', 'P.S.'),
 ]
 # The landlord ad pages: the long page and the old one it is tested against.
@@ -256,6 +258,20 @@ def build(rows):
     report['setup'] = collections.Counter(
         query(r).get('step') for r in rows
         if r.get('cs-method') == 'HEAD' and page_of(r['cs-uri-stem']) == '/join/landlord' and query(r).get('step') in SETUP_STEPS)
+    # The two tap questions before the account (owner, 2026-12-22;
+    # public/join/lib/landlord.js QUESTIONS): what was tapped (?step=q_rentals&v=2-4),
+    # and again on each new account (?signup=done&qr=2-4&qp=zelle). Counts, never who.
+    report['answers'] = {step: collections.Counter() for step in QUESTION_STEPS}
+    report['signup_answers'] = {step: collections.Counter() for step in QUESTION_STEPS}
+    for r in rows:
+        if r.get('cs-method') != 'HEAD' or page_of(r['cs-uri-stem']) != '/join/landlord':
+            continue
+        q = query(r)
+        for step, (param, _, values) in QUESTION_STEPS.items():
+            if q.get('step') == step and q.get('v') in values:
+                report['answers'][step][q['v']] += 1
+            if q.get('signup') == 'done' and q.get(param) in values:
+                report['signup_answers'][step][q[param]] += 1
     return report
 
 
@@ -285,6 +301,27 @@ def hero_test(visits):
 # The web setup's steps, in order (public/join/lib/landlord.js COUNTED_STEPS).
 SETUP_STEPS = ('rental_added', 'rent_set', 'details_set', 'offer_seen', 'offer_started', 'done')
 SETUP_WORDS = {'rental_added': 'rental added', 'rent_set': 'rent set', 'details_set': 'details', 'offer_seen': 'saw the free month', 'offer_started': 'started it', 'done': 'reached the end'}
+# The two tap questions before the account, in order: the step's name in the
+# logs, its name on a new account's count, what the line says, and the
+# answers the tiles offer (public/join/lib/landlord.js QUESTIONS).
+QUESTION_STEPS = {
+    'q_rentals': ('qr', 'how many rentals', ('1', '2-4', '5-10', '10plus', 'none')),
+    'q_pay': ('qp', 'how tenants pay now', ('cash', 'zelle', 'app', 'none')),
+}
+ANSWER_WORDS = {
+    'q_rentals': {'1': '1', '2-4': '2–4', '5-10': '5–10', '10plus': 'more than 10', 'none': 'none yet'},
+    'q_pay': {'cash': 'cash or check', 'zelle': 'Zelle, Venmo or Cash App', 'app': 'another app', 'none': 'no tenant yet'},
+}
+
+
+def answer_lines(counts, lead):
+    """One line a question: "  Web setup, asked first: how many rentals: 1 ×3, 2–4 ×5"."""
+    lines = []
+    for step, (_, words, values) in QUESTION_STEPS.items():
+        got = (counts or {}).get(step) or {}
+        if sum(got.values()):
+            lines.append(f'  {lead} {words}: ' + ', '.join(f'{ANSWER_WORDS[step][v]} ×{got[v]}' for v in values if got.get(v)))
+    return lines
 
 
 def summarize(report, label):
@@ -292,7 +329,7 @@ def summarize(report, label):
     leads = report.get('leads') or collections.Counter()
     signups = report.get('signups') or collections.Counter()
     for path, visits in report.items():
-        if path in ('leads', 'signups', 'setup'):
+        if path in ('leads', 'signups', 'setup', 'answers', 'signup_answers'):
             continue
         people = [v for v in visits if not v['robot']]
         robots = len(visits) - len(people)
@@ -344,6 +381,8 @@ def summarize(report, label):
                     lines.append(f"  Headline test (ended 2026-11-03): A (finally in your area) {t['a']['acted']} of {t['a']['people']} acted, B (rent in, repairs handled) {t['b']['acted']} of {t['b']['people']}")
         if path == '/join/landlord':
             lines.append(f"  New landlord accounts: {sum(signups.values())}" + (' (' + ', '.join(f'{k} {n}' for k, n in signups.items()) + ')' if signups else ''))
+            lines += answer_lines(report.get('answers'), 'Web setup, asked first,')
+            lines += answer_lines(report.get('signup_answers'), 'Web setup, the new accounts said,')
             setup = report.get('setup') or collections.Counter()
             if setup:
                 lines.append('  Web setup: ' + ', '.join(f'{SETUP_WORDS[k]} {setup[k]}' for k in SETUP_STEPS))
@@ -389,7 +428,9 @@ def main():
 
 def as_json(report, label):
     """The counts only: what the morning task reads to decide the hero test."""
-    out = {'label': label, 'leads': dict(report['leads']), 'signups': dict(report['signups']), 'setup': {k: report.get('setup', collections.Counter())[k] for k in SETUP_STEPS}, 'pages': {}}
+    out = {'label': label, 'leads': dict(report['leads']), 'signups': dict(report['signups']), 'setup': {k: report.get('setup', collections.Counter())[k] for k in SETUP_STEPS},
+           'answers': {step: dict(c) for step, c in (report.get('answers') or {}).items()},
+           'signup_answers': {step: dict(c) for step, c in (report.get('signup_answers') or {}).items()}, 'pages': {}}
     for path in PAGES:
         people = [v for v in report[path] if not v['robot']]
         out['pages'][path] = {'people': len(people), 'robots': len(report[path]) - len(people),

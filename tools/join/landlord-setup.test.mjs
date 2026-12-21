@@ -188,7 +188,8 @@ test('words and numbers', () => {
   assert.equal(streetOf(rental), '104 Oak St');
   assert.equal(streetOf({ formattedAddress: '9 Elm St, Rogers, AR', unit: 'Apt 2' }), '9 Elm St, Apt 2');
   assert.deepEqual([1, 2, 3, 4, 11, 12, 13, 21, 22, 23, 28].map(ordinal), ['1st', '2nd', '3rd', '4th', '11th', '12th', '13th', '21st', '22nd', '23rd', '28th']);
-  assert.deepEqual(['address', 'rent', 'details', 'payoff', 'offer', 'checkout', 'done'].map(stepNumber), [1, 2, 3, 3, 4, 4, 5]);
+  // Seven numbered steps since 2026-12-22: the two tap questions and the account come first; done is after them.
+  assert.deepEqual(['q-rentals', 'q-pay', 'account', 'address', 'rent', 'details', 'payoff', 'offer', 'checkout', 'done'].map(stepNumber), [1, 2, 3, 4, 5, 6, 6, 7, 7, null]);
 });
 
 test('each step is counted in the site’s logs, with where they came from and never who', () => {

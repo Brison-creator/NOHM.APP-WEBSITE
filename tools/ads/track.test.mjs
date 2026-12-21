@@ -1,8 +1,10 @@
 // node --test tools/ads
 // The landlord ad pages (nohm.app/go/landlords, the long page of 2026-11-13,
 // and /go/landlords/old, the plain 2026-11-03 page it is tested against):
-// the sign-up and the stores at the top and the end, and the counts track.js
-// sends (tools/ads/report.py reads them) with nothing personal.
+// the sign-up at the top (since 2026-12-22 the long page's top has ONE
+// button, "Sign up free", and no store badges), the sign-up and the stores at
+// the end, and the counts track.js sends (tools/ads/report.py reads them)
+// with nothing personal.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -14,15 +16,16 @@ const old = readFileSync(new URL('../../public/go/landlords/old/index.html', imp
 const track = readFileSync(new URL('../../public/go/landlords/track.js', import.meta.url), 'utf8');
 const report = readFileSync(new URL('./report.py', import.meta.url), 'utf8');
 
-test('Add your rental free (owner, 2026-12-21) and the stores: at the top and at the end, each marked where it was tapped', () => {
+test('Sign up free (owner, 2026-12-22) at the top and at the end, and the stores at the end, each marked where it was tapped', () => {
   for (const [p, froms] of [[page, ['lp-hero', 'lp-final', 'lp-ps']], [old, ['old-hero', 'old-final']]]) {
     for (const from of froms) {
-      assert.match(p, new RegExp(`href="/join/landlord/\\?from=${from}">Add your rental free<`), from);
+      assert.match(p, new RegExp(`href="/join/landlord/\\?from=${from}">Sign up free<`), from);
     }
   }
-  for (const from of ['lp-hero', 'lp-final']) {
-    assert.ok(page.includes(`href="/get/?to=ios&amp;from=${from}"`), `ios ${from}`);
-    assert.ok(page.includes(`href="/get/?to=android&amp;from=${from}"`), `android ${from}`);
+  // The long page's top is one button: the stores are at the end only.
+  for (const to of ['ios', 'android']) {
+    assert.ok(!page.includes(`href="/get/?to=${to}&amp;from=lp-hero"`), `no ${to} badge at the top`);
+    assert.ok(page.includes(`href="/get/?to=${to}&amp;from=lp-final"`), `${to} lp-final`);
   }
   for (const from of ['old-hero', 'old-final']) {
     assert.ok(old.includes(`href="/get/?to=ios&amp;from=${from}"`), `ios ${from}`);
@@ -36,7 +39,7 @@ test('every part the report names is marked on the page, in the same order', () 
   const partsOf = (name) => [...report.slice(report.indexOf(`${name} = [`), report.indexOf(']', report.indexOf(`${name} = [`))).matchAll(/\('([a-z-]+)', '[^']+'\)/g)].map((m) => m[1]);
   const marked = (html) => [...html.matchAll(/data-seen="([a-z-]+)"/g)].map((m) => m[1]);
   assert.deepEqual(marked(page), partsOf('PARTS_NEW'));
-  assert.deepEqual(marked(page), ['hero', 'problem', 'what', 'proof', 'catch', 'start', 'email', 'faq', 'ps']);
+  assert.deepEqual(marked(page), ['hero', 'compare', 'what', 'proof', 'catch', 'start', 'email', 'faq', 'ps']);
   assert.deepEqual(marked(old), partsOf('PARTS'));
   assert.deepEqual(marked(old), ['hero', 'email', 'facts', 'start']);
 });
@@ -75,7 +78,7 @@ test('the counts are a HEAD to the page with no name, email or id', () => {
   assert.match(page, /<script src="\/go\/landlords\/track\.js" defer><\/script>/);
 });
 
-test('report.py: a visitor’s counts, and the hero test rule', () => {
+test('report.py: a visitor’s counts, the hero test rule, and the two sign-up questions as counts', () => {
   const py = `
 import importlib.util, collections, datetime as dt
 spec = importlib.util.spec_from_file_location('report', 'tools/ads/report.py')
@@ -99,6 +102,19 @@ assert r.hero_test(close)['winner'] is None, 'too close'
 clear = [visit('a', True)] * 5 + [visit('a', False)] * 95 + [visit('b', True)] * 12 + [visit('b', False)] * 88
 t = r.hero_test(clear)
 assert t['winner'] == 'b' and t['b'] == {'people': 100, 'acted': 12}, t
+# The two tap questions before the landlord account (2026-12-22): what was tapped, and what the new accounts said.
+def hit(q, m='HEAD', stem='/join/landlord/'):
+    return {'cs-uri-stem': stem, 'cs-uri-query': q, 'cs-method': m, 'c-ip': '1.1.1.1', 'cs(User-Agent)': 'x', 'sc-status': '200', 'date': '2026-12-22', 'time': '15:00:00'}
+rows = [hit('step\\=q_rentals&v\\=2-4&src\\=fb-landlords'), hit('step=q_rentals&v=2-4&src=web'), hit('step=q_rentals&v=1&src=web'), hit('step=q_pay&v=zelle&src=web'),
+    hit('step=q_pay&v=bitcoin&src=web'), hit('step=q_rentals&v=2-4', 'GET'), hit('step=q_rentals&v=5-10', 'HEAD', '/go/landlords/'),
+    hit('signup=done&src=web&qr=2-4&qp=zelle'), hit('signup=done&src=web'), hit('step=rental_added&src=web')]
+rep = r.build(rows)
+assert rep['answers'] == {'q_rentals': {'2-4': 2, '1': 1}, 'q_pay': {'zelle': 1}}, rep['answers']
+assert rep['signup_answers'] == {'q_rentals': {'2-4': 1}, 'q_pay': {'zelle': 1}}, rep['signup_answers']
+assert sum(rep['signups'].values()) == 2 and rep['setup']['rental_added'] == 1
+assert r.answer_lines(rep['answers'], 'Web setup, asked first,') == ['  Web setup, asked first, how many rentals: 1 ×1, 2–4 ×2', '  Web setup, asked first, how tenants pay now: Zelle, Venmo or Cash App ×1']
+j = r.as_json(rep, 'x')
+assert j['answers']['q_rentals'] == {'2-4': 2, '1': 1} and j['signup_answers']['q_pay'] == {'zelle': 1}, j
 print('ok')
 `;
   assert.equal(execFileSync('python3', ['-c', py], { encoding: 'utf8' }).trim(), 'ok');

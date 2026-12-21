@@ -122,6 +122,9 @@ try {
   // ── 1. Sign up on the web with a phone, as the ad's landlords do ──
   const { ctx, page } = await context();
   await page.goto(URL0);
+  // The two tap questions first (owner, 2026-12-22): counted on the site, never sent to the server.
+  await page.click('[data-answer="2-4"]');
+  await page.click('[data-answer=zelle]');
   await page.click('[data-key=phone-signup]');
   await page.fill('#f-firstName', 'Jordan');
   await page.fill('#f-lastName', 'Avery');
@@ -253,7 +256,7 @@ try {
   await new Promise((r) => setTimeout(r, 61_000));
   const second = await context();
   await second.page.goto(URL0);
-  await second.page.click('[role=tab]:has-text("Sign in")');
+  await second.page.click('[data-key=have-account]'); // "Already have an account? Sign in" on the first question
   await second.page.click('text=Sign in with a text code instead');
   await second.page.fill('#f-phone', phone);
   await second.page.waitForTimeout(HUMAN);
@@ -272,7 +275,7 @@ try {
   const third = await context();
   const email = `webplay+${Date.now()}@example.com`;
   const phone2 = `479556${String(Math.floor(1000 + Math.random() * 8999))}`;
-  await third.page.goto(URL0);
+  await third.page.goto(`${URL0}&qr=1&qp=cash`); // the answers in the address: straight to the account
   await third.page.waitForSelector('#f-email');
   await third.page.fill('#f-firstName', 'Sam');
   await third.page.fill('#f-lastName', 'Lee');

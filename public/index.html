@@ -72,7 +72,7 @@
     .top .top-start { margin: 18px 0 6px; }
     .top .top-start__btn { display: block; max-width: 340px; padding: 15px 20px; border-radius: 10px; background: #356CA3; color: #fff; font-size: 17px; font-weight: var(--weight-ui-strong); text-align: center; text-decoration: none; }
     .top .top-start__btn:hover { background: #2c5a89; }
-    .top .top-start span { display: block; margin-top: 8px; font-size: 14px; color: #5c5e62; }
+    .top .top-start__note { display: block; margin-top: 8px; font-size: 14px; color: #5c5e62; }
     .top .store-cta { margin-top: 8px; }
     /* The phone runs off the bottom edge on a phone: there is more below. */
     .top .app-shot { display: flex; justify-content: center; align-items: flex-start; height: clamp(360px, 104vw, 450px); margin: -34px -22px 0; padding-top: 40px; overflow: hidden; }
@@ -192,9 +192,9 @@
     .fees-lede { margin: -4px 0 16px; max-width: 680px; font-size: 17px; line-height: 1.55; color: #393c41; }
     .launch { display: inline-block; margin: 0 0 16px; padding: 6px 12px; border-radius: 999px; background: #171a20; color: #fff; font-size: 13px; font-weight: var(--weight-ui); }
     .fee-grid { display: grid; gap: 12px; }
-    .fee { background: #f4f4f4; border-radius: 12px; padding: 24px 22px; }
+    .fee { min-width: 0; background: #f4f4f4; border-radius: 12px; padding: 24px 22px; }
     .fee h3 { margin: 0 0 4px; font-size: 22px; font-family: var(--font-display); font-weight: var(--weight-heading); letter-spacing: var(--tracking-title); }
-    .fee .price { display: flex; align-items: baseline; gap: 10px; margin: 6px 0 8px; }
+    .fee .price { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: 6px 0 8px; }
     .fee .price b { font-size: 52px; line-height: 1; font-family: var(--font-display); font-weight: var(--weight-hero); letter-spacing: var(--tracking-headline); word-spacing: var(--word-spacing-headline); }
     .fee .price s { font-size: 20px; color: #6e6e73; }
     .fee p { margin: 0; font-size: 16px; line-height: 1.5; color: #393c41; }
@@ -302,7 +302,7 @@
           <p class="plan-price"><b><span data-rental="plan">$7.99</span><small>/mo</small></b> <s><span class="sr">Regular price </span><span data-rental="regular">$14.99</span></s></p>
           <p class="plan-until">Founding price: join before <span data-rental-date="regularFrom">March 20, 2027</span> and keep <span data-rental="plan">$7.99</span>/mo for 24&nbsp;months. Then <span data-rental="regular">$14.99</span>/mo.</p>
           <p class="plan-more"><span class="free">First month free</span> Unlimited rentals. <span class="nw">Cancel any time.</span> <a href="#cost">What you get</a></p>
-          <p class="top-start"><a class="top-start__btn" href="/join/landlord/?from=home-hero">Add your rental free</a><span>Start right here. No download needed.</span></p>
+          <p class="top-start"><a class="top-start__btn" href="/join/landlord/?from=home-hero">Sign up free</a><span class="top-start__note">Free to add your rentals. Rent collection <span data-rental="plan">$7.99</span>/mo, first month free.</span></p>
           <div class="store-cta">
             <ul class="store-cta__badges">
               <li><a class="store-badge store-badge--app-store" href="https://apps.apple.com/us/app/nohm-app/id6761128513" aria-label="Download NOHM on the App Store"><img src="/img/badges/app-store.svg" width="144" height="48" alt="" /></a></li>
@@ -579,7 +579,7 @@
 
     <section class="fees" id="cost">
       <h2>One plan.<br />Every rental.</h2>
-      <p class="fees-lede"><span data-rental="plan">$7.99</span> a month per landlord account, locked for 24 months when you join before <span data-rental-date="regularFrom">March 20, 2027</span> (then <span data-rental="regular">$14.99</span>), for as many rentals as you add. Your first month is free, and you can cancel any time. Here is how NOHM gets paid, and what you pay NOHM.</p>
+      <p class="fees-lede">Adding your rentals, taking applications, messaging tenants and tracking repairs are free. Rent collection and the books are the plan: <span data-rental="plan">$7.99</span> a month per landlord account, locked for 24 months when you join before <span data-rental-date="regularFrom">March 20, 2027</span> (then <span data-rental="regular">$14.99</span>), for as many rentals as you add. Your first month is free, and you can cancel any time. Here is how NOHM gets paid, and what you pay NOHM.</p>
       <p class="launch">First month free</p>
       <div class="fee-grid">
         <div class="fee fee--plan">

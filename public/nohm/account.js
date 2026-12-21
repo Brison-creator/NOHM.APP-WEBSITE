@@ -63,8 +63,8 @@ function legalLine() {
   return h('p.b-small', ['By continuing you agree to NOHM’s ', h('a', { href: '/terms' }, 'Terms'), ' and ', h('a', { href: '/privacy' }, 'Privacy Policy'), '. How NOHM texts: ', h('a', { href: '/sms' }, 'nohm.app/sms'), '.']);
 }
 
-function head(title, sub) {
-  return h('header.b-head', [h('h1.b-h1', title), sub ? h('p.b-sub', sub) : null]);
+function head(title, sub, note) {
+  return h('header.b-head', [h('h1.b-h1', title), sub ? h('p.b-sub', sub) : null, note ? h('p.b-small.b-head-note', note) : null]);
 }
 
 // One 24px stroke icon per value prop, in the site's icon style (as in
@@ -123,6 +123,9 @@ function footer(a) {
 /**
  * @param a the host app
  * @param opts { role: 'HOMEOWNER'|'CONTRACTOR'|'TENANT', signupTitle, signupSub, signinSub }
+ *   and, for a host that wants them (/join/landlord): `above()`, an element
+ *   shown over the header while signing up (its step counter), and
+ *   `signupNote`, a small line under the sign-up header.
  */
 export function accountScreen(a, opts = {}) {
   const role = opts.role || 'HOMEOWNER';
@@ -397,8 +400,9 @@ export function accountScreen(a, opts = {}) {
     else if (mode === 'signin-phone-code') body.push(codeForm({ phone: a.state.pendingLogin.phone, onCode: async (code) => a.account.signedIn(await a.api.auth.loginVerifyOtp(a.state.pendingLogin.phone, code)), onResend: (human) => a.api.auth.loginSendOtp(a.state.pendingLogin.phone, human, trap.fields()) }));
     // A referred pro's welcome stands in for the plain header on the
     // first sign-up screens; "Sign in" and the later steps keep the head.
-    const header = opts.welcome && (mode === 'signup' || mode === 'signup-phone') ? welcomeBlock(opts.welcome) : head(title, sub);
-    append(wrap, [header, mode === 'signup' || mode === 'signup-phone' || mode === 'signin' ? tabs() : null, ...body, err, footer(a), trustMarks({ webConfig: a.webConfig })]);
+    const signingIn = mode.startsWith('signin');
+    const header = opts.welcome && (mode === 'signup' || mode === 'signup-phone') ? welcomeBlock(opts.welcome) : head(title, sub, signingIn ? null : opts.signupNote);
+    append(wrap, [opts.above && !signingIn ? opts.above() : null, header, mode === 'signup' || mode === 'signup-phone' || mode === 'signin' ? tabs() : null, ...body, err, footer(a), trustMarks({ webConfig: a.webConfig })]);
   }
   draw();
   return wrap;
