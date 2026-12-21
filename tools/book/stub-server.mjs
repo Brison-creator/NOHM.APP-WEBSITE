@@ -52,7 +52,7 @@ function proChecklist(p) {
     publicProfile: Boolean(p.profile.businessName && p.profile.businessName !== 'Not Provided' && p.profile.baseZip && p.profile.serviceRadius),
     tradesSelected: p.trades.length > 0, activationFeePaid: false, stripeConnect: p.profile.stripeComplete,
     headshot: Boolean(docs.HEADSHOT), driversLicense: Boolean(docs.DRIVERS_LICENSE), tradeLicense: primary && primary.licenseRequired ? Boolean(docs.TRADE_LICENSE) : null, insurance: Boolean(docs.INSURANCE_PROOF),
-    videoCompleted: p.profile.videoCompleted, attestation: Boolean(p.profile.attestedAt) }, tradeLicenseRequired: Boolean(primary && primary.licenseRequired) };
+    videoCompleted: p.profile.videoCompleted, attestation: Boolean(p.profile.attestedAt) }, tradeLicenseRequired: Boolean(primary && primary.licenseRequired), tradeLicenseOptional: !(primary && primary.licenseRequired) };
 }
 // Pro invites (contractor-invites.service.ts): codes are cuids, case-sensitive.
 function freshProInvites() {

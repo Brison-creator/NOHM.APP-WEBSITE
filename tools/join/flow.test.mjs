@@ -3,7 +3,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { proStepFor, submitBlockers, docsMissing, docTypesFor, profileProblems, profileBody, profileFormFrom, statusCopy, attestationProblem } from '../../public/join/lib/pro-flow.js';
+import { proStepFor, submitBlockers, docsMissing, docTypesFor, docMetaFor, tradeLicenseIsOptional, profileProblems, profileBody, profileFormFrom, statusCopy, attestationProblem } from '../../public/join/lib/pro-flow.js';
 import { inviteCodeProblem, otpProblem, renterStepFor, inviteLine } from '../../public/join/lib/renter-flow.js';
 
 const PLUMB = { id: 't-plumb', name: 'PLUMBING', label: 'Plumbing', licenseRequired: true };
@@ -33,6 +33,25 @@ test('documents: headshot and license always; trade license when the server says
   assert.deepEqual(docTypesFor(false), ['HEADSHOT', 'DRIVERS_LICENSE', 'INSURANCE_PROOF']);
   assert.deepEqual(docsMissing({ headshot: true, driversLicense: false, tradeLicense: null, insurance: false }, true), ['DRIVERS_LICENSE', 'TRADE_LICENSE', 'INSURANCE_PROOF']);
   assert.deepEqual(docsMissing({ headshot: true, driversLicense: true, insurance: true }, false), []);
+});
+
+test('documents: a trade that needs no license still has the trade license slot, last, optional, never missing', () => {
+  const plumber = { tradeLicenseRequired: false, tradeLicenseOptional: true, checklist: { headshot: true, driversLicense: true, tradeLicense: null, insurance: true } };
+  const electrician = { tradeLicenseRequired: true, tradeLicenseOptional: false };
+  assert.deepEqual(docTypesFor(false, true), ['HEADSHOT', 'DRIVERS_LICENSE', 'INSURANCE_PROOF', 'TRADE_LICENSE']);
+  assert.deepEqual(docTypesFor(true, false), ['HEADSHOT', 'DRIVERS_LICENSE', 'TRADE_LICENSE', 'INSURANCE_PROOF']);
+  assert.deepEqual(docTypesFor(true, true), ['HEADSHOT', 'DRIVERS_LICENSE', 'TRADE_LICENSE', 'INSURANCE_PROOF'], 'required wins: one slot');
+  assert.deepEqual(docTypesFor(false), ['HEADSHOT', 'DRIVERS_LICENSE', 'INSURANCE_PROOF'], 'a server from before the optional slot');
+  assert.deepEqual(docsMissing(plumber.checklist, plumber.tradeLicenseRequired), [], 'nothing waits on it');
+  assert.equal(tradeLicenseIsOptional(plumber), true);
+  assert.equal(tradeLicenseIsOptional(electrician), false);
+  assert.equal(docMetaFor('TRADE_LICENSE', plumber).optional, true);
+  assert.equal(docMetaFor('TRADE_LICENSE', plumber).line, 'If your state requires a license to practice your trade, please upload it here.');
+  assert.equal(docMetaFor('TRADE_LICENSE', electrician).line, 'Your trade requires a license. Please upload it here.');
+  assert.equal(docMetaFor('TRADE_LICENSE', { ...plumber, tradeLicenseHint: 'The server’s words.' }).line, 'The server’s words.');
+  assert.equal(docMetaFor('TRADE_LICENSE', electrician).optional, false, 'a license the trade needs is not called optional');
+  assert.equal(docMetaFor('INSURANCE_PROOF', plumber).optional, true);
+  assert.equal(docMetaFor('HEADSHOT', plumber).optional, false);
 });
 
 test('profile form: the server’s rules, named per field', () => {
