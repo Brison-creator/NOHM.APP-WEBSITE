@@ -208,6 +208,7 @@ test('"What does it cost?": the plan, the free month, cancel any time, and the u
 const FREE_LED = /sign up free|free landlord app|free to add your rentals|create your free account/i;
 const HERO_NOTE = `Free to add your rentals, take applications, message tenants and track repairs\\. Rent collection is ${P}/mo, first month free\\.`;
 const TOP_NOTE = `Free to add your rentals\\. Rent collection ${P}/mo, first month free\\.`;
+const HOME_NOTE = `Free to add your rentals, take applications, message tenants and track repairs\\. Rent collection is ${P}/mo, first month free\\.`;
 
 test('the ad pages: the button says "Sign up free", and the sign-up tags stay', () => {
   for (const from of ['lp-hero', 'lp-final', 'lp-ps']) {
@@ -241,10 +242,12 @@ test('the home page and /landlords: the blue button says "Sign up free", the pri
   for (const [name, page] of [['/landlords', landlords], ['/', home]]) {
     const at = page.indexOf('<section class="top">');
     const top = page.slice(at, page.indexOf('</section>', at));
-    assert.match(top, new RegExp(`<p class="top-start"><a class="top-start__btn" href="/join/landlord/\\?from=home-hero">Sign up free</a><span class="top-start__note">${TOP_NOTE}</span></p>`), name);
+    assert.match(top, new RegExp(`<p class="top-start"><a class="top-start__btn" href="/join/landlord/\\?from=home-hero">Sign up free</a><span class="top-start__note">${HOME_NOTE}</span></p>`), name);
     // The price stays visible at the top, with the founding line (the next-to-last test holds its words).
-    assert.match(top, new RegExp(`<p class="plan-price"><b>${P}<small>/mo</small></b>`), name);
-    assert.ok(top.indexOf('class="plan-until"') < top.indexOf('class="top-start"'), `${name}: the founding price is above the button`);
+    // Like the ad page, the opening carries no big price: the price is in the line under the button and in the plan card below (owner, 2026-12-22: "just do it like they do").
+    assert.doesNotMatch(top, /class="plan-price"/, name);
+    assert.match(top, new RegExp(`<a href="#cost">See what&rsquo;s free and what&rsquo;s in the ${P} plan</a>`), name);
+    assert.match(top, /<p class="kicker">Free landlord app<\/p>/, name);
     assert.equal([...top.matchAll(/class="top-start__btn"/g)].length, 1, `${name}: one blue button`);
   }
   // The handout card's page: the same button, with the price in its own line.
@@ -447,8 +450,8 @@ test('the comparison: NOHM, a property manager and three apps, feature by featur
 // so it reads as the price to come, not a made-up former price. A fixed date:
 // no countdown, no "only X left", no "hurry".
 test('the founding price: $7.99/mo locked 24 months when you join before March 20, 2027, the struck-through $14.99 always explained, and no countdown', async () => {
-  // The top of /landlords (and so the home page).
-  assert.match(landlords, new RegExp(`<p class="plan-price"><b>${P}<small>/mo</small></b> <s><span class="sr">Regular price </span>${R}</s></p>\\s*<p class="plan-until">${UNTIL}</p>`));
+  // The plan card on /landlords (and so the home page); the opening no longer carries the big price.
+  assert.match(landlords, new RegExp(`<div class="price"><b data-rental="plan">\\$7\\.99</b><span class="per">/mo</span> <s><span class="sr">Regular price </span>${R}</s></div>\\s*<p class="until">${UNTIL}</p>`));
   // "What you get", beside the plan's price.
   const card = landlords.slice(landlords.indexOf('<div class="fee fee--plan">'), landlords.indexOf('<h3>Your tenant pays</h3>'));
   assert.match(card, /<h4>What you get<\/h4>/);
