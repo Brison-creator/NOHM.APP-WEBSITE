@@ -9,7 +9,26 @@
 // trades, payouts through Stripe, the agreement, submit) and collects
 // the documents the review will ask for.
 
-export const PRO_STEPS = ['account', 'profile', 'documents', 'payouts', 'agreement', 'review', 'status'];
+//
+// The safety pledge (the server's PRO_SAFETY_PLEDGE_ENABLED): while it is
+// on, the dashboard carries `safetyPledge` and the checklist a
+// `safetyPledge` item, and a new pro answers one sworn question after the
+// agreement. Every word of that step is the server's
+// (GET /contractors/safety-pledge `wording`); nothing about it is typed
+// here. Off, neither is there and nothing below changes.
+
+export const PRO_STEPS = ['account', 'profile', 'documents', 'payouts', 'agreement', 'pledge', 'review', 'status'];
+
+/** The server wants the safety pledge answered now (false when it's off). */
+export function pledgeAsked(dash) {
+  return Boolean(dash && dash.safetyPledge && dash.safetyPledge.ask);
+}
+
+/** The steps a pro walks, in order: the pledge only while the server has it on. */
+export function proWalk(dash) {
+  const on = Boolean(dash && dash.safetyPledge);
+  return ['profile', 'documents', 'payouts', 'agreement', ...(on ? ['pledge'] : []), 'review'];
+}
 
 export const RADII = [10, 20, 30];
 
@@ -35,11 +54,13 @@ export function docTypesFor(tradeLicenseRequired) {
 export function proStepFor(dash) {
   if (!dash) return 'profile';
   const st = dash.applicationStatus;
-  if (st && st !== 'DRAFT' && st !== 'ACTION_REQUIRED') return 'status';
+  // Sent for review from an app that couldn't show the pledge: answer it here.
+  if (st && st !== 'DRAFT' && st !== 'ACTION_REQUIRED') return pledgeAsked(dash) ? 'pledge' : 'status';
   const c = dash.checklist || {};
   if (!c.publicProfile || !c.tradesSelected) return 'profile';
   if (!c.stripeConnect) return 'payouts';
   if (!c.attestation) return 'agreement';
+  if (pledgeAsked(dash)) return 'pledge';
   return 'review';
 }
 
@@ -55,6 +76,7 @@ export function submitBlockers(checklist) {
   if (!c.tradesSelected) out.push({ step: 'profile', label: 'Your trade' });
   if (!c.stripeConnect) out.push({ step: 'payouts', label: 'Payouts (Stripe)' });
   if (!c.attestation) out.push({ step: 'agreement', label: 'The NOHM Standard agreement' });
+  if (c.safetyPledge === false) out.push({ step: 'pledge', label: 'The safety pledge' });
   return out;
 }
 
@@ -160,6 +182,50 @@ export function attestationProblem(name) {
   if (n.length < 2) return 'Type your full name to sign.';
   if (n.length > 100) return 'Up to 100 characters.';
   return null;
+}
+
+/**
+ * Problems with the pledge form, keyed by field; {} when it can be sent.
+ * `limits` is the server's (explanationMin/Max, maxAttachments,
+ * maxAttachmentBytes, attachmentTypes). Whether the typed name matches the
+ * account is the server's answer, shown as it says it.
+ */
+export function pledgeProblems(f, limits) {
+  const l = limits || {};
+  const e = {};
+  if (f.answer !== 'NO' && f.answer !== 'YES') e.answer = 'Choose an answer.';
+  const words = (f.typedName || '').trim().split(/\s+/).filter(Boolean);
+  if (words.length < 2) e.typedName = 'Type your full legal name: first and last.';
+  else if ((f.typedName || '').trim().length > 120) e.typedName = 'Up to 120 characters.';
+  if (f.answer === 'YES') {
+    const n = (f.explanation || '').trim().length;
+    const min = l.explanationMin || 20;
+    const max = l.explanationMax || 2000;
+    if (n < min) e.explanation = `Please explain in at least ${min} characters.`;
+    else if (n > max) e.explanation = `Up to ${max.toLocaleString('en-US')} characters.`;
+    const files = f.files || [];
+    const types = l.attachmentTypes || [];
+    if (files.length > (l.maxAttachments || 5)) e.files = `Up to ${l.maxAttachments || 5} files.`;
+    else if (files.some((x) => types.length && !types.includes(x.type))) e.files = 'Photos (JPG, PNG, WebP or HEIC) or PDFs only.';
+    else if (files.some((x) => x.size > (l.maxAttachmentBytes || 10 * 1024 * 1024))) e.files = 'Each file must be 10 MB or smaller.';
+  }
+  return e;
+}
+
+/** "12 / 2,000": the explanation's counter. */
+export function pledgeCounter(text, limits) {
+  const max = (limits && limits.explanationMax) || 2000;
+  return `${(text || '').trim().length.toLocaleString('en-US')} / ${max.toLocaleString('en-US')}`;
+}
+
+/**
+ * What POST /contractors/safety-pledge is sent: exactly these fields (the
+ * server refuses any other). A No never carries an explanation or files.
+ */
+export function pledgeBody(f, version) {
+  const body = { version, answer: f.answer, typedName: f.typedName.trim().replace(/\s+/g, ' ') };
+  if (f.answer === 'YES') body.explanation = f.explanation.trim();
+  return { body, files: f.answer === 'YES' ? [...(f.files || [])] : [] };
 }
 
 /**

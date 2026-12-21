@@ -156,7 +156,21 @@ export function createApi(http, session, { signupRef } = {}) {
       updateProfile: (body) => http.patch('/contractors/profile', body),
       checklist: () => http.get('/contractors/checklist'),
       attestation: (attestedName) => http.post('/contractors/attestation', { attestedName }),
-      submitReview: () => http.post('/contractors/submit-review'),
+      // `safetyPledge: true`: this site can show the safety pledge step, so
+      // the server may refuse a submit that is missing it (older apps, which
+      // can't, are let through and told where to answer).
+      submitReview: () => http.post('/contractors/submit-review', { safetyPledge: true }),
+      // The safety pledge (404 while the server has it off): the words to
+      // show and where this pro stands; then the signed answer, as JSON, or
+      // as a form with up to five `files` when a Yes has attachments.
+      safetyPledge: () => http.get('/contractors/safety-pledge'),
+      signSafetyPledge: ({ body, files }) => {
+        if (!files || !files.length) return http.post('/contractors/safety-pledge', body);
+        const form = new FormData();
+        for (const [k, v] of Object.entries(body)) form.append(k, v);
+        for (const f of files) form.append('files', f, f.name);
+        return http.postForm('/contractors/safety-pledge', form);
+      },
       documents: () => http.get('/contractors/documents'),
       uploadDocument: (docType, file) => {
         const form = new FormData();

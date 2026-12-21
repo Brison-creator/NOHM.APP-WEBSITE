@@ -3,7 +3,7 @@
 // the person is; these screens show it and send the next thing.
 
 import { h, append, field, button, clear } from '../../nohm/dom.js';
-import { RADII, DOC_TYPES, docTypesFor, profileProblems, profileBody, profileFormFrom, submitBlockers, docsMissing, statusCopy, attestationProblem, proInviteCode, proInviteCodeProblem, inviteStatusLine } from '../lib/pro-flow.js';
+import { RADII, DOC_TYPES, docTypesFor, profileProblems, profileBody, profileFormFrom, submitBlockers, docsMissing, statusCopy, attestationProblem, proInviteCode, proInviteCodeProblem, inviteStatusLine, proStepFor, pledgeAsked, pledgeProblems, pledgeCounter, pledgeBody } from '../lib/pro-flow.js';
 import { prettyPhone } from '../../nohm/format.js';
 
 const LOCAL_STUB = /^(localhost|127\.0\.0\.1)$/;
@@ -16,8 +16,9 @@ function foot(a, next, { label = 'Continue', disabled = false, skip } = {}) {
 }
 
 /** Step dots across the top of every screen after the account. */
-export function stepsBar(current) {
-  const names = [['profile', 'Profile'], ['documents', 'Documents'], ['payouts', 'Payouts'], ['agreement', 'Agreement'], ['review', 'Submit']];
+export function stepsBar(current, dash) {
+  // The safety pledge has its own dot only while the server has it on.
+  const names = [['profile', 'Profile'], ['documents', 'Documents'], ['payouts', 'Payouts'], ['agreement', 'Agreement'], ...(dash && dash.safetyPledge ? [['pledge', 'Safety']] : []), ['review', 'Submit']];
   const idx = names.findIndex(([k]) => k === current);
   return h('ol.b-steps', names.map(([k, label], i) => h('li', { class: i < idx ? 'done' : i === idx ? 'now' : '' }, label)));
 }
@@ -138,7 +139,7 @@ export function profileScreen(a) {
     } catch (ex) { err.textContent = ex.message; } finally { btn.busy(false); }
   };
   return h('section.b-screen', [
-    stepsBar('profile'),
+    stepsBar('profile', a.state.dashboard),
     head('Your profile', 'What homeowners see when you take their job.'),
     h('p.b-small', [h('button.b-inline', { type: 'button', dataset: { key: 'have-invite' }, onClick: () => a.go('invite') }, 'Have an invite code?')]),
     h('form.b-form', { onSubmit: submit, novalidate: true }, [h('div.b-two', [f.firstName.el, f.lastName.el]), f.businessName.el, f.primaryTradeId.el, f.secondaryTradeId.el, h('div.b-two', [f.baseZip.el, f.yearsExperience.el]), f.serviceRadius.el, f.licenseNumber.el, h('div.b-two', [f.serviceCallFeeRange.el, f.hourlyRateRange.el]), f.bio.el, err, h('div.b-foot', [a.canGoBack() ? button('Back', { kind: 'sec', onClick: () => a.back() }) : null, btn])]),
@@ -180,7 +181,7 @@ export function documentsScreen(a) {
   }
   const missing = docsMissing(dash.checklist, dash.tradeLicenseRequired).filter((t) => DOC_TYPES[t].required);
   return h('section.b-screen', [
-    stepsBar('documents'),
+    stepsBar('documents', a.state.dashboard),
     head('Your documents', 'A headshot and driver’s license are needed before you can take jobs. The rest can wait, but they speed up review.'),
     list,
     err,
@@ -243,7 +244,7 @@ export function payoutsScreen(a) {
   a.onLeave(onLeave);
 
   return h('section.b-screen', [
-    stepsBar('payouts'),
+    stepsBar('payouts', a.state.dashboard),
     head('Get paid', 'NOHM pays you through Stripe: the homeowner pays NOHM, Stripe deposits to your bank. Takes about five minutes and your ID.'),
     h('div.b-card', [h('b', 'Stripe handles the identity check'), h('p', 'Stripe asks for what it needs to pay you: your details and a bank account. NOHM never sees the numbers.')]),
     status,
@@ -268,11 +269,11 @@ export function agreementScreen(a) {
     try {
       await a.api.contractors.attestation(name.value.trim());
       await a.refresh();
-      a.go('review');
+      a.go(pledgeAsked(a.state.dashboard) ? 'pledge' : 'review');
     } catch (ex) { err.textContent = ex.status === 403 ? 'Already signed.' : ex.message; } finally { btn.busy(false); }
   });
   return h('section.b-screen', [
-    stepsBar('agreement'),
+    stepsBar('agreement', a.state.dashboard),
     head('The NOHM Standard', 'How every NOHM pro works. Read it, then sign with your name.'),
     h('div.b-card.b-standard', [
       h('b', 'The NOHM Standard'),
@@ -283,7 +284,129 @@ export function agreementScreen(a) {
     h('p.b-small', ['The full terms: ', h('a', { href: '/terms' }, 'Terms of Service'), ' · ', h('a', { href: '/step-in' }, 'When NOHM steps in'), '.']),
     already ? h('p.b-line', `Signed${dash.profile && dash.profile.attestedAt ? ` on ${new Date(dash.profile.attestedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}` : ''}.`) : name.el,
     err,
-    h('div.b-foot', [a.canGoBack() ? button('Back', { kind: 'sec', onClick: () => a.back() }) : null, already ? button('Continue', { onClick: () => a.go('review'), key: 'next' }) : btn]),
+    h('div.b-foot', [a.canGoBack() ? button('Back', { kind: 'sec', onClick: () => a.back() }) : null, already ? button('Continue', { onClick: () => a.go(pledgeAsked(dash) ? 'pledge' : 'review'), key: 'next' }) : btn]),
+  ]);
+}
+
+// ── Safety pledge ─────────────────────────────────────────────────
+// One sworn question, only while the server has it on. Every word on this
+// screen is the server's (a.state.pledge.wording): the owner changes them
+// there. It is the pro's own statement; nothing here says or implies that
+// NOHM ran a background check.
+
+/** After signing (or coming back): the server's calm words for where it stands. */
+function pledgeAfter(a, view) {
+  const after = view.after || {};
+  const sent = a.state.dashboard && !['DRAFT', 'ACTION_REQUIRED'].includes(a.state.dashboard.applicationStatus);
+  return h('section.b-screen.b-pledge', { dataset: { pledge: view.state } }, [
+    sent ? null : stepsBar('pledge', a.state.dashboard),
+    head(after.title || view.wording.title, after.line || ''),
+    after.support ? h('p.b-small', after.support) : null,
+    h('div.b-foot', [button('Continue', { onClick: () => a.go(sent ? 'status' : 'review'), key: 'next' })]),
+  ]);
+}
+
+export function pledgeScreen(a) {
+  const view = a.state.pledge;
+  // The server stopped asking (switched off, or answered elsewhere).
+  if (!view) return reviewScreen(a);
+  if (!view.ask) return pledgeAfter(a, view);
+  const w = view.wording;
+  const limits = view.limits || {};
+  const form = { answer: null, typedName: '', explanation: '', files: [] };
+
+  const err = h('p.b-err', { role: 'alert' });
+  const answerErr = h('p.b-err', { role: 'alert' });
+  const pick = (value, label) => h('button.b-choice', { type: 'button', role: 'radio', 'aria-checked': 'false', dataset: { answer: value }, onClick: () => choose(value) }, label);
+  const noBtn = pick('NO', w.answers.no);
+  const yesBtn = pick('YES', w.answers.yes);
+
+  // Shown only after "Yes": the explanation and optional attachments.
+  const explain = field({ label: w.yes.explanationLabel, type: 'textarea', name: 'pledgeExplanation', maxlength: limits.explanationMax || 2000 });
+  const counter = h('span.b-count', { 'aria-live': 'polite' }, pledgeCounter('', limits));
+  explain.input.addEventListener('input', () => { form.explanation = explain.value; counter.textContent = pledgeCounter(explain.value, limits); explain.setError(''); });
+  const fileErr = h('p.b-err', { role: 'alert' });
+  const fileList = h('ul.b-files');
+  const picker = h('input', { type: 'file', multiple: true, hidden: true, accept: (limits.attachmentTypes || []).join(','), 'aria-label': w.yes.attachmentsLabel });
+  const addBtn = button(w.yes.attachmentsButton, { kind: 'sec', key: 'pledge-add', onClick: () => picker.click() });
+  function drawFiles() {
+    clear(fileList);
+    form.files.forEach((f, i) => fileList.append(h('li', [h('span', f.name), h('button.b-inline', { type: 'button', 'aria-label': `Remove ${f.name}`, onClick: () => { form.files.splice(i, 1); drawFiles(); } }, 'Remove')])));
+    addBtn.disabled = form.files.length >= (limits.maxAttachments || 5);
+  }
+  picker.addEventListener('change', () => {
+    fileErr.textContent = '';
+    form.files = [...form.files, ...picker.files];
+    picker.value = '';
+    const p = pledgeProblems({ ...form, answer: 'YES', typedName: 'a b', explanation: 'x'.repeat(limits.explanationMin || 20) }, limits);
+    if (p.files) {
+      fileErr.textContent = p.files;
+      const ok = (f) => (limits.attachmentTypes || []).includes(f.type) && f.size <= (limits.maxAttachmentBytes || 10485760);
+      form.files = form.files.filter(ok).slice(0, limits.maxAttachments || 5);
+    }
+    drawFiles();
+  });
+  const yesBox = h('div.b-pledge-yes', { hidden: true }, [h('p.b-pledge-prompt', w.yes.prompt), explain.el, counter, h('p.b-label', w.yes.attachmentsLabel), fileList, addBtn, picker, fileErr]);
+
+  function choose(value) {
+    form.answer = value;
+    answerErr.textContent = '';
+    for (const b of [noBtn, yesBtn]) {
+      const on = b.dataset.answer === value;
+      b.setAttribute('aria-checked', on ? 'true' : 'false');
+      b.classList.toggle('on', on);
+    }
+    yesBox.hidden = value !== 'YES';
+  }
+
+  const name = field({ label: w.nameLabel, name: 'pledgeName', autocomplete: 'name', maxlength: 120, hint: view.accountName ? `Your NOHM account name: ${view.accountName}` : null });
+  name.input.addEventListener('input', () => name.setError(''));
+  const today = a.now().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
+  const btn = button(w.signButton, { key: 'pledge-sign' });
+  btn.addEventListener('click', async () => {
+    err.textContent = '';
+    form.typedName = name.value;
+    form.explanation = explain.value;
+    const p = pledgeProblems(form, limits);
+    answerErr.textContent = p.answer || '';
+    explain.setError(p.explanation || '');
+    fileErr.textContent = p.files || '';
+    name.setError(p.typedName || '');
+    if (Object.keys(p).length) {
+      const first = p.answer ? noBtn : p.explanation ? explain.input : p.files ? addBtn : name.input;
+      first.focus();
+      return;
+    }
+    btn.busy(true, 'Signing…');
+    try {
+      const signed = await a.api.contractors.signSafetyPledge(pledgeBody(form, w.version));
+      await a.refresh();
+      // A No goes straight on; a Yes gets the server's calm screen first.
+      if (signed && signed.state === 'SIGNED_NO') {
+        if (signed.after) a.toast(signed.after.line);
+        a.go(proStepFor(a.state.dashboard));
+      } else a.rerender();
+    } catch (ex) {
+      btn.busy(false);
+      // The server's own words (a name that doesn't match the account, new wording).
+      if (ex.code === 'NAME_MISMATCH') name.setError(ex.message);
+      else err.textContent = ex.message || 'That didn’t go through. Try again.';
+      if (ex.code === 'TEXT_CHANGED') a.refresh().then(() => a.rerender()).catch(() => {});
+    }
+  });
+
+  return h('section.b-screen.b-pledge', { dataset: { pledge: 'ask' } }, [
+    a.canGoBack() ? stepsBar('pledge', a.state.dashboard) : null,
+    head(w.title, w.intro),
+    h('div.b-card', [h('b', w.question), h('ul.b-pledge-items', w.items.map((t) => h('li', t)))]),
+    h('div.b-choices', { role: 'radiogroup', 'aria-label': w.question }, [noBtn, yesBtn]),
+    answerErr,
+    yesBox,
+    h('p.b-pledge-oath', w.oath),
+    name.el,
+    h('p.b-pledge-date', [h('span.b-muted', `${w.dateLabel}: `), today]),
+    err,
+    h('div.b-foot', [a.canGoBack() ? button('Back', { kind: 'sec', onClick: () => a.back() }) : null, btn]),
   ]);
 }
 
@@ -306,7 +429,7 @@ export function reviewScreen(a) {
   });
   const row = (label, value, step) => h('div.b-row', [h('span.b-muted', label), h('span', value), step ? h('button.b-edit', { type: 'button', onClick: () => a.go(step) }, 'Edit') : null]);
   return h('section.b-screen', [
-    stepsBar('review'),
+    stepsBar('review', a.state.dashboard),
     head('Ready for review?', 'NOHM looks it over and the result shows here and in the app.'),
     h('div.b-card', [
       row('Business', p.businessName || '', 'profile'),
@@ -314,6 +437,7 @@ export function reviewScreen(a) {
       row('Area', p.baseZip ? `${p.baseZip} · ${p.serviceRadius} miles` : '', 'profile'),
       row('Payouts', dash.checklist && dash.checklist.stripeConnect ? 'Stripe connected' : 'Not yet', 'payouts'),
       row('Agreement', dash.checklist && dash.checklist.attestation ? 'Signed' : 'Not yet', 'agreement'),
+      dash.safetyPledge ? row('Safety pledge', dash.safetyPledge.ask ? 'Not yet' : 'Answered', dash.safetyPledge.ask ? 'pledge' : null) : null,
       row('Documents', missingDocs.length ? `${missingDocs.length} to upload` : 'All uploaded', 'documents'),
     ]),
     blockers.length ? h('div.b-card.alert', [h('b', 'Still to do'), ...blockers.map((b) => h('p', [h('a', { href: '#', onClick: (e) => { e.preventDefault(); a.go(b.step); } }, b.label)]))]) : null,
@@ -324,6 +448,13 @@ export function reviewScreen(a) {
 }
 
 // ── Status ────────────────────────────────────────────────────────
+
+/** On the status screen: the server's words while a Yes is with NOHM, or after a decline. */
+function pledgeNote(a) {
+  const view = a.state.pledge;
+  if (!view || !view.after || !['REVIEW_NEEDED', 'DECLINED'].includes(view.state)) return null;
+  return h('div.b-card', { dataset: { pledge: view.state } }, [h('b', view.after.title), h('p', view.after.line), h('p.b-small', view.after.support)]);
+}
 
 export function statusScreen(a) {
   const dash = a.state.dashboard || {};
@@ -336,6 +467,7 @@ export function statusScreen(a) {
     head(copy.title, copy.line),
     h('div.b-card', [h('b', p.businessName || ''), h('p', `${dash.contractorId || ''}${dash.trades && dash.trades.length ? ' · ' + dash.trades.map((t) => t.label).join(', ') : ''}`), p.baseZip ? h('p.b-small', `${p.baseZip} · ${p.serviceRadius} miles`) : null]),
     rejected.length ? h('div.b-card.alert', [h('b', 'Needs a new upload'), ...rejected.map((d) => h('p', `${DOC_TYPES[d.docType] ? DOC_TYPES[d.docType].label : d.docType}${d.rejectionNotes ? `: ${d.rejectionNotes}` : ''}`))]) : null,
+    pledgeNote(a),
     canUpload && (missingDocs.length || rejected.length) ? button('Upload documents', { kind: 'sec', onClick: () => a.go('documents'), key: 'docs' }) : null,
     dash.applicationStatus === 'ACTION_REQUIRED' ? button('Finish the steps', { kind: 'sec', onClick: () => a.go('profile') }) : null,
     h('div.b-card.blue', [h('b', 'Jobs come through the app.'), h('p', 'Go on shift, take offers, write estimates, get paid. Install it now so you’re ready the day you’re approved.'), h('a.b-btn', { href: a.storeUrl() }, 'Get the NOHM app')]),

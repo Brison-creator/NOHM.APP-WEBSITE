@@ -14,8 +14,11 @@ Branch: `web-booking` (with `/book`). Not merged.
 | Documents | Headshot and driver's license (needed before dispatch), trade license when the trade needs one, proof of insurance. Each uploads on pick; replace any time before review; rejected ones say why. Skippable. | `POST /contractors/documents` (multipart `file` + `docType`), `GET /contractors/documents` |
 | Payouts | Opens Stripe Connect in a new tab; this page polls status every 5 s and moves on when Stripe reports complete. | `GET /stripe/connect/status`, `POST /stripe/connect/create` or `/refresh` |
 | Agreement | The NOHM Standard (the site's own list from `/local-pros`), signed by typing the account name. | `POST /contractors/video-complete` (best effort), `POST /contractors/attestation` |
+| Safety pledge (only while the server has it on) | One sworn question after the Agreement, for new pros: the server's `PRO_SAFETY_PLEDGE_ENABLED` (off by default). While on, the dashboard carries `safetyPledge` and the checklist a `safetyPledge` item; off, neither is there and this step doesn't exist. **Every word on the screen is the server's** (`wording` from `GET /contractors/safety-pledge`; the owner changes them in the backend's `pledge-wording.ts`, no site release); the site types none of them and never says NOHM ran a background check (it is the pro's own statement). Two big answers; a Yes opens a required explanation (the server's 20 to 2,000 characters, counted) and up to five optional photos or PDFs; then the oath, the typed full legal name (the server checks it against the account's last name and says so in its own words) and today's date. A No goes on to Submit; a Yes shows the server's calm screen (reviewed case by case) and can still submit. A pro who sent their application from an app that can't show the step lands here first. | `GET /contractors/safety-pledge`, `POST /contractors/safety-pledge` (`{ version, answer, typedName, explanation? }` as JSON, or the same fields plus `files` as a form) |
 | Submit | Review with Edit links; the four server-checked items block the button until done (profile, trade, Stripe, attestation); documents don't. | `POST /contractors/submit-review` |
 | Status | Under review / almost there / action required / approved / live, from the dashboard. Rejected documents are listed with the reviewer's note and can be re-uploaded when the server allows. | `GET /contractors/dashboard` |
+
+`POST /contractors/submit-review` is sent with `{ safetyPledge: true }` ("this site can show the pledge step"), so the server may refuse a submit that is missing it; apps that can't show it are let through and told to answer here.
 
 Where a returning pro lands is decided by `proStepFor(dashboard)` in `lib/pro-flow.js` from the server's `applicationStatus` and `checklist`. Nothing about progress is stored on the site; a reload re-asks the server.
 
@@ -47,6 +50,8 @@ public/nohm/                      shared by /book and /join (moved out of /book 
   http.js, session.js, api.js, dom.js, format.js, google.js, signup.js, account.js
 tools/join/
   flow.test.mjs                   7 tests on the rules and bodies
+  pledge.test.mjs                 the safety pledge: the step only while the server has it on, the form's rules, exactly the server's fields, none of its words kept here
+  pledge-e2e.mjs                  headless Chromium: off (never fetched), a No, a refused name, a Yes with an attachment, 320 wide and large text
   e2e.mjs                         headless Chromium: pro end to end (Stripe tab + poll), renter end to end, wrong account type, a homeowner invited to rent adds renting
 ```
 

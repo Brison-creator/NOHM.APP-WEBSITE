@@ -19,7 +19,7 @@ import { createApi, apiBaseFor } from '../nohm/api.js';
 import { createWebConfig } from '../nohm/web-config.js';
 import { h, clear, button } from '../nohm/dom.js';
 import { accountScreen, clearPending, signingUp, accountStoppedScreen } from '../nohm/account.js';
-import { proStepFor } from './lib/pro-flow.js';
+import { proStepFor, proWalk } from './lib/pro-flow.js';
 import { renterStepFor } from './lib/renter-flow.js';
 import { readPrefill, clearPrefill } from '../nohm/pro-prefill.js';
 import * as pro from './ui/pro-screens.js';
@@ -77,11 +77,16 @@ const a = {
   leave: [],
 
   canGoBack() {
-    if (MODE === 'pro') return ['documents', 'payouts', 'agreement', 'review'].includes(this.step);
+    if (MODE === 'pro') {
+      const dash = this.state.dashboard;
+      // The pledge answered after the application was sent: no step behind it.
+      if (this.step === 'pledge' && dash && !['DRAFT', 'ACTION_REQUIRED'].includes(dash.applicationStatus)) return false;
+      return proWalk(dash).indexOf(this.step) > 0;
+    }
     return false;
   },
   back() {
-    const order = ['profile', 'documents', 'payouts', 'agreement', 'review'];
+    const order = proWalk(this.state.dashboard);
     const i = order.indexOf(this.step);
     if (i > 0) this.go(order[i - 1]);
   },
@@ -126,8 +131,11 @@ const a = {
   /** Reload the server's view of this person (dashboard or lease). */
   async refresh() {
     if (MODE === 'landlord') return;
-    if (MODE === 'pro') this.state.dashboard = await api.contractors.dashboard();
-    else
+    if (MODE === 'pro') {
+      this.state.dashboard = await api.contractors.dashboard();
+      // The safety pledge's words and standing, only while the server has it on.
+      this.state.pledge = this.state.dashboard && this.state.dashboard.safetyPledge ? await api.contractors.safetyPledge().catch(() => null) : null;
+    } else
       this.state.myProperty = await api.tenants.myProperty().catch((ex) => {
         if (ex && ex.status === 403 && !ex.accountStop) throw ex;
         return { hasProperty: false };
@@ -280,7 +288,7 @@ function render() {
   const screens = MODE === 'landlord'
     ? { account: (app) => accountScreen(app, { role: ROLE, ...COPY.landlord }), 'add-side': landlord.addSideScreen, retry: retryScreen, address: landlord.addressScreen, rent: landlord.rentScreen, details: landlord.detailsScreen, payoff: landlord.payoffScreen, offer: landlord.offerScreen, checkout: landlord.checkoutScreen, done: landlord.doneScreen }
     : MODE === 'pro'
-    ? { account: (app) => accountScreen(app, { role: ROLE, ...COPY.pro, prefill: app.state.prefill }), invite: pro.inviteScreen, profile: pro.profileScreen, documents: pro.documentsScreen, payouts: pro.payoutsScreen, agreement: pro.agreementScreen, review: pro.reviewScreen, status: pro.statusScreen, 'wrong-role': wrongRoleScreen }
+    ? { account: (app) => accountScreen(app, { role: ROLE, ...COPY.pro, prefill: app.state.prefill }), invite: pro.inviteScreen, profile: pro.profileScreen, documents: pro.documentsScreen, payouts: pro.payoutsScreen, agreement: pro.agreementScreen, pledge: pro.pledgeScreen, review: pro.reviewScreen, status: pro.statusScreen, 'wrong-role': wrongRoleScreen }
     : { account: (app) => accountScreen(app, { role: ROLE, ...COPY.renter }), invite: renter.inviteScreen, confirm: renter.confirmScreen, done: renter.doneScreen, 'wrong-role': wrongRoleScreen };
   root.append((screens[a.step] || screens.account)(a));
   root.dataset.step = a.step;

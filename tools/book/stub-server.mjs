@@ -52,7 +52,42 @@ function proChecklist(p) {
     publicProfile: Boolean(p.profile.businessName && p.profile.businessName !== 'Not Provided' && p.profile.baseZip && p.profile.serviceRadius),
     tradesSelected: p.trades.length > 0, activationFeePaid: false, stripeConnect: p.profile.stripeComplete,
     headshot: Boolean(docs.HEADSHOT), driversLicense: Boolean(docs.DRIVERS_LICENSE), tradeLicense: primary && primary.licenseRequired ? Boolean(docs.TRADE_LICENSE) : null, insurance: Boolean(docs.INSURANCE_PROOF),
-    videoCompleted: p.profile.videoCompleted, attestation: Boolean(p.profile.attestedAt) }, tradeLicenseRequired: Boolean(primary && primary.licenseRequired) };
+    videoCompleted: p.profile.videoCompleted, attestation: Boolean(p.profile.attestedAt),
+    // The safety pledge's item: only while the server has it on (/__pledge?on=1).
+    ...(world.pledgeOn ? { safetyPledge: !pledgeSummary(p).ask } : {}) }, tradeLicenseRequired: Boolean(primary && primary.licenseRequired),
+    ...(world.pledgeOn ? { safetyPledge: pledgeSummary(p) } : {}) };
+}
+// The safety pledge (backend src/modules/pro-safety-pledge): the server's
+// words as a fixture. The site holds none of them; it draws what it's sent.
+const PLEDGE_WORDING = {
+  version: 'v2', title: 'Safety pledge', intro: 'NOHM pros work inside people’s homes. Answer truthfully.',
+  question: 'Have you ever been convicted of, or pleaded guilty or no contest to, any of these?',
+  items: ['A violent crime (such as assault, robbery, kidnapping, domestic violence or homicide)', 'A sex offense, or you are required to register as a sex offender', 'A crime against a child, an elderly person or a disabled person', 'Burglary, home invasion, or theft or fraud against a customer'],
+  answers: { no: 'No, none of these', yes: 'Yes' },
+  yes: { prompt: 'Please explain, and attach any relevant information, for a case-by-case review.', explanationLabel: 'What happened, when, and the outcome', attachmentsLabel: 'Attach photos or PDFs (optional, up to 5)', attachmentsButton: 'Add a photo or PDF' },
+  oath: 'I swear that my answer is true and complete. I understand NOHM will permanently remove me if it is false.',
+  nameLabel: 'Type your full legal name', dateLabel: 'Date', signButton: 'Sign and continue',
+  nameMismatch: 'Type your full legal name. The last name must match the one on your NOHM account.',
+  afterNo: { title: 'Thank you.', line: 'Your safety pledge is signed.' },
+  afterYes: { title: 'Thank you for being honest.', line: 'NOHM will review your answer and get back to you.' },
+  declined: { title: 'Application update', line: 'Thank you for being honest with us. After a case-by-case review, NOHM can’t approve your application.' },
+  support: 'Questions? Write to support@nohm.app.', hash: 'stub',
+};
+const PLEDGE_LIMITS = { explanationMin: 20, explanationMax: 2000, maxAttachments: 5, maxAttachmentBytes: 10 * 1024 * 1024, attachmentTypes: ['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif', 'application/pdf'] };
+function pledgeState(p) {
+  if (!p.pledge) return p.applicationStatus === 'APPROVED' ? 'NOT_ASKED' : 'NOT_ANSWERED';
+  return p.pledge.answer === 'YES' ? 'REVIEW_NEEDED' : 'SIGNED_NO';
+}
+function pledgeSummary(p) {
+  const state = pledgeState(p);
+  const ask = state === 'NOT_ANSWERED' && p.applicationStatus !== 'REJECTED';
+  return { state, ask, required: ask };
+}
+function pledgeView(p) {
+  const s = pledgeSummary(p);
+  const after = s.state === 'SIGNED_NO' ? PLEDGE_WORDING.afterNo : s.state === 'REVIEW_NEEDED' ? PLEDGE_WORDING.afterYes : null;
+  const u = world.user || USER;
+  return { ...s, wording: PLEDGE_WORDING, limits: PLEDGE_LIMITS, accountName: `${u.firstName} ${u.lastName}`, signed: p.pledge ? { answer: p.pledge.answer, signedAt: p.pledge.signedAt, version: 'v2' } : null, after: after ? { ...after, support: PLEDGE_WORDING.support } : null };
 }
 // Pro invites (contractor-invites.service.ts): codes are cuids, case-sensitive.
 function freshProInvites() {
@@ -308,8 +343,30 @@ function api(method, url, body, req) {
   }
   if (p === '/contractors/documents' && method === 'GET') return [200, world.pro.documents];
   if (p === '/contractors/attestation') { if (world.pro.profile.attestedAt) return [403, { message: 'Already attested' }]; world.pro.profile.attestedAt = new Date().toISOString(); world.pro.profile.attestedName = body.attestedName; return [201, { attestedAt: world.pro.profile.attestedAt, attestedName: body.attestedName }]; }
+  // The safety pledge: 404 while off, as the server's.
+  if (p === '/contractors/safety-pledge') {
+    if (!world.pledgeOn) return [404, { message: 'Not Found' }];
+    if (method === 'GET') return [200, pledgeView(world.pro)];
+    const f = body._fields || body;
+    const files = body._files || [];
+    const allowed = new Set(['version', 'answer', 'typedName', 'explanation']);
+    for (const k of Object.keys(f)) if (!allowed.has(k)) return [400, { message: [`property ${k} should not exist`] }];
+    if (world.pro.pledge) return world.pro.pledge.answer === f.answer ? [200, pledgeView(world.pro)] : [409, { code: 'ALREADY_ANSWERED', message: 'You have already answered the safety pledge. Questions? Write to support@nohm.app.' }];
+    if (f.version !== PLEDGE_WORDING.version) return [409, { code: 'TEXT_CHANGED', message: 'The safety pledge has changed. Please read it again.' }];
+    if (!['NO', 'YES'].includes(f.answer)) return [400, { message: ['answer must be one of the following values: NO, YES'] }];
+    const last = (world.user || USER).lastName.toLowerCase();
+    const typed = String(f.typedName || '').toLowerCase().split(/[^a-z]+/).filter(Boolean);
+    if (typed.length < 2 || !typed.slice(1).includes(last)) return [400, { code: 'NAME_MISMATCH', message: PLEDGE_WORDING.nameMismatch }];
+    if (f.answer === 'YES') {
+      const n = String(f.explanation || '').trim().length;
+      if (n < 20 || n > 2000) return [400, { code: 'EXPLANATION_NEEDED', message: 'Please explain in 20 to 2,000 characters.' }];
+      if (files.length > 5) return [400, { message: 'Attach up to 5 photos or PDFs.' }];
+    }
+    world.pro.pledge = { answer: f.answer, signedAt: new Date().toISOString() };
+    return [200, pledgeView(world.pro)];
+  }
   if (p === '/contractors/video-complete') { world.pro.profile.videoCompleted = true; return [201, { videoCompleted: true }]; }
-  if (p === '/contractors/submit-review') { const c = proChecklist(world.pro).checklist; const miss = ['publicProfile', 'tradesSelected', 'stripeConnect', 'attestation'].filter((k) => !c[k]); if (miss.length) return [400, { message: `Incomplete steps: ${miss.join(', ')}` }]; world.pro.applicationStatus = 'PENDING_DOC_REVIEW'; return [201, { applicationStatus: 'PENDING_DOC_REVIEW' }]; }
+  if (p === '/contractors/submit-review') { const c = proChecklist(world.pro).checklist; const miss = ['publicProfile', 'tradesSelected', 'stripeConnect', 'attestation'].filter((k) => !c[k]); if (c.safetyPledge === false && body && body.safetyPledge === true) miss.push('Safety pledge'); if (miss.length) return [400, { message: `Incomplete steps: ${miss.join(', ')}` }]; world.pro.applicationStatus = 'PENDING_DOC_REVIEW'; return [201, { applicationStatus: 'PENDING_DOC_REVIEW' }]; }
   if (p === '/stripe/connect/create' || p === '/stripe/connect/refresh') { world.stripeAccount = true; return [201, { url: `http://localhost:${PORT}/stripe/return/`, expiresAt: new Date(Date.now() + 300000).toISOString() }]; }
   if (p === '/stripe/connect/status') { if (world.stripeDone) world.pro.profile.stripeComplete = true; return [200, world.stripeAccount ? { hasAccount: true, stripeComplete: world.stripeDone, chargesEnabled: world.stripeDone, payoutsEnabled: world.stripeDone, detailsSubmitted: world.stripeDone } : { hasAccount: false, stripeComplete: false, payoutEnabled: false }]; }
   // ── Pro invites (contractor-invites.controller.ts; signed in, no role guard) ──
@@ -429,7 +486,7 @@ http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://localhost:${PORT}`);
   if (req.method === 'OPTIONS') { res.writeHead(204, { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-NOHM-Context', 'Access-Control-Allow-Methods': 'GET,POST,PUT,PATCH,DELETE,OPTIONS' }); return res.end(); }
   if (url.pathname === '/__log') return json(res, 200, log);
-  if (url.pathname === '/__reset') { log.length = 0; world.properties = []; world.jobs = {}; world.hasCard = url.searchParams.get('card') !== 'false'; world.seq = 1041; world.role = 'HOMEOWNER'; world.added = []; world.user = null; world.conflicts = 0; PRICING.EXPRESS_PRIORITY_FEE.currentAmountCents = 3000; PRICING.EXPRESS_PRIORITY_FEE.hasLiveDiscount = false; PRICING.standardLeadHours = 48; world.pro = freshPro(); world.stripeDone = false; world.stripeAccount = false; world.tenant = { linked: false }; world.otpSent = {}; world.webConfig = 'ok'; world.photoPosts = 0; world.photoFailAt = 0; world.credits = 0; world.phoneOtp = {}; world.proInvites = freshProInvites(); world.accountStop = null; world.expireOnce = false; world.legacy = false; world.preferred = false; world.now = null; return json(res, 200, { ok: true }); }
+  if (url.pathname === '/__reset') { log.length = 0; world.properties = []; world.jobs = {}; world.hasCard = url.searchParams.get('card') !== 'false'; world.seq = 1041; world.role = 'HOMEOWNER'; world.added = []; world.user = null; world.conflicts = 0; PRICING.EXPRESS_PRIORITY_FEE.currentAmountCents = 3000; PRICING.EXPRESS_PRIORITY_FEE.hasLiveDiscount = false; PRICING.standardLeadHours = 48; world.pro = freshPro(); world.pledgeOn = false; world.stripeDone = false; world.stripeAccount = false; world.tenant = { linked: false }; world.otpSent = {}; world.webConfig = 'ok'; world.photoPosts = 0; world.photoFailAt = 0; world.credits = 0; world.phoneOtp = {}; world.proInvites = freshProInvites(); world.accountStop = null; world.expireOnce = false; world.legacy = false; world.preferred = false; world.now = null; return json(res, 200, { ok: true }); }
   // /__now?t=<ISO>: the server's clock, for a run whose browser clock is set too (none: the real time).
   if (url.pathname === '/__now') { const t = url.searchParams.get('t'); world.now = t ? Date.parse(t) : null; return json(res, 200, { ok: true }); }
   // /__preferred?on=1: the home has a Preferred Pro for every trade, so a new Standard or Express job goes to them first.
@@ -443,6 +500,8 @@ http.createServer(async (req, res) => {
   if (url.pathname === '/__legacy' || url.pathname.startsWith('/__legacy/')) { const v = url.pathname.split('/')[2] || url.searchParams.get('on') || 'on'; world.legacy = v === 'on' || v === '1'; return json(res, 200, { ok: true, legacy: world.legacy }); }
   if (url.pathname === '/__expire-once') { world.expireOnce = true; return json(res, 200, { ok: true }); }
   if (url.pathname === '/__account-stop') { world.accountStop = { code: url.searchParams.get('code'), at: url.searchParams.get('at') || 'request' }; if (url.searchParams.get('expire')) world.expireOnce = true; return json(res, 200, { ok: true }); }
+  // /__pledge?on=1: the server has the pro safety pledge switched on (off by default).
+  if (url.pathname === '/__pledge') { world.pledgeOn = url.searchParams.get('on') !== '0'; return json(res, 200, { ok: true, pledge: world.pledgeOn }); }
   if (url.pathname === '/__role') { world.role = url.searchParams.get('r') || 'HOMEOWNER'; return json(res, 200, { ok: true }); }
   if (url.pathname === '/__credits') { world.credits = Number(url.searchParams.get('n') || 0); return json(res, 200, { ok: true }); }
   if (url.pathname === '/__webconfig') { world.webConfig = url.searchParams.get('mode') || 'ok'; return json(res, 200, { ok: true }); }
