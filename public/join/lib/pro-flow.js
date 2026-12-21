@@ -54,14 +54,48 @@ export function docMetaFor(type, dash) {
   return { ...meta, line, optional };
 }
 
-/** Where the person is, from GET /contractors/dashboard. Null when there's no dashboard yet. */
-export function proStepFor(dash) {
+/**
+ * The words about payouts that can wait, in one place. The server's own
+ * (GET /pro-pay-waiting `words`) are shown when it sends them.
+ */
+export const PAY_LATER_WORDS = {
+  setUpLater: 'Set up later',
+  note: 'You can take jobs now. Your pay waits for you until you add your bank.',
+  row: 'Later',
+};
+
+/**
+ * Whether payouts can wait, from GET /pro-pay-waiting (owner,
+ * 2026-12-22: "the stripe connected account can wait... just add 'Set up
+ * later'"). The server decides (PRO_PAYOUTS_LATER_ENABLED); an older
+ * server, the switch off or no answer all read as "no", and payouts are
+ * a step as they always were.
+ */
+export function payLaterFrom(pay) {
+  const on = !!pay && pay.enabled === true;
+  const words = (pay && pay.words) || {};
+  return {
+    /** Payouts are never in the way of the application. */
+    canWait: on,
+    /** The pro already tapped "Set up later": don't stop on the step again. */
+    chose: on && !!pay.choseLaterAt,
+    setUpLater: words.setUpLater || PAY_LATER_WORDS.setUpLater,
+    note: words.setUpLaterNote || PAY_LATER_WORDS.note,
+  };
+}
+
+/**
+ * Where the person is, from GET /contractors/dashboard. Null when there's
+ * no dashboard yet. [later]: payLaterFrom's answer; a pro who chose to
+ * set payouts up later goes on past that step.
+ */
+export function proStepFor(dash, later) {
   if (!dash) return 'profile';
   const st = dash.applicationStatus;
   if (st && st !== 'DRAFT' && st !== 'ACTION_REQUIRED') return 'status';
   const c = dash.checklist || {};
   if (!c.publicProfile || !c.tradesSelected) return 'profile';
-  if (!c.stripeConnect) return 'payouts';
+  if (!c.stripeConnect && !(later && later.chose)) return 'payouts';
   if (!c.attestation) return 'agreement';
   return 'review';
 }
@@ -70,13 +104,14 @@ export function proStepFor(dash) {
  * The server's checklist items not done yet, each with the step that
  * does it. Shown as a to-do list; whether the application can be
  * submitted is the server's answer to POST /contractors/submit-review.
+ * [later]: payLaterFrom's answer; payouts that can wait are not on it.
  */
-export function submitBlockers(checklist) {
+export function submitBlockers(checklist, later) {
   const c = checklist || {};
   const out = [];
   if (!c.publicProfile) out.push({ step: 'profile', label: 'Your profile' });
   if (!c.tradesSelected) out.push({ step: 'profile', label: 'Your trade' });
-  if (!c.stripeConnect) out.push({ step: 'payouts', label: 'Payouts (Stripe)' });
+  if (!c.stripeConnect && !(later && later.canWait)) out.push({ step: 'payouts', label: 'Payouts (Stripe)' });
   if (!c.attestation) out.push({ step: 'agreement', label: 'The NOHM Standard agreement' });
   return out;
 }

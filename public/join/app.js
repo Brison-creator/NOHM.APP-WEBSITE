@@ -21,7 +21,7 @@ import { createApi, apiBaseFor } from '../nohm/api.js';
 import { createWebConfig } from '../nohm/web-config.js';
 import { h, clear, button } from '../nohm/dom.js';
 import { accountScreen, clearPending, signingUp, accountStoppedScreen } from '../nohm/account.js';
-import { proStepFor } from './lib/pro-flow.js';
+import { proStepFor, payLaterFrom } from './lib/pro-flow.js';
 import { renterStepFor } from './lib/renter-flow.js';
 import { readPrefill, clearPrefill } from '../nohm/pro-prefill.js';
 import * as pro from './ui/pro-screens.js';
@@ -139,8 +139,12 @@ const a = {
   /** Reload the server's view of this person (dashboard or lease). */
   async refresh() {
     if (MODE === 'landlord') return;
-    if (MODE === 'pro') this.state.dashboard = await api.contractors.dashboard();
-    else
+    if (MODE === 'pro') {
+      this.state.dashboard = await api.contractors.dashboard();
+      // Whether payouts can wait ("Set up later"). An older server has
+      // no such route: then they can't, as before.
+      this.state.payLater = payLaterFrom(await api.payWaiting.mine().catch(() => null));
+    } else
       this.state.myProperty = await api.tenants.myProperty().catch((ex) => {
         if (ex && ex.status === 403 && !ex.accountStop) throw ex;
         return { hasProperty: false };
@@ -225,7 +229,7 @@ async function loadAccount() {
 function firstStep() {
   if (a.state.wrongRole) return 'wrong-role';
   if (MODE === 'landlord') return a.state.needsSide ? 'add-side' : a.state.loadError ? 'retry' : landlord.landlordStep(a);
-  return MODE === 'pro' ? proStepFor(a.state.dashboard) : renterStepFor(a.state.myProperty);
+  return MODE === 'pro' ? proStepFor(a.state.dashboard, a.state.payLater) : renterStepFor(a.state.myProperty);
 }
 
 function wrongRoleScreen() {

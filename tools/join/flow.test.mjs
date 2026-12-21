@@ -3,7 +3,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { proStepFor, submitBlockers, docsMissing, docTypesFor, docMetaFor, tradeLicenseIsOptional, profileProblems, profileBody, profileFormFrom, statusCopy, attestationProblem } from '../../public/join/lib/pro-flow.js';
+import { proStepFor, submitBlockers, payLaterFrom, PAY_LATER_WORDS, docsMissing, docTypesFor, profileProblems, profileBody, profileFormFrom, statusCopy, attestationProblem, docMetaFor, tradeLicenseIsOptional } from '../../public/join/lib/pro-flow.js';
 import { inviteCodeProblem, otpProblem, renterStepFor, inviteLine } from '../../public/join/lib/renter-flow.js';
 
 const PLUMB = { id: 't-plumb', name: 'PLUMBING', label: 'Plumbing', licenseRequired: true };
@@ -26,6 +26,39 @@ test('the dashboard decides the step: profile → payouts → agreement → revi
 test('the to-do list is the server checklist items not done yet', () => {
   assert.deepEqual(submitBlockers({}).map((b) => b.step), ['profile', 'profile', 'payouts', 'agreement']);
   assert.deepEqual(submitBlockers({ publicProfile: true, tradesSelected: true, stripeConnect: true, attestation: true, headshot: false }), []);
+});
+
+// Owner, 2026-12-22: "the stripe connected account can wait and they
+// won't be able to get paid till they add it... just add 'Set up later'".
+// The server decides (GET /pro-pay-waiting, PRO_PAYOUTS_LATER_ENABLED).
+test('payouts that can wait: only when the server says so', () => {
+  const off = { canWait: false, chose: false, setUpLater: PAY_LATER_WORDS.setUpLater, note: PAY_LATER_WORDS.note };
+  assert.deepEqual(payLaterFrom(null), off, 'an older server, or no answer');
+  assert.deepEqual(payLaterFrom({ enabled: false, choseLaterAt: '2026-12-22T10:00:00.000Z' }), off, 'the switch off, whatever was chosen before');
+  const on = payLaterFrom({ enabled: true, choseLaterAt: null, words: { setUpLater: 'Set up later', setUpLaterNote: 'Server words.' } });
+  assert.deepEqual(on, { canWait: true, chose: false, setUpLater: 'Set up later', note: 'Server words.' });
+  assert.equal(payLaterFrom({ enabled: true, choseLaterAt: '2026-12-22T10:00:00.000Z' }).chose, true);
+  assert.equal(payLaterFrom({ enabled: true }).note, PAY_LATER_WORDS.note, 'the site’s copy when the server sends none');
+});
+
+test('payouts that can wait: the step is offered once, then never in the way', () => {
+  const c = { publicProfile: true, tradesSelected: true, stripeConnect: false, attestation: false };
+  const dash = (patch = {}) => ({ applicationStatus: 'DRAFT', checklist: { ...c, ...patch } });
+  const waiting = payLaterFrom({ enabled: true, choseLaterAt: null });
+  const chose = payLaterFrom({ enabled: true, choseLaterAt: '2026-12-22T10:00:00.000Z' });
+  // As before without the switch, with or without the argument.
+  assert.equal(proStepFor(dash()), 'payouts');
+  assert.equal(proStepFor(dash(), payLaterFrom(null)), 'payouts');
+  // On: the payouts step still comes first (adding the bank is offered)…
+  assert.equal(proStepFor(dash(), waiting), 'payouts');
+  // …and once "Set up later" was chosen, the pro goes on.
+  assert.equal(proStepFor(dash(), chose), 'agreement');
+  assert.equal(proStepFor(dash({ attestation: true }), chose), 'review');
+  // The to-do list: payouts are on it only when they can't wait.
+  assert.deepEqual(submitBlockers(c).map((b) => b.step), ['payouts', 'agreement']);
+  assert.deepEqual(submitBlockers(c, payLaterFrom(null)).map((b) => b.step), ['payouts', 'agreement']);
+  assert.deepEqual(submitBlockers(c, waiting).map((b) => b.step), ['agreement']);
+  assert.deepEqual(submitBlockers({ ...c, attestation: true }, waiting), []);
 });
 
 test('documents: headshot and license always; trade license when the server says the trade needs one', () => {
