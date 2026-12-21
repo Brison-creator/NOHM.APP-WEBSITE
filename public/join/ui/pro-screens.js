@@ -3,7 +3,7 @@
 // the person is; these screens show it and send the next thing.
 
 import { h, append, field, button, clear } from '../../nohm/dom.js';
-import { RADII, DOC_TYPES, docTypesFor, profileProblems, profileBody, profileFormFrom, submitBlockers, docsMissing, statusCopy, attestationProblem, proInviteCode, proInviteCodeProblem, inviteStatusLine } from '../lib/pro-flow.js';
+import { RADII, DOC_TYPES, docTypesFor, profileProblems, profileBody, profileFormFrom, submitBlockers, docsMissing, statusCopy, attestationProblem, proInviteCode, proInviteCodeProblem, inviteStatusLine, payLaterFrom, PAY_LATER_WORDS } from '../lib/pro-flow.js';
 import { prettyPhone } from '../../nohm/format.js';
 
 const LOCAL_STUB = /^(localhost|127\.0\.0\.1)$/;
@@ -242,13 +242,29 @@ export function payoutsScreen(a) {
   const onLeave = () => clearInterval(polling);
   a.onLeave(onLeave);
 
+  // "Set up later" (owner, 2026-12-22): only while the server says
+  // payouts can wait. The choice is noted on the server so the step
+  // isn't asked again; going on never waits on that.
+  const later = a.state.payLater || payLaterFrom(null);
+  const done = dash.checklist && dash.checklist.stripeConnect;
+  const laterBtn = later.canWait && !done ? button(later.setUpLater, { kind: 'sec', key: 'later' }) : null;
+  if (laterBtn)
+    laterBtn.addEventListener('click', async () => {
+      laterBtn.busy(true);
+      clearInterval(polling);
+      try { a.state.payLater = payLaterFrom(await a.api.payWaiting.later()); } catch { /* still on to the agreement */ }
+      a.state.payLater = { ...(a.state.payLater || later), chose: true };
+      a.go('agreement');
+    });
+
   return h('section.b-screen', [
     stepsBar('payouts'),
     head('Get paid', 'NOHM pays you through Stripe: the homeowner pays NOHM, Stripe deposits to your bank. Takes about five minutes and your ID.'),
     h('div.b-card', [h('b', 'Stripe handles the identity check'), h('p', 'Stripe asks for what it needs to pay you: your details and a bank account. NOHM never sees the numbers.')]),
     status,
+    laterBtn ? h('p.b-small', { dataset: { key: 'later-note' } }, later.note) : null,
     err,
-    h('div.b-foot', [a.canGoBack() ? button('Back', { kind: 'sec', onClick: () => a.back() }) : null, dash.checklist && dash.checklist.stripeConnect ? button('Continue', { onClick: () => a.go('agreement'), key: 'next' }) : btn]),
+    h('div.b-foot', [a.canGoBack() ? button('Back', { kind: 'sec', onClick: () => a.back() }) : null, laterBtn, done ? button('Continue', { onClick: () => a.go('agreement'), key: 'next' }) : btn]),
   ]);
 }
 
@@ -292,7 +308,8 @@ export function agreementScreen(a) {
 export function reviewScreen(a) {
   const dash = a.state.dashboard || {};
   const p = dash.profile || {};
-  const blockers = submitBlockers(dash.checklist);
+  const later = a.state.payLater || payLaterFrom(null);
+  const blockers = submitBlockers(dash.checklist, later);
   const missingDocs = docsMissing(dash.checklist, dash.tradeLicenseRequired);
   const err = h('p.b-err', { role: 'alert' });
   const btn = button('Submit for review', { key: 'submit' });
@@ -312,7 +329,7 @@ export function reviewScreen(a) {
       row('Business', p.businessName || '', 'profile'),
       row('Trades', (dash.trades || []).map((t) => t.label).join(', '), 'profile'),
       row('Area', p.baseZip ? `${p.baseZip} · ${p.serviceRadius} miles` : '', 'profile'),
-      row('Payouts', dash.checklist && dash.checklist.stripeConnect ? 'Stripe connected' : 'Not yet', 'payouts'),
+      row('Payouts', dash.checklist && dash.checklist.stripeConnect ? 'Stripe connected' : later.canWait ? PAY_LATER_WORDS.row : 'Not yet', 'payouts'),
       row('Agreement', dash.checklist && dash.checklist.attestation ? 'Signed' : 'Not yet', 'agreement'),
       row('Documents', missingDocs.length ? `${missingDocs.length} to upload` : 'All uploaded', 'documents'),
     ]),

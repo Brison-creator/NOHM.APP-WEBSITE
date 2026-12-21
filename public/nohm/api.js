@@ -171,6 +171,12 @@ export function createApi(http, session, { signupRef } = {}) {
       refresh: () => http.post('/stripe/connect/refresh'),
       status: () => http.get('/stripe/connect/status'),
     },
+    // "Set up later" payouts for pros (the server's pro-pay-waiting
+    // module): whether payouts can wait, and the pro choosing later.
+    payWaiting: {
+      mine: () => http.get('/pro-pay-waiting'),
+      later: () => http.post('/pro-pay-waiting/later'),
+    },
     contractorInvites: {
       checkPhone: () => http.get('/contractor-invites/check-phone'),
       byCode: (code) => http.get(`/contractor-invites/code/${encodeURIComponent(code)}`),
