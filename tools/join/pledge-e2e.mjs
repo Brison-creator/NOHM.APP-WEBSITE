@@ -36,7 +36,14 @@ async function fresh(viewport = { width: 390, height: 844 }) {
 async function snap(page, name) {
   const text = await page.textContent('main');
   assert.ok(!/\bnull\b|\bundefined\b/.test(text), `stray null/undefined on ${name}`);
-  if (shots) { await page.waitForTimeout(350); await page.screenshot({ path: path.join(shots, `${name}.png`), fullPage: true }); }
+  if (!shots) return;
+  // The whole page as one tall screen, so the bar at the top stays at the top.
+  const was = page.viewportSize();
+  const tall = await page.evaluate(() => document.documentElement.scrollHeight);
+  await page.setViewportSize({ width: was.width, height: tall });
+  await page.waitForTimeout(350);
+  await page.screenshot({ path: path.join(shots, `${name}.png`) });
+  await page.setViewportSize(was);
 }
 /** Nothing wider than the screen. */
 async function assertFits(page, where) {
