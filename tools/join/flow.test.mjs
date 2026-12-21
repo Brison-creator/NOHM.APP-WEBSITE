@@ -46,7 +46,9 @@ test('documents: a trade that needs no license still has the trade license slot,
   assert.equal(tradeLicenseIsOptional(plumber), true);
   assert.equal(tradeLicenseIsOptional(electrician), false);
   assert.equal(docMetaFor('TRADE_LICENSE', plumber).optional, true);
-  assert.match(docMetaFor('TRADE_LICENSE', plumber).line, /skip it/);
+  assert.equal(docMetaFor('TRADE_LICENSE', plumber).line, 'If your state requires a license to practice your trade, please upload it here.');
+  assert.equal(docMetaFor('TRADE_LICENSE', electrician).line, 'Your trade requires a license. Please upload it here.');
+  assert.equal(docMetaFor('TRADE_LICENSE', { ...plumber, tradeLicenseHint: 'The server’s words.' }).line, 'The server’s words.');
   assert.equal(docMetaFor('TRADE_LICENSE', electrician).optional, false, 'a license the trade needs is not called optional');
   assert.equal(docMetaFor('INSURANCE_PROOF', plumber).optional, true);
   assert.equal(docMetaFor('HEADSHOT', plumber).optional, false);

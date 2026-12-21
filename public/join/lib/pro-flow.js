@@ -44,9 +44,14 @@ export function tradeLicenseIsOptional(dash) {
 export function docMetaFor(type, dash) {
   const meta = DOC_TYPES[type];
   if (type !== 'TRADE_LICENSE') return { ...meta, optional: !meta.required };
-  return tradeLicenseIsOptional(dash)
-    ? { ...meta, line: 'Add it if you have one, or skip it. Nothing waits on it.', optional: true }
-    : { ...meta, optional: false };
+  // The owner's words (2026-12-22), the server's when it sends them
+  // (tradeLicenseHint), so they can change without a site release.
+  const optional = tradeLicenseIsOptional(dash);
+  const sent = dash && typeof dash.tradeLicenseHint === 'string' ? dash.tradeLicenseHint.trim() : '';
+  const line = sent || (optional
+    ? 'If your state requires a license to practice your trade, please upload it here.'
+    : 'Your trade requires a license. Please upload it here.');
+  return { ...meta, line, optional };
 }
 
 /** Where the person is, from GET /contractors/dashboard. Null when there's no dashboard yet. */
