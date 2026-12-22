@@ -131,3 +131,12 @@ test('nohm.app/start, the handout card’s page: four sign-ups, all marked as fr
   assert.doesNotMatch(readFileSync(new URL('../../public/sitemap.xml', import.meta.url), 'utf8'), /\/start\//);
   assert.match(report, /'\/start': 'Handout card page'/);
 });
+
+test('each Facebook ad the page knows has its picture, and its link name is plain', async () => {
+  const { readFile, access } = await import('node:fs/promises');
+  const page = await readFile(new URL('../../public/go/landlords/index.html', import.meta.url), 'utf8');
+  const names = [...page.matchAll(/^\s{12}'([a-z0-9-]+)': \['Tired of /gm)].map((m) => m[1]);
+  assert.ok(names.length >= 10, 'the ten ads');
+  for (const n of names) await access(new URL(`../../public/go/landlords/img/ad/${n}.jpg`, import.meta.url));
+  assert.match(page, /Save time\. Save money\. Keep every record in one place\./);
+});

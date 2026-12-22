@@ -50,6 +50,9 @@
     .lede { margin: 16px 0 0; font-size: 19px; line-height: 1.5; color: #171a20; }
     .lede b { font-weight: var(--weight-ui-strong); }
     .card-note { margin: 14px 0 0; font-size: 14px; line-height: 1.5; color: #6e6e73; }
+    .hero-pic { margin: 0 0 18px; border-radius: 4px; overflow: hidden; background: #f4f4f4; }
+    .hero-pic img { display: block; width: 100%; height: auto; aspect-ratio: 3 / 2; object-fit: cover; }
+    .hero-fix { margin: 18px 0 0; font-size: 17px; line-height: 1.5; color: #171a20; }
     .hero-note { margin: 14px 0 0; font-size: 16px; line-height: 1.5; color: #393c41; }
     .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
     h2 {
@@ -169,6 +172,49 @@
         <a class="btn btn--big" href="/join/landlord/?from=lp-hero">Sign up free</a>
       </div>
       <p class="hero-note">Free to add your rentals, take applications, message tenants and track repairs. Rent collection is <span data-rental="plan">$7.99</span>/mo, first month free.</p>
+      <script>
+        // The Facebook ads (owner, 2026-12-22: "make sure the link gets them
+        // sold"): each ad's link carries utm_content=<its name>, and the page
+        // opens with that ad's own picture and line, so the visitor lands on
+        // what they tapped. No tag, or one not listed: the page as it was.
+        (function () {
+          var ADS = {
+            'chasing-rent': ['Tired of chasing rent?', 64, 'A landlord in his truck outside a rental, looking at his phone.', 'Your tenants pay from their phone. Reminders go out for you, and the rent goes straight to your bank.'],
+            'friday': ['Tired of \u201cI\u2019ll have it Friday\u201d?', 85, 'A landlord holding a phone with a tenant\u2019s texts, outside a rental.', 'Your tenants pay from their phone, on autopay if they choose. Reminders go out for you.'],
+            'rent-check': ['Tired of driving over for the rent check?', 100, 'A landlord waiting at a rental\u2019s front door at dusk.', 'Your tenants pay from their phone and the rent goes straight to your bank. No trip, no check.'],
+            'shoebox': ['Tired of the shoebox of receipts?', 53, 'A landlord at a kitchen table covered in receipts.', 'Rent, costs and repairs are kept in one place for each rental, with the reports you need at tax time.'],
+            'tax-season': ['Tired of tax season?', 53, 'A landlord at a kitchen table with a laptop and stacks of paper.', 'Rent and costs are tracked for each rental all year, and your Schedule E report is ready when you are.'],
+            'repair-call': ['Tired of the 11\u00a0PM repair call?', 100, 'A phone ringing on a nightstand at 11:07 at night.', 'Tenants send repair requests in the app. You see it, approve it and track it from your phone.'],
+            'leaking': ['Tired of \u201cit\u2019s leaking again\u201d?', 40, 'A landlord on the phone under a leaking ceiling.', 'Tenants send repair requests in the app. You see it, approve it and track it from your phone.'],
+            'applications': ['Tired of paper applications?', 64, 'A clipboard of handwritten rental applications.', 'Renters apply from their phone, and every application comes to you in one place.'],
+            'who-paid': ['Tired of guessing who paid?', 43, 'A landlord checking a notebook of rent payments.', 'Every rental shows paid up, due or late when you open the app.'],
+            'manager-fee': ['Tired of giving a manager 10%?', 38, 'A property management statement with the 10% fee circled.', 'Run your rentals yourself from your phone. Rent collection is <span data-rental="plan">$7.99</span>/month for unlimited rentals, not a share of your rent.']
+          };
+          var key = '';
+          try { key = new URLSearchParams(location.search).get('utm_content') || ''; } catch (e) { /* an old browser: the page as it was */ }
+          var ad = Object.prototype.hasOwnProperty.call(ADS, key) ? ADS[key] : null;
+          if (!ad) return;
+          var hero = document.currentScript.parentNode;
+          var h1 = hero.querySelector('h1');
+          var pic = document.createElement('figure');
+          pic.className = 'hero-pic';
+          var img = document.createElement('img');
+          img.src = '/go/landlords/img/ad/' + key + '.jpg';
+          img.width = 900; img.height = 1125; img.alt = ad[2];
+          img.style.objectPosition = '50% ' + ad[1] + '%';
+          pic.appendChild(img);
+          hero.insertBefore(pic, h1);
+          h1.textContent = ad[0];
+          var line = document.createElement('p');
+          line.className = 'lede';
+          line.innerHTML = '<b>Save time. Save money. Keep every record in one place.</b>';
+          hero.insertBefore(line, h1.nextSibling);
+          var fix = document.createElement('p');
+          fix.className = 'hero-fix';
+          fix.innerHTML = ad[3];
+          hero.appendChild(fix);
+        })();
+      </script>
     </section>
 
     <section data-seen="compare">

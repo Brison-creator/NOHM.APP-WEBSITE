@@ -229,6 +229,7 @@ def build(rows):
                 'robot': robot,
                 'source': source(q, ua, first.get(REF_KEY, '')),
                 'from': q.get('from', ''),
+                'ad': q.get('utm_content', ''),
                 'device': device(ua),
                 'app': app_of(ua),
                 'when': t0.astimezone(CT),
@@ -359,6 +360,11 @@ def summarize(report, label):
             lines.append(f'  Tapped download: {tappers} of {len(people)}' + (' (' + ', '.join(f'{names.get(k, k)} {n}' for k, n in taps.items()) + ')' if taps else ''))
             if path != '/demo':
                 lines.append(f"  Opened sign up: {sum(1 for v in people if v['signup_opened'])} of {len(people)}")
+                # Which ad they tapped (the ad link's utm_content): people, and how many opened sign up.
+                by_ad = collections.Counter(v['ad'] for v in people if v.get('ad'))
+                if by_ad:
+                    opened = collections.Counter(v['ad'] for v in people if v.get('ad') and v['signup_opened'])
+                    lines.append('  By ad: ' + ', '.join(f'{k} {n} ({opened[k]} opened sign up)' for k, n in by_ad.most_common()))
                 lines.append(f"  Left their email: {sum(leads.values())}" + (' (' + ', '.join(f'{k} {n}' for k, n in leads.items()) + ')' if leads else '') + ' (each one is in the admin@nohm.app inbox)')
             counted = [v for v in people if v['seen']]
             if counted:
