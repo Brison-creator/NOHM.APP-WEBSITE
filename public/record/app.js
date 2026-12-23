@@ -257,6 +257,7 @@ function formScreen(summary) {
 
       h('h2.r-h2', 'About you'),
       h('p.r-lede', COPY.aboutYou),
+      h('p.r-stat', [h('strong', COPY.repeat), h('small', COPY.repeatSource)]),
       input('contractorName', 'Your name', { autocomplete: 'name', autocapitalize: 'words', maxLength: 80 }),
       input('businessName', 'Business name', { autocomplete: 'organization', autocapitalize: 'words', maxLength: 120 }),
       phone,

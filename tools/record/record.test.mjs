@@ -148,6 +148,8 @@ test('after Send: the join link carries name, business, phone and trade, and /jo
 test('the wording: the owner’s lines word for word, and never a claim NOHM checked anything', () => {
   assert.equal(COPY.intro, 'The homeowner wants to save this work order to their permanent record. Please fill in the details accurately.');
   assert.equal(COPY.aboutYou, 'Your info will be available to the homeowner for any other issues they may have, so fill in your details so they can use you again.');
+  assert.equal(COPY.repeat, '68% of homeowners say they’d hire the same company again.');
+  assert.match(COPY.repeatSource, /1,040 U\.S\. homeowners, 2025/);
   assert.equal(COPY.invite, 'Interested in becoming a NOHM contractor? Download the app today.');
   assert.equal(COPY.sent, 'Sent. It’s on the home’s record.');
   assert.equal(COPY.gone, 'This link has already been used or has expired. Ask the homeowner for a new one.');

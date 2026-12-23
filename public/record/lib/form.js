@@ -11,6 +11,11 @@ export const COPY = {
   // Owner, 2026-12-23, word for word.
   intro: 'The homeowner wants to save this work order to their permanent record. Please fill in the details accurately.',
   aboutYou: 'Your info will be available to the homeowner for any other issues they may have, so fill in your details so they can use you again.',
+  // Owner, 2026-12-23: "the homeowner uses the same contractor when they
+  // have info saved x percentage of the time". The figure is the
+  // survey's, read on its page on 2026-12-23; never a NOHM number.
+  repeat: '68% of homeowners say they’d hire the same company again.',
+  repeatSource: 'Housecall Pro survey of 1,040 U.S. homeowners, 2025.',
   label: 'Entered by the contractor. Not checked by NOHM.',
   gone: 'This link has already been used or has expired. Ask the homeowner for a new one.',
   sent: 'Sent. It’s on the home’s record.',
