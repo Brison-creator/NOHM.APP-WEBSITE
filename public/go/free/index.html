@@ -1,0 +1,293 @@
+<!doctype html>
+<html lang="en" data-v="f">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Free landlord app: what you get when you sign up | NOHM</title>
+  <meta name="description" content="Sign up free and get your state&rsquo;s landlord notices filled in for you, rental applications by text link, listings, tenant messages, repair tracking and more. Rent collection is $7.99/month. Unlimited rentals. First month free." />
+  <!-- A Facebook ad's page: kept out of search, the sitemap and the menu, like /go/landlords. -->
+  <meta name="robots" content="noindex, follow" />
+  <meta name="theme-color" content="#ffffff" />
+  <link rel="icon" href="/favicon.ico?v=2" sizes="48x48" />
+  <link rel="icon" type="image/png" href="/favicon-192.png" sizes="192x192" />
+  <link rel="icon" type="image/png" href="/favicon-512.png" sizes="512x512" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+  <link rel="preload" href="/fonts/sora/sora-latin-700-800.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="/fonts/manrope/manrope-latin-400-700.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="stylesheet" href="/type.css" />
+  <link rel="stylesheet" href="/bar.css" />
+  <style>
+    /* The landlord ad's second page (owner, 2026-12-23: "we need a hook",
+       "the point is we give free shit away", "don't you think you need to
+       show people that"): its whole job is to SHOW what a landlord gets
+       when they sign up free, each with the app's own screen on sample
+       data. The top (kicker, headline, the list, the one button and the
+       price line) fits a phone's first screen. Wording follows CLAUDE.md
+       ("Landlord pages lead with free"): the button is "Sign up free",
+       the rent-collection price is under every button, nothing is called
+       free forever, and only what the plan terms put on Free is called
+       free. Notices are filled in by NOHM and delivered by the landlord.
+       tools/free/free.test.mjs holds all of it. */
+    body { margin: 0; background: #fff; color: #393c41; font-family: var(--font-text); }
+    .bar .role {
+      margin-right: auto; margin-left: 9px;
+      font-family: var(--font-text); font-weight: var(--weight-ui-strong); font-size: 17px; line-height: 1;
+      letter-spacing: 0; color: #171a20;
+    }
+    main { max-width: 640px; margin: 0 auto; padding: 20px 24px 24px; box-sizing: border-box; }
+    h1 {
+      margin: 0; font-size: clamp(28px, 7.6vw, 40px); line-height: 1.08;
+      font-family: var(--font-display); font-weight: var(--weight-heading); letter-spacing: var(--tracking-headline);
+      color: #171a20;
+    }
+    .tag { margin: 0 0 8px; font-size: 13px; font-weight: var(--weight-ui-strong); letter-spacing: 0.12em; text-transform: uppercase; color: #356CA3; }
+    h2 {
+      margin: 0 0 12px; font-size: clamp(24px, 6vw, 30px); line-height: 1.15;
+      font-family: var(--font-display); font-weight: var(--weight-heading); letter-spacing: var(--tracking-headline);
+      color: #171a20;
+    }
+    p { margin: 0 0 16px; font-size: 17px; line-height: 1.6; }
+    a { color: #356CA3; }
+
+    /* The list at the top: seven short lines, each with a blue tick. */
+    .gets { margin: 14px 0 0; padding: 0; list-style: none; }
+    .gets li { position: relative; padding: 4px 0 4px 28px; font-size: 16px; line-height: 1.35; font-weight: var(--weight-body-strong); color: #171a20; }
+    .gets li::before { content: ""; position: absolute; left: 3px; top: 10px; width: 12px; height: 6px; border-left: 2.5px solid #356CA3; border-bottom: 2.5px solid #356CA3; transform: rotate(-45deg); }
+
+    .start { margin-top: 16px; }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center;
+      height: 48px; padding: 0 28px; border-radius: 4px;
+      background: #356CA3; color: #fff; text-decoration: none;
+      font-family: var(--font-text); font-weight: var(--weight-ui-strong); font-size: 16px;
+    }
+    .btn:hover { background: #2b5885; }
+    .btn--big { display: flex; width: 100%; max-width: 380px; height: 56px; box-sizing: border-box; font-size: 18px; }
+    .hero-note { margin: 10px 0 0; font-size: 14px; line-height: 1.45; color: #6e6e73; }
+
+    section { margin-top: 56px; }
+    section:first-child { margin-top: 0; }
+
+    /* How is this free: the catch, said before they scroll away. */
+    .how { margin-top: 32px; padding: 20px 20px 8px; border-radius: 12px; background: #f4f4f4; }
+    .how h2 { font-size: 22px; letter-spacing: var(--tracking-title); margin-bottom: 8px; }
+    .how ul { margin: 0; padding: 0; list-style: none; }
+    .how li { padding: 10px 0; border-top: 1px solid #e3e4e6; font-size: 16px; line-height: 1.5; color: #171a20; }
+    .how li:first-child { border-top: 0; }
+
+    /* One part per thing they get: a headline, a sentence or two, the app's own screen. */
+    .shot { margin: 20px auto 0; max-width: 360px; }
+    .shot img { display: block; width: 100%; height: auto; border-radius: 12px; border: 1px solid #e6e7e9; background: #f4f4f4; }
+    .legal { margin: 16px 0 0; font-size: 14px; line-height: 1.5; color: #6e6e73; }
+    .sample { margin: 12px 0 0; font-size: 13px; line-height: 1.5; color: #6e6e73; text-align: center; }
+    .again { margin-top: 40px; }
+    .again .start { margin-top: 0; }
+
+    /* What costs money, plainly. */
+    .facts { margin: 0; padding: 0; border-top: 1px solid #e6e7e9; }
+    .facts div { padding: 16px 0; border-bottom: 1px solid #e6e7e9; }
+    .facts dt { margin: 0 0 4px; font-weight: var(--weight-ui-strong); font-size: 16px; color: #171a20; }
+    .facts dd { margin: 0; font-size: 16px; line-height: 1.55; }
+    @media (min-width: 620px) {
+      .facts div { display: grid; grid-template-columns: 150px 1fr; gap: 16px; }
+      .facts dt { margin: 0; }
+    }
+    .call { margin: 20px 0 0; font-size: 16px; }
+
+    footer {
+      max-width: 640px; margin: 48px auto 0; padding: 24px 24px 40px; box-sizing: border-box;
+      border-top: 1px solid #e6e7e9;
+      display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 14px; color: #6e6e73;
+    }
+    footer .legal { flex: 0 0 100%; margin: 0 0 8px; }
+    footer a { color: #6e6e73; text-decoration: none; }
+    footer a:hover { color: #171a20; }
+  </style>
+</head>
+<body>
+  <header class="bar"><a href="/">NOHM</a><span class="role">landlord</span></header>
+  <main>
+
+    <section data-seen="hero">
+      <p class="tag">Free landlord app</p>
+      <h1>Sign up free and get all of this.</h1>
+      <ul class="gets">
+        <li>Your state&rsquo;s landlord notices, filled in for you</li>
+        <li>Rental applications by text link</li>
+        <li>Rental listings</li>
+        <li>Tenant messages</li>
+        <li>Repair requests and tracking</li>
+        <li>NOHM reads your lease for you</li>
+        <li>Landlord laws for your state</li>
+      </ul>
+      <div class="start">
+        <a class="btn btn--big" href="/join/landlord/?from=free-hero">Sign up free</a>
+        <p class="hero-note">No card to sign up. Rent collection is extra if you want it: <span data-rental="plan">$7.99</span>/month. Unlimited rentals. First month free.</p>
+      </div>
+    </section>
+
+    <section class="how" data-seen="how">
+      <h2>How is this free?</h2>
+      <ul>
+        <li>NOHM gets paid when you choose rent collection: <span data-rental="plan">$7.99</span>/month. Unlimited rentals. First month free.</li>
+        <li>Rent paid by bank has a <span data-price="ACH_RENT_FEE">$7</span> fee a payment. NOHM keeps about $2 of it.</li>
+        <li>Applying is free for you and for your applicant. Your applicant pays for the background and credit check.</li>
+        <li>You pay only for repairs you book, and you see the price first.</li>
+        <li>Everything in the list above works without rent collection. No ads. No spam.</li>
+      </ul>
+    </section>
+
+    <section class="feature" data-seen="notices">
+      <h2>Your state&rsquo;s landlord notices, filled in for you.</h2>
+      <p>Pick a notice or form for your state. NOHM fills it in from your lease and makes the finished PDF. You check every field, then print it and deliver it yourself.</p>
+      <figure class="shot">
+        <picture>
+          <source srcset="/go/free/img/notices-660.webp" type="image/webp" />
+          <img src="/go/free/img/notices-660.jpg" width="660" height="1165" loading="lazy" decoding="async" alt="The NOHM app&rsquo;s list of Arkansas forms: a 3-day notice to quit, a 14-day notice of noncompliance, a 30-day notice to end a month-to-month, a demand for possession and court papers." />
+        </picture>
+      </figure>
+      <figure class="shot">
+        <picture>
+          <source srcset="/go/free/img/notice-filled-660.webp" type="image/webp" />
+          <img src="/go/free/img/notice-filled-660.jpg" width="660" height="834" loading="lazy" decoding="async" alt="A form in the NOHM app marked &ldquo;Filled in from the lease. Check every field; change anything that isn&rsquo;t right.&rdquo;" />
+        </picture>
+      </figure>
+      <p class="legal" role="note">The notices and forms are tools to help you get the paperwork done. General information, not legal advice. NOHM isn&rsquo;t a law firm. Check your state&rsquo;s current law, or ask a local attorney, before you serve or file anything.</p>
+    </section>
+
+    <section class="feature" data-seen="applications">
+      <h2>Rental applications by text link.</h2>
+      <p>Text the application link to your applicant. They fill it in on their phone, and it comes back to you in one list. Applying is free for you and for your applicant.</p>
+      <figure class="shot">
+        <picture>
+          <source srcset="/go/free/img/applications-660.webp" type="image/webp" />
+          <img src="/go/free/img/applications-660.jpg" width="660" height="945" loading="lazy" decoding="async" alt="The NOHM app&rsquo;s Applications list: four sample applicants marked New, In review and Approved." />
+        </picture>
+      </figure>
+    </section>
+
+    <section class="feature" data-seen="listings">
+      <h2>Rental listings.</h2>
+      <p>List a vacant rental from the app. Inquiries and applications come back to you in NOHM.</p>
+      <figure class="shot">
+        <picture>
+          <source srcset="/go/free/img/listings-660.webp" type="image/webp" />
+          <img src="/go/free/img/listings-660.jpg" width="660" height="615" loading="lazy" decoding="async" alt="A vacant rental in the NOHM app with three choices: Send application, List it, or Add your tenant." />
+        </picture>
+      </figure>
+    </section>
+
+    <section class="again" data-seen="mid">
+      <div class="start">
+        <a class="btn btn--big" href="/join/landlord/?from=free-mid">Sign up free</a>
+        <p class="hero-note">No card to sign up. Rent collection is extra if you want it: <span data-rental="plan">$7.99</span>/month. Unlimited rentals. First month free.</p>
+      </div>
+    </section>
+
+    <section class="feature" data-seen="messages">
+      <h2>Tenant messages.</h2>
+      <p>Every tenant&rsquo;s messages in one inbox, each with the rental it is about. Message one tenant, or all of them at once.</p>
+      <figure class="shot">
+        <picture>
+          <source srcset="/go/free/img/messages-660.webp" type="image/webp" />
+          <img src="/go/free/img/messages-660.jpg" width="660" height="995" loading="lazy" decoding="async" alt="The NOHM app&rsquo;s Messages inbox: sample tenants writing about a dripping sink, late rent and a lease renewal, with Message all tenants at the top." />
+        </picture>
+      </figure>
+    </section>
+
+    <section class="feature" data-seen="repairs">
+      <h2>Repair requests and tracking.</h2>
+      <p>Your tenants send repair requests in the app. You see each one, what needs your answer and what is under way.</p>
+      <figure class="shot">
+        <picture>
+          <source srcset="/go/free/img/repairs-660.webp" type="image/webp" />
+          <img src="/go/free/img/repairs-660.jpg" width="660" height="879" loading="lazy" decoding="async" alt="The NOHM app&rsquo;s Repairs screen: two repairs that need the landlord&rsquo;s answer and one that is booked." />
+        </picture>
+      </figure>
+    </section>
+
+    <section class="feature" data-seen="lease">
+      <h2>NOHM reads your lease for you.</h2>
+      <p>Add your own signed lease as a PDF. NOHM reads it and fills in the rent, the dates and the terms, each marked with the page it came from. You check each field. NOHM does not write your lease.</p>
+      <figure class="shot">
+        <picture>
+          <source srcset="/go/free/img/lease-660.webp" type="image/webp" />
+          <img src="/go/free/img/lease-660.jpg" width="660" height="1002" loading="lazy" decoding="async" alt="Lease details in the NOHM app after it read a lease PDF: the monthly rent, the start date and the due day, each marked &ldquo;From your lease&rdquo; with its page." />
+        </picture>
+      </figure>
+    </section>
+
+    <section class="again" data-seen="mid2">
+      <div class="start">
+        <a class="btn btn--big" href="/join/landlord/?from=free-mid2">Sign up free</a>
+        <p class="hero-note">No card to sign up. Rent collection is extra if you want it: <span data-rental="plan">$7.99</span>/month. Unlimited rentals. First month free.</p>
+      </div>
+    </section>
+
+    <section class="feature" data-seen="laws">
+      <h2>Landlord laws for your state.</h2>
+      <p>Deposits, late fees, notice periods and more, state by state, with the date each was last checked. It is general information, not legal advice.</p>
+      <figure class="shot">
+        <picture>
+          <source srcset="/go/free/img/laws-660.webp" type="image/webp" />
+          <img src="/go/free/img/laws-660.jpg" width="660" height="1069" loading="lazy" decoding="async" alt="Arkansas security deposit rules in the NOHM app: the deposit limit, the return deadline, who is covered and the penalty, under a note that it is general information, not legal advice." />
+        </picture>
+      </figure>
+    </section>
+
+    <p class="sample">Every picture is the app itself on sample data. Names, addresses and amounts are made up.</p>
+
+    <section data-seen="costs">
+      <h2>What costs money.</h2>
+      <p>Here is what you pay NOHM, and when.</p>
+      <dl class="facts">
+        <div><dt>Rent collection</dt><dd>The plan, if you want it: <span data-rental="plan">$7.99</span> a month per landlord account, locked for 24 months when you join before <span data-rental-date="regularFrom">March 20, 2027</span> (the founding price), then <span data-rental="regular">$14.99</span> a month, for as many rentals as you add. The first month is free, and you can cancel any time. It includes rent collection and tracking, ledgers and financial records, payment reminders and financial reporting, your Schedule E report included.</dd></div>
+        <div><dt>Each rent payment</dt><dd>Tenants pay by bank, straight to your account. NOHM takes no part of the rent. Each bank payment has a <span data-price="ACH_RENT_FEE">$7</span> fee: the tenant pays it, or you can. About $5 of it is the bank processor&rsquo;s cost, and NOHM keeps about $2.</dd></div>
+        <div><dt>Returned payment</dt><dd>If a tenant&rsquo;s bank payment is returned, the bank&rsquo;s return fee (about $4) is taken from your next payout.</dd></div>
+        <div><dt>Applications</dt><dd>Applying is free for you and for your applicant. Your applicant pays for the background and credit check.</dd></div>
+        <div><dt>Repairs</dt><dd>You pay only for repairs and walkthroughs you book, and you see the price first.</dd></div>
+        <div><dt>Autopilot</dt><dd>Optional, <span data-price="RENTAL_AUTOPILOT_PER_RENTAL_MONTHLY">$19.99</span> a month per rental. It answers your tenants and handles repairs up to a limit you set.</dd></div>
+        <div><dt>Card on file</dt><dd>To keep out fake accounts. You don&rsquo;t need one to sign up or to add your first rental. You add it when you add another rental or invite a contractor. It&rsquo;s charged for repairs you approve, work you book, and NOHM Autopilot if you turn it on. If you start your plan on the web, it is also charged for the plan after your free month.</dd></div>
+      </dl>
+    </section>
+
+    <section data-seen="end">
+      <h2>Sign up and see it for yourself.</h2>
+      <p>Make your account, add a rental, and open each of these in the app.</p>
+      <div class="start">
+        <a class="btn btn--big" href="/join/landlord/?from=free-end">Sign up free</a>
+        <p class="hero-note">No card to sign up. Rent collection is extra if you want it: <span data-rental="plan">$7.99</span>/month. Unlimited rentals. First month free.</p>
+      </div>
+      <p class="call">Questions? Call or text <a href="tel:+18882306646">888-230-NOHM</a>.</p>
+    </section>
+  </main>
+  <footer>
+    <p class="legal" role="note">The notices and forms are tools to help you get the paperwork done. General information, not legal advice. NOHM isn&rsquo;t a law firm. Check your state&rsquo;s current law, or ask a local attorney, before you serve or file anything.</p>
+    <span>NOHM&trade; &copy; 2026</span>
+    <span class="eho" style="display:inline-flex;align-items:center;gap:6px"><svg viewBox="0 0 100 84" width="21" height="18" aria-hidden="true" focusable="false"><path fill="currentColor" fill-rule="evenodd" d="M50 0 100 30v10l-8-5v49H8V35l-8 5V30zm0 11L16 31.5V76h68V31.5zM34.5 40h31v9h-31zm0 15h31v9h-31z"/></svg>Equal Housing Opportunity</span>
+    <a href="/landlords">Landlords</a>
+    <a href="/privacy">Privacy</a>
+    <a href="/terms">Terms</a>
+    <a href="/support">Support</a>
+  </footer>
+
+  <script>
+    // The ad's utm_ tags ride along to the sign-up, so a sign-up can be
+    // counted by ad. No tag: the links stay as written.
+    (function () {
+      try {
+        var q = new URLSearchParams(location.search);
+        var tags = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content'].filter(function (k) { return q.get(k); })
+          .map(function (k) { return k + '=' + encodeURIComponent(q.get(k)); }).join('&');
+        if (!tags) return;
+        var links = document.querySelectorAll('a[href^="/join/landlord/?from=free-"]');
+        for (var i = 0; i < links.length; i++) links[i].setAttribute('href', links[i].getAttribute('href') + '&' + tags);
+      } catch (e) { /* an old browser: the links as written */ }
+    })();
+  </script>
+  <script src="/go/landlords/track.js" defer></script>
+  <script src="/pricing.js"></script>
+  <script src="/for/live.js" defer></script>
+  <script src="/menu.js" defer></script>
+</body>
+</html>
