@@ -296,7 +296,7 @@ test('the ad page: "What you get" split into Free and With rent collection ($7.9
   assert.match(what, /<h2>What you get\.<\/h2>/);
   const cols = [...what.matchAll(/<h3>([\s\S]*?)<\/h3>\s*<ul>([\s\S]*?)<\/ul>/g)].map((m) => [m[1], [...m[2].matchAll(/<li>([\s\S]*?)<\/li>/g)].map((x) => x[1])]);
   assert.deepEqual(cols.map((c) => c[0]), ['Free', 'With rent collection (<span data-rental="plan">$7.99</span>/mo)']);
-  assert.deepEqual(cols[0][1], ['Add and keep your rentals', 'Publish listings', 'Take inquiries and applications', 'Invite your tenants', 'Repair requests from your tenants', 'Messages with your tenants', 'Emergency reports']);
+  assert.deepEqual(cols[0][1], ['Add and keep your rentals', 'Publish listings', 'Take inquiries and applications', 'Invite your tenants', 'Repair requests from your tenants', 'Messages with your tenants', 'Emergency reports', 'Your state&rsquo;s landlord notices, filled in for you', 'NOHM reads your lease for you', 'Landlord laws for your state']);
   assert.deepEqual(cols[1][1], ['Rent by bank, straight to your account', 'Rent tracking: paid up, due or late', 'Payment reminders sent for you', 'Ledgers and financial records', 'Financial reports, your Schedule E report included', 'One price for as many rentals as you add', 'First month free. Cancel any time']);
   // Rent collection and the books are never in the Free column.
   assert.doesNotMatch(cols[0][1].join(' '), /rent (by bank|collection|tracking)|ledger|financial|Schedule E|reminder/i);
