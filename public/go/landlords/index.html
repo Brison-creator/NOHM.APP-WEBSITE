@@ -188,7 +188,8 @@
             'leaking': ['Tired of \u201cit\u2019s leaking again\u201d?', 40, 'A landlord on the phone under a leaking ceiling.', 'Tenants send repair requests in the app. You see it, approve it and track it from your phone.'],
             'applications': ['Tired of paper applications?', 64, 'A clipboard of handwritten rental applications.', 'Renters apply from their phone, and every application comes to you in one place.'],
             'who-paid': ['Tired of guessing who paid?', 43, 'A landlord checking a notebook of rent payments.', 'Every rental shows paid up, due or late when you open the app.'],
-            'manager-fee': ['Tired of giving a manager 10%?', 38, 'A property management statement with the 10% fee circled.', 'Run your rentals yourself from your phone. Rent collection is <span data-rental="plan">$7.99</span>/month for unlimited rentals, not a share of your rent.']
+            'manager-fee': ['Tired of giving a manager 10%?', 38, 'A property management statement with the 10% fee circled.', 'Run your rentals yourself from your phone. Rent collection is <span data-rental="plan">$7.99</span>/month for unlimited rentals, not a share of your rent.'],
+            'janus-remind': ['Hey JANUS, remind everyone who hasn\u2019t paid rent.', 4, 'A row of brick rentals at night with the JANUS assistant glowing above them.', 'JANUS is your rentals assistant in the app. Tell it, and only the tenants whose rent is due or late get the message. Rent tracking is <span data-rental="plan">$7.99</span>/month. Unlimited rentals. First month free.', 'Only the tenants who still owe get the reminder.']
           };
           var key = '';
           try { key = new URLSearchParams(location.search).get('utm_content') || ''; } catch (e) { /* an old browser: the page as it was */ }
@@ -207,7 +208,8 @@
           h1.textContent = ad[0];
           var line = document.createElement('p');
           line.className = 'lede';
-          line.innerHTML = '<b>Save time. Save money. Keep every record in one place.</b>';
+          // An ad may bring its own line (ad[4]); the others share this one.
+          line.innerHTML = '<b>' + (ad[4] || 'Save time. Save money. Keep every record in one place.') + '</b>';
           hero.insertBefore(line, h1.nextSibling);
           var fix = document.createElement('p');
           fix.className = 'hero-fix';
