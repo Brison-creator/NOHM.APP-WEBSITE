@@ -1,0 +1,54 @@
+/* /record: the work order a contractor fills in from a homeowner's
+   private link. The /book shapes (book.css) in the site's palette:
+   white, #171a20, #393c41, NOHM blue #356CA3, 4px corners. One column,
+   phone first. */
+.r-ask { margin: 18px 0 8px; padding: 14px 16px; border: 1px solid #d0d1d2; border-radius: 4px; background: #fff; }
+.r-ask dl { margin: 0; display: grid; gap: 10px; }
+.r-ask dt { font-size: 12.5px; font-weight: var(--weight-ui); color: #6e6e73; }
+.r-ask dd { margin: 2px 0 0; font-size: 16px; line-height: 1.4; color: #171a20; font-weight: var(--weight-body-strong); overflow-wrap: anywhere; }
+
+.r-h2 { margin: 32px 0 6px; font-family: var(--font-display); font-weight: var(--weight-heading); font-size: 20px; line-height: 1.2; letter-spacing: var(--tracking-title); color: #171a20; }
+.r-lede { margin: 0 0 14px; font-size: 15px; line-height: 1.5; color: #393c41; }
+.r-form { display: grid; gap: 14px; }
+.r-form > div:empty { display: none; }
+.r-form .b-field input, .r-form .b-field textarea, .r-form .b-field select { border-radius: 4px; }
+.r-form .b-field select { width: 100%; min-height: 52px; padding: 14px 40px 14px 14px; border: 1px solid #d0d1d2; background-color: #fff; font: var(--weight-body) 16px/1.4 var(--font-text); color: #171a20; -webkit-appearance: none; appearance: none; background-image: linear-gradient(45deg, transparent 50%, #6e6e73 50%), linear-gradient(135deg, #6e6e73 50%, transparent 50%); background-position: calc(100% - 20px) 50%, calc(100% - 14px) 50%; background-size: 6px 6px; background-repeat: no-repeat; }
+.r-form .b-field select:focus { outline: none; border-color: #356ca3; box-shadow: 0 0 0 3px rgba(53,108,163,.18); }
+.r-form .b-field.bad select { border-color: #171a20; border-width: 2px; }
+.r-form .b-field input[type="date"] { min-height: 52px; }
+.r-form .b-field textarea { min-height: 96px; }
+.r-opt { font-weight: var(--weight-body); color: #6e6e73; }
+.r-form .b-err { margin-top: 6px; }
+
+/* Attachments: two slots, each a dashed "add" button and its thumbnails. */
+.r-slot { padding: 14px 16px; border: 1px solid #e6e7e9; border-radius: 4px; }
+.r-slot b { display: block; font-size: 15px; font-weight: var(--weight-ui-strong); color: #171a20; }
+.r-slot small { display: block; margin-top: 2px; font-size: 13px; line-height: 1.4; color: #6e6e73; }
+.r-slot .b-addphoto { min-height: 44px; border-radius: 4px; }
+.r-slot input[type="file"] { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.r-slot .b-thumb { border-radius: 4px; }
+.r-slot .b-thumb.pdf { display: flex; align-items: flex-end; justify-content: center; padding: 34px 6px 6px; font-size: 11px; line-height: 1.2; font-weight: var(--weight-ui); color: #393c41; text-align: center; border: 1px solid #d0d1d2; background: #fff; }
+.r-slot .b-thumb.pdf span { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.r-count { margin: 0; font-size: 13px; color: #6e6e73; }
+
+.r-send { margin: 28px 0 0; }
+.r-send .b-btn { min-height: 54px; font-size: 17px; }
+.r-top-err { margin: 0 0 12px; padding: 12px 14px; border: 2px solid #171a20; border-radius: 4px; font-size: 15px; line-height: 1.45; color: #171a20; font-weight: var(--weight-ui); }
+.r-top-err:empty { display: none; }
+
+/* The quiet invitation under everything: never competes with Send. */
+.r-invite { margin: 48px 0 0; padding: 24px 0 0; border-top: 1px solid #e6e7e9; text-align: center; }
+.r-invite p { margin: 0 0 10px; font-size: 15px; line-height: 1.5; color: #393c41; }
+.r-invite .store-cta { justify-content: center; }
+
+/* Sent, and the link that no longer opens. */
+.r-done { padding: 24px 0 0; text-align: center; }
+.r-tick { width: 56px; height: 56px; margin: 0 auto 18px; border-radius: 50%; background: #356ca3; display: flex; align-items: center; justify-content: center; }
+.r-tick svg { width: 28px; height: 28px; fill: none; stroke: #fff; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.r-done .b-sub { max-width: 34ch; margin: 0 auto; }
+.r-done .r-invite { margin-top: 36px; }
+.r-done .r-invite p { font-size: 17px; color: #171a20; font-weight: var(--weight-ui); }
+.r-web { display: inline-block; margin: 6px 0 0; padding: 12px 8px; font-size: 14px; font-weight: var(--weight-ui); color: #356ca3; text-decoration: none; }
+.r-web:hover { text-decoration: underline; }
+.r-nothanks { margin: 14px auto 0; max-width: 320px; }
+.r-gone { padding: 32px 0 0; }
