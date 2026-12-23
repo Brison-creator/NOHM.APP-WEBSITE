@@ -39,6 +39,10 @@ CT = ZoneInfo('America/Chicago')
 # Campaign pages, by path (no trailing slash), and what to call them.
 PAGES = {
     '/go/landlords': 'Landlord ad page',
+    # The page that shows what a landlord gets when they sign up free, each
+    # with the app's own screen (owner, 2026-12-23: "we need a hook"). It
+    # counts itself with the landlord page's track.js.
+    '/go/free': 'Landlord free page (what you get)',
     # The landlord demo (owner, 2026-11-20: "make it the screen for ads"): a
     # Flutter page, so its counts come from the page's own script
     # (tools/build-demo-web.sh in the app repo writes it): opened, tapped
@@ -72,8 +76,14 @@ PARTS_NEW = [
     ('start', 'How to start'), ('email', 'Email form'), ('faq', 'Questions'), ('ps', 'P.S.'),
 ]
 # The landlord ad pages: the long page and the old one it is tested against.
-LANDING = ('/go/landlords', '/go/landlords/old', '/demo')
-PARTS_BY_PATH = {'/go/landlords': PARTS_NEW, '/go/landlords/old': PARTS, '/demo': [('hero', 'Opened'), ('played', 'Tapped something')]}
+# The free page's parts, top to bottom (data-seen in public/go/free/index.html).
+PARTS_FREE = [
+    ('hero', 'Top'), ('how', 'How is this free'), ('notices', 'Notices'), ('applications', 'Applications'), ('listings', 'Listings'),
+    ('mid', 'Button after listings'), ('messages', 'Messages'), ('repairs', 'Repairs'), ('lease', 'Lease reader'),
+    ('mid2', 'Button after lease reader'), ('laws', 'Landlord laws'), ('costs', 'What costs money'), ('end', 'Last button'),
+]
+LANDING = ('/go/landlords', '/go/landlords/old', '/demo', '/go/free')
+PARTS_BY_PATH = {'/go/landlords': PARTS_NEW, '/go/landlords/old': PARTS, '/demo': [('hero', 'Opened'), ('played', 'Tapped something')], '/go/free': PARTS_FREE}
 STAYS = (10, 30, 60, 120, 300)
 # The hero test's rule (owner, 2026-10-27: "what you will change automatic"):
 # a headline wins once each has been seen by this many people and it gets
@@ -365,7 +375,8 @@ def summarize(report, label):
                 if by_ad:
                     opened = collections.Counter(v['ad'] for v in people if v.get('ad') and v['signup_opened'])
                     lines.append('  By ad: ' + ', '.join(f'{k} {n} ({opened[k]} opened sign up)' for k, n in by_ad.most_common()))
-                lines.append(f"  Left their email: {sum(leads.values())}" + (' (' + ', '.join(f'{k} {n}' for k, n in leads.items()) + ')' if leads else '') + ' (each one is in the admin@nohm.app inbox)')
+                if path != '/go/free':  # no email form on the free page
+                    lines.append(f"  Left their email: {sum(leads.values())}" + (' (' + ', '.join(f'{k} {n}' for k, n in leads.items()) + ')' if leads else '') + ' (each one is in the admin@nohm.app inbox)')
             counted = [v for v in people if v['seen']]
             if counted:
                 got = [(name, sum(1 for v in counted if key in v['seen'])) for key, name in PARTS_BY_PATH[path]]
