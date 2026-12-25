@@ -86,7 +86,7 @@ try {
   // ── Who gets it ──
   await reset();
   for (const [search, want] of [[AD, true], ['&start=phone', true], ['&start=phone&utm_content=stressful-direct', true], ['', false], ['&from=lp-hero', false],
-    ['&utm_source=facebook&utm_content=stressful-direct', false], ['&utm_source=facebook&utm_content=1147-autopilot-direct', false]]) {
+    ['&utm_source=facebook&utm_content=stressful-direct', false], ['&utm_source=facebook&utm_content=1147-autopilot-direct', true], ['&utm_source=facebook&utm_content=manager-fee-direct', true], ['&utm_source=facebook&utm_content=repair-call-direct', false]]) {
     const { ctx, page } = await open(search);
     assert.equal(await onStart(page), want, search);
     const text = await page.textContent('main');

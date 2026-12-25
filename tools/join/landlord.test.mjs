@@ -207,11 +207,11 @@ test('the account comes after the questions, free-led with the price beside it; 
 
 // Owner, 2026-12-25 ("Make one ad the new design."): a test, for one ad's visitors only.
 test('the one-screen start: only the ad being tested, or ?start=phone; everyone else gets the questions first', () => {
-  assert.deepEqual(AD_START_ADS, ['7104-back-direct']);
+  assert.deepEqual(AD_START_ADS, ['7104-back-direct', '1147-autopilot-direct', 'manager-fee-direct']);
   for (const [search, tags] of [['?utm_source=facebook&utm_content=7104-back-direct', ''], ['?start=phone', ''], ['?utm_content=stressful-direct&start=phone', ''], ['', 'utm_source=facebook&utm_content=7104-back-direct']]) {
     assert.equal(startVariant(search, tags), 'ad-start', `${search} ${tags}`);
   }
-  for (const [search, tags] of [['', ''], ['?from=lp-hero', ''], ['?start=email', ''], ['?start=', ''], ['?utm_content=7104-back', ''], ['?utm_content=1147-autopilot-direct', ''], ['?utm_content=manager-fee-direct', ''],
+  for (const [search, tags] of [['', ''], ['?from=lp-hero', ''], ['?start=email', ''], ['?start=', ''], ['?utm_content=7104-back', ''],
     ['?utm_content=take-back-10-direct', ''], ['?utm_content=repair-call-direct', ''], ['?utm_content=stressful-direct', 'utm_content=7104-back-direct'], ['?utm_campaign=7104-back-direct', '']]) {
     assert.equal(startVariant(search, tags), 'questions-first', `${search} ${tags}`);
   }

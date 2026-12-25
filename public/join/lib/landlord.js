@@ -38,7 +38,7 @@ export function adTag(search, tags) {
 // account. Everyone else: the questions first, as before.
 
 /** The ads (utm_content) whose visitors get the one-screen start. */
-export const AD_START_ADS = ['7104-back-direct'];
+export const AD_START_ADS = ['7104-back-direct', '1147-autopilot-direct', 'manager-fee-direct'];
 
 /** Which start this visit gets: 'ad-start' or 'questions-first' (the counts' `variant`). */
 export function startVariant(search, tags) {
