@@ -70,6 +70,8 @@
     .top .app-shot { display: flex; justify-content: center; align-items: flex-start; height: clamp(360px, 104vw, 450px); margin: -34px -22px 0; padding-top: 40px; overflow: hidden; }
     .top .app-phone { position: relative; flex: none; width: min(74vw, 300px); aspect-ratio: 1320 / 2868; border: 9px solid #0e0f12; border-radius: 44px; background: #0e0f12; overflow: hidden; box-shadow: 0 26px 60px rgba(16, 24, 40, 0.28); }
     .top .app-phone img { display: block; width: 100%; height: 100%; object-fit: cover; }
+    .top .app-phone video { display: block; width: 100%; height: 100%; object-fit: cover; background: #000; }
+    .top .app-phone--dark::after { color: #fff; }
     .top .app-phone::before { content: ""; position: absolute; z-index: 1; top: 1.7%; left: 50%; width: 31%; height: 3.3%; transform: translateX(-50%); border-radius: 999px; background: #0e0f12; }
     .top .app-phone::after { content: "9:41"; position: absolute; z-index: 1; top: 2.35%; left: 10.5%; font-size: 13px; line-height: 1; font-weight: 700; color: #171a20; }
     @media (min-width: 900px) {
@@ -283,11 +285,10 @@
           <p class="plan-more"><a href="#cost">See what&rsquo;s free and what&rsquo;s in the <span data-rental="plan">$7.99</span> plan</a></p>
         </div>
         <div class="app-shot">
-          <div class="app-phone">
-            <picture>
-              <source type="image/webp" srcset="/img/app/landlord-dashboard-660.webp 660w, /img/app/landlord-dashboard-990.webp 990w" sizes="(min-width: 900px) 300px, 74vw" />
-              <img src="/img/app/landlord-dashboard-660.jpg" width="660" height="1434" fetchpriority="high" alt="The NOHM landlord app&rsquo;s Home on a phone: one rent late and one repair to approve, how many rentals are rented, this month&rsquo;s rent in so far, and the open repairs" />
-            </picture>
+          <div class="app-phone app-phone--dark">
+            <video autoplay muted loop playsinline preload="metadata" poster="/img/app/landlord-tour-poster.jpg" width="480" height="1038" aria-label="A short look through the NOHM landlord app on a phone: December rent all collected, a chat with a tenant, a rental where nothing needs you, its rent paid up, and the list of rentals">
+              <source src="/img/app/landlord-tour.mp4" type="video/mp4" />
+            </video>
           </div>
         </div>
       </div>
