@@ -89,11 +89,13 @@
       .top h1 { order: 2; font-size: clamp(30px, 8.6vw, 44px); }
       .top .app-shot { order: 3; height: auto; margin: 14px 0 0; padding: 0 0 26px; overflow: visible; }
       .top .app-phone { width: min(56vw, 260px); border-width: 7px; border-radius: 34px; box-shadow: 0 16px 36px rgba(16, 24, 40, 0.24); }
-      .top .top-start { order: 4; margin-top: 0; }
+      .top .top-start { order: 4; margin-top: 0; text-align: center; }
       .top .top-start__btn { max-width: none; }
-      .top .lede { order: 5; }
-      .top .store-cta { order: 6; }
-      .top .plan-more { order: 7; margin-bottom: 30px; }
+      .top .lede { order: 5; max-width: none; text-align: center; }
+      .top .store-cta { order: 6; justify-content: center; align-items: center; margin-top: 14px; }
+      .top .store-cta .store-cta__badges { justify-content: center; }
+      .top .plan-more { order: 7; margin-bottom: 30px; text-align: center; }
+      .top .plan-more a { white-space: normal; }
     }
     .top .app-phone::before { content: ""; position: absolute; z-index: 1; top: 1.7%; left: 50%; width: 31%; height: 3.3%; transform: translateX(-50%); border-radius: 999px; background: #0e0f12; }
     .top .app-phone::after { content: "9:41"; position: absolute; z-index: 1; top: 2.35%; left: 10.5%; font-size: 13px; line-height: 1; font-weight: 700; color: #171a20; }
