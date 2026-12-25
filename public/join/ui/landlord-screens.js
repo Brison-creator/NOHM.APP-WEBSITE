@@ -21,7 +21,7 @@ import {
   rentInput, detailsInput, listingBody, ordinal, BEDS, BATHS, bedsWords, bathsWords,
   DESCRIPTION_MIN, DESCRIPTION_MAX, dollars, roughDollars, streetOf, ymdWords, longDate, shortDate,
   offerFor, offerWords, planStartedBy, valueFor, lawHighlights, stateCodeOf,
-  startVariant, questionAfter, QUESTIONS, answersFrom, searchWithAnswers, entryStep, answerPing, signupPing,
+  startVariant, questionAfter, QUESTIONS, backExample, managerExample, answersFrom, searchWithAnswers, entryStep, answerPing, signupPing,
 } from '../lib/landlord.js';
 
 // ── Small pieces ────────────────────────────────────────────────────
@@ -180,9 +180,45 @@ function setPast(on) {
   try { history.replaceState(null, '', `${location.pathname}?${q}${location.hash}`); } catch { /* fine */ }
 }
 
-/** The 11:47 PM ad's visitors (by the ad's tag, kept for the tab). */
-function janusScene() {
-  return adTag(location.search, tabTags()) === '1147-autopilot-direct';
+/** What the ad promised, drawn for its own visitors (by the ad's tag, kept for the tab); null: the app's Home instead. */
+function adScene(a) {
+  const tag = adTag(location.search, tabTags());
+  if (tag === '1147-autopilot-direct') return janusChat();
+  if (tag === '7104-back-direct') return backScene(a);
+  if (tag === 'manager-fee-direct' || tag === 'take-back-10-direct') return managerScene(a);
+  return null;
+}
+
+/** Two costs side by side and what the difference comes to. Figures are passed in as words. */
+function costScene(label, eg, rows, done) {
+  return h('div.lp-chat.lp-cost', { role: 'img', 'aria-label': label }, [
+    h('p.lp-chat-time', eg),
+    ...rows.map(([what, much, kind]) => h(`div.lp-cost-row.${kind}`, [h('span.lp-cost-what', what), h('span.lp-cost-much', much)])),
+    h('p.lp-chat-done', [h('span.lp-chat-tick', '✓'), ` ${done}`]),
+  ]);
+}
+
+/** The $7,104 ad: a manager's year against NOHM's, and what stays with the landlord (lib backExample; the app's Home if the price ever makes it untrue). */
+function backScene(a) {
+  const eg = backExample(window.NOHM_PRICING, a.now());
+  if (!eg) return null;
+  return costScene(
+    `Example: a property manager on four rentals costs ${eg.manager} a year. NOHM rent collection costs ${eg.nohm} a year. That is ${eg.back} a year back.`,
+    'Example · four rentals, one year',
+    [['A property manager', eg.manager, 'them'], ['NOHM rent collection', eg.nohm, 'us']],
+    `${eg.back} a year stays with you`,
+  );
+}
+
+/** The manager's-fee ad: the fee on one rental's month against NOHM's month (lib managerExample). */
+function managerScene(a) {
+  const eg = managerExample(window.NOHM_PRICING, a.now());
+  return costScene(
+    `Example: on ${eg.rent} rent a manager’s ${eg.pct} is ${eg.fee} a month. NOHM rent collection is ${eg.nohm} a month for unlimited rentals.`,
+    `Example · ${eg.rent} rent, one month`,
+    [[`Manager’s fee (${eg.pct})`, eg.fee, 'them'], ['NOHM, unlimited rentals', eg.nohm, 'us']],
+    'Run it yourself, from your phone',
+  );
 }
 
 /** An example of Autopilot at work, as a short thread: the tenant's message, JANUS's answer, the plumber booked. Drawn, not a screenshot, and said so. */
@@ -211,7 +247,7 @@ export function adStart(a) {
           // handling it ... a message from the tenant, JANUS answering and dispatching a plumber"):
           // an example drawn here, in the order Autopilot really works (business-defaults
           // AUTOPILOT_AUTOMATES): it answers, takes the request, books within the limit.
-          janusScene() ? janusChat() : h('div.lp-start-pic', [h('picture', [
+          adScene(a) || h('div.lp-start-pic', [h('picture', [
             h('source', { type: 'image/webp', srcset: '/img/app/landlord-dashboard-660.webp' }),
             h('img', { loading: 'eager', width: 660, height: 1434, alt: 'The NOHM app’s home screen for a landlord: 5 of 5 rented, $4.4k of December rent in, 3 repairs open.', src: '/img/app/landlord-dashboard-660.jpg' }),
           ])]),

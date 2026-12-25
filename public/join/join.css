@@ -78,6 +78,12 @@
 .lp-chat-row.out .lp-chat-b { background: #2f6aa8; color: #fff; border-bottom-right-radius: 5px; }
 .lp-chat .lp-chat-done { margin-top: 5px; padding: 4px 10px; border-radius: 999px; background: #e3f4e8; color: #14602f; font: var(--weight-ui-strong) 12.5px/1.3 var(--font-text); text-align: center; }
 .lp-chat-tick { font-weight: 800; }
+.lp-cost-row { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-top: 4px; padding: 7px 11px; border-radius: 11px; background: #fff; border: 1px solid #e3e5ea; }
+.lp-cost-what { font-size: 13px; line-height: 1.25; color: #393c41; }
+.lp-cost-much { font: var(--weight-ui-strong) 17px/1.2 var(--font-text); color: #171a20; white-space: nowrap; }
+.lp-cost-row.them .lp-cost-much { color: #b3261e; text-decoration: line-through; text-decoration-thickness: 1.5px; }
+.lp-cost-row.us { background: #2f6aa8; border-color: #2f6aa8; }
+.lp-cost-row.us .lp-cost-what, .lp-cost-row.us .lp-cost-much { color: #fff; }
 .lp-start .lp-chat + .lp-start-free { margin-top: 7px; }
 .lp-chat .lp-chat-eg { margin-top: 4px; text-align: center; font-size: 10.5px; line-height: 1.2; color: #6e6e73; }
 .lp-start p { margin: 0; }
@@ -108,6 +114,9 @@
   .lp-chat .lp-chat-b { max-width: 100%; padding: 4px 9px; font-size: 12px; }
   .lp-chat .lp-chat-done { margin-top: 4px; padding: 3px 8px; font-size: 11.5px; }
   .lp-start .lp-chat + .lp-start-free { margin-top: 5px; }
+  .lp-cost-row { margin-top: 3px; padding: 4px 9px; border-radius: 9px; }
+  .lp-cost-what { font-size: 12px; }
+  .lp-cost-much { font-size: 14px; }
   .lp-start .b-h1 { font-size: 20px; line-height: 1.1; }
   .lp-start-pic { --w: 232px; height: calc(var(--w) * .303); margin-top: 8px; border-radius: 9px; }
   .lp-start-pic img { top: calc(var(--w) * -.5985); }

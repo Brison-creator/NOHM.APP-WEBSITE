@@ -206,7 +206,7 @@ export function countWords({ n, of, setup }) {
 const MANAGER_YEAR_CENTS = 720000;
 const BACK_CLAIM_CENTS = 710400;
 
-const MANAGER_LINE = { line: 'Why give a manager 10%?' };
+const MANAGER_LINE = { line: 'Why give a manager 10%?', note: 'Example: a manager at 10% of $1,500 rent is $150 a month. Payment fees apply.' };
 const AD_LINES = {
   '7104-back-direct': { line: '4 rentals. $7,104 a year back in your pocket.' },
   '1147-autopilot-direct': {
@@ -232,6 +232,18 @@ export function adLine(search, tags, pricing, now) {
   const year = centsOf(planPriceWords(pricing, now)) * 12;
   if (Math.floor((MANAGER_YEAR_CENTS - year) / 100) * 100 !== BACK_CLAIM_CENTS) return DEFAULT_AD_LINE;
   return { ...found, note: `Example: a manager at 10% of $1,500 rent on four rentals is ${dollars(MANAGER_YEAR_CENTS)} a year; NOHM rent collection is ${dollars(year)}. Payment fees apply.` };
+}
+
+/** The $7,104 example's three figures as words, or null once the plan's price no longer makes the claim true (the same rule as adLine). */
+export function backExample(pricing, now) {
+  const year = centsOf(planPriceWords(pricing, now)) * 12;
+  if (Math.floor((MANAGER_YEAR_CENTS - year) / 100) * 100 !== BACK_CLAIM_CENTS) return null;
+  return { manager: dollars(MANAGER_YEAR_CENTS), nohm: dollars(year), back: dollars(BACK_CLAIM_CENTS) };
+}
+
+/** The manager's-fee example as words: 10% of $1,500 rent for a month, against the plan's month. The figures live here, beside the ad's own (the screens carry none). */
+export function managerExample(pricing, now) {
+  return { pct: '10%', rent: '$1,500', fee: '$150', nohm: planPriceWords(pricing, now) };
 }
 
 /** A rental that is really on NOHM (its structure confirmed, so the app lists it). */

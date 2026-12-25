@@ -99,16 +99,18 @@ try {
   // ── Above the fold, with the "I'm human" box on, in both kinds of browser ──
   for (const [w, h] of [[390, 664], [320, 568], [375, 560]]) {
     for (const [ua, kind] of [[IPHONE, 'browser'], [FB_IPHONE, 'facebook']]) {
-      for (const search of [AD, '&start=phone', '&start=phone&utm_content=1147-autopilot-direct']) {
+      for (const search of [AD, '&start=phone', '&start=phone&utm_content=1147-autopilot-direct', '&utm_source=facebook&utm_content=manager-fee-direct']) {
         const { ctx, page } = await open(search, { w, h, ua });
-        const scene = search.includes('1147') ? '.lp-chat' : '.lp-start-pic';
+        const scene = search === '&start=phone' ? '.lp-start-pic' : '.lp-chat';
         await page.waitForFunction((q) => !document.querySelector('.lp-start-human .b-human').hidden && (q === '.lp-chat' ? Boolean(document.querySelector(q)) : document.querySelector('.lp-start-pic img').complete), scene);
         const at = await page.evaluate((q) => ['.lp-start h1', q, '.lp-start-free', '.lp-start-do', '#f-phone', '.b-human', '[data-key=quick-send]', '.lp-start-ways', '.lp-start-fine'].map((q2) => { const b = document.querySelector(q2).getBoundingClientRect(); return [b.top, b.bottom]; }), scene);
         for (let i = 1; i < at.length; i += 1) assert.ok(at[i][0] >= at[i - 1][1] - 1, `in order, nothing over anything: ${JSON.stringify(at)}`);
         assert.ok(at[6][1] <= h, `${w}x${h} ${kind} ${search}: the button ends at ${at[6][1]}`);
-        if (scene === '.lp-chat') assert.match(await page.textContent('.lp-chat'), /Example · 11:47 PM.*Tenant.*JANUS · Autopilot.*Plumber booked, under your limit\. You slept\./s);
+        if (search.includes('1147')) assert.match(await page.textContent('.lp-chat'), /Example · 11:47 PM.*Tenant.*JANUS · Autopilot.*Plumber booked, under your limit\. You slept\./s);
+        else if (search === AD) assert.match(await page.textContent('.lp-chat'), /Example · four rentals, one year.*A property manager\$7,200.*NOHM rent collection\$95\.88.*\$7,104 a year stays with you/s);
+        else if (search.includes('manager-fee')) assert.match(await page.textContent('.lp-chat'), /Example · \$1,500 rent, one month.*Manager’s fee \(10%\)\$150.*NOHM, unlimited rentals\$7\.99.*Run it yourself, from your phone/s);
         else assert.ok(await page.evaluate(() => document.querySelector('.lp-start-pic img').naturalWidth > 0), 'the picture loaded');
-        if (scene === '.lp-chat' && w !== 375) await snap(page, `first-screen-janus-${w}-${kind}`);
+        if (scene === '.lp-chat' && w !== 375 && search !== AD) await snap(page, `first-screen-${search.includes('1147') ? 'janus' : 'manager'}-${w}-${kind}`);
         if (search === AD && !(w === 375)) await snap(page, `first-screen-${w}-${kind}`);
         await ctx.close();
       }
