@@ -94,7 +94,8 @@ test('pricing.js has the plan: $7.99 a month, 30 days free, and no "free" key fo
 test('no landlord page offers the closed founding-partner program, or says rent collection is free beyond its first month', async () => {
   const BANNED = [
     /first 10,000|10,000 landlords|of 10,000/i,
-    /founding (partner|member)|founders partners/i,
+    // "founding memberships" is allowed in the line under the home button since 2026-12-25 (the owner's words; the test of that button holds them).
+    /founding (partner|member(?!ships are available for a select few))|founders partners/i,
     /free for good|free for the first|free for landlords|free for founding/i,
     // "Sign up free" is allowed since 2026-12-22 (the next test holds how); these still are not.
     /sign up for nohm free|free to sign up|why is it free|how nohm is free/i,
@@ -208,7 +209,7 @@ test('"What does it cost?": the plan, the free month, cancel any time, and the u
 const FREE_LED = /sign up free|free landlord app|free to add your rentals|create your free account/i;
 const HERO_NOTE = `Free to add your rentals, take applications, message tenants and track repairs\\. Rent collection is ${P}/mo, first month free\\.`;
 const TOP_NOTE = `Free to add your rentals\\. Rent collection ${P}/mo, first month free\\.`;
-const HOME_NOTE = `Free to add your rentals, take applications, message tenants and track repairs\\. Rent collection is ${P}/mo, first month free\\.`;
+const HOME_NOTE = '<b class="top-start__club">NOHM Landlord Founders Club</b>A limited number of founding memberships are available for a select few\\. You will be eligible for exclusive invites to Formula 1 events, concerts and NOHM events\\.';
 
 test('the ad pages: the button says "Sign up free", and the sign-up tags stay', () => {
   for (const from of ['lp-hero', 'lp-final', 'lp-ps']) {
@@ -237,12 +238,12 @@ test('the top of the ad page leads with free: the kicker, the headline, ONE butt
   assert.match(ad, /<meta name="description" content="Free to add your rentals, take applications, message tenants and track repairs\. Rent collection is \$7\.99 a month, first month free, locked for 24 months when you join before March 20, 2027 \(then \$14\.99\)\./);
 });
 
-test('the home page and /landlords: the blue button says "Sign up free", the price right under it and still big above it', async () => {
+test('the home page and /landlords: the blue button says "Join today", the founding-membership line under it, the price in the link below', async () => {
   const home = await read('index.html');
   for (const [name, page] of [['/landlords', landlords], ['/', home]]) {
     const at = page.indexOf('<section class="top">');
     const top = page.slice(at, page.indexOf('</section>', at));
-    assert.match(top, new RegExp(`<p class="top-start"><a class="top-start__btn" href="/join/landlord/\\?from=home-hero">Sign up free</a><span class="top-start__note">${HOME_NOTE}</span></p>`), name);
+    assert.match(top, new RegExp(`<p class="top-start"><a class="top-start__btn" href="/join/landlord/\\?from=home-hero">Join today</a><span class="top-start__note">${HOME_NOTE}</span></p>`), name);
     // The price stays visible at the top, with the founding line (the next-to-last test holds its words).
     // Like the ad page, the opening carries no big price: the price is in the line under the button and in the plan card below (owner, 2026-12-22: "just do it like they do").
     assert.doesNotMatch(top, /class="plan-price"/, name);
