@@ -180,6 +180,21 @@ function setPast(on) {
   try { history.replaceState(null, '', `${location.pathname}?${q}${location.hash}`); } catch { /* fine */ }
 }
 
+/** The 11:47 PM ad's visitors (by the ad's tag, kept for the tab). */
+function janusScene() {
+  return adTag(location.search, tabTags()) === '1147-autopilot-direct';
+}
+
+/** An example of Autopilot at work, as a short thread: the tenant's message, JANUS's answer, the plumber booked. Drawn, not a screenshot, and said so. */
+function janusChat() {
+  return h('div.lp-chat', { role: 'img', 'aria-label': 'Example: at 11:47 PM a tenant writes that water is leaking under the kitchen sink. JANUS answers, takes the repair request and books a plumber under the landlord’s limit.' }, [
+    h('p.lp-chat-time', 'Example · 11:47 PM'),
+    h('div.lp-chat-row.in', [h('span.lp-chat-who', 'Tenant'), h('p.lp-chat-b', 'Water’s leaking under the kitchen sink!')]),
+    h('div.lp-chat-row.out', [h('span.lp-chat-who', 'JANUS · Autopilot'), h('p.lp-chat-b', 'Turn off the valve under the sink. Send a photo and I’ll take it from here.')]),
+    h('p.lp-chat-done', [h('span.lp-chat-tick', '✓'), ' Plumber booked, under your limit. You slept.']),
+  ]);
+}
+
 /** The account screen's options for it (nohm/account.js `quick`): no step count, and the ad's words over one phone field. */
 export function adStart(a) {
   return {
@@ -192,13 +207,16 @@ export function adStart(a) {
         const ad = adLine(location.search, tabTags(), window.NOHM_PRICING, a.now());
         return h('header.lp-start', [
           h('h1.b-h1', ad.line),
-          // The app's own landlord Home, its top part (join.css .lp-start-pic crops it).
-          h('div.lp-start-pic', [h('picture', [
+          // The 11:47 PM ad shows what it promises (owner, 2026-12-25: "I want to see the screen of JANUS
+          // handling it ... a message from the tenant, JANUS answering and dispatching a plumber"):
+          // an example drawn here, in the order Autopilot really works (business-defaults
+          // AUTOPILOT_AUTOMATES): it answers, takes the request, books within the limit.
+          janusScene() ? janusChat() : h('div.lp-start-pic', [h('picture', [
             h('source', { type: 'image/webp', srcset: '/img/app/landlord-dashboard-660.webp' }),
             h('img', { loading: 'eager', width: 660, height: 1434, alt: 'The NOHM app’s home screen for a landlord: 5 of 5 rented, $4.4k of December rent in, 3 repairs open.', src: '/img/app/landlord-dashboard-660.jpg' }),
           ])]),
           h('p.lp-start-free', 'Free to sign up, no card.'),
-          h('p.lp-start-do', 'Enter your mobile number. We’ll text you a code to start.'),
+          h('p.lp-start-do', 'Enter your mobile number to start.'),
         ]);
       },
       // The price and the ad's own small print, under the button (owner, 2026-12-25, of the three lines between the picture and the phone box: "This seems confusing").

@@ -101,11 +101,14 @@ try {
     for (const [ua, kind] of [[IPHONE, 'browser'], [FB_IPHONE, 'facebook']]) {
       for (const search of [AD, '&start=phone', '&start=phone&utm_content=1147-autopilot-direct']) {
         const { ctx, page } = await open(search, { w, h, ua });
-        await page.waitForFunction(() => !document.querySelector('.lp-start-human .b-human').hidden && document.querySelector('.lp-start-pic img').complete);
-        const at = await page.evaluate(() => ['.lp-start h1', '.lp-start-pic', '.lp-start-free', '.lp-start-do', '#f-phone', '.b-human', '[data-key=quick-send]', '.lp-start-ways', '.lp-start-fine'].map((q) => { const b = document.querySelector(q).getBoundingClientRect(); return [b.top, b.bottom]; }));
+        const scene = search.includes('1147') ? '.lp-chat' : '.lp-start-pic';
+        await page.waitForFunction((q) => !document.querySelector('.lp-start-human .b-human').hidden && (q === '.lp-chat' ? Boolean(document.querySelector(q)) : document.querySelector('.lp-start-pic img').complete), scene);
+        const at = await page.evaluate((q) => ['.lp-start h1', q, '.lp-start-free', '.lp-start-do', '#f-phone', '.b-human', '[data-key=quick-send]', '.lp-start-ways', '.lp-start-fine'].map((q2) => { const b = document.querySelector(q2).getBoundingClientRect(); return [b.top, b.bottom]; }), scene);
         for (let i = 1; i < at.length; i += 1) assert.ok(at[i][0] >= at[i - 1][1] - 1, `in order, nothing over anything: ${JSON.stringify(at)}`);
         assert.ok(at[6][1] <= h, `${w}x${h} ${kind} ${search}: the button ends at ${at[6][1]}`);
-        assert.ok(await page.evaluate(() => document.querySelector('.lp-start-pic img').naturalWidth > 0), 'the picture loaded');
+        if (scene === '.lp-chat') assert.match(await page.textContent('.lp-chat'), /Example · 11:47 PM.*Tenant.*JANUS · Autopilot.*Plumber booked, under your limit\. You slept\./s);
+        else assert.ok(await page.evaluate(() => document.querySelector('.lp-start-pic img').naturalWidth > 0), 'the picture loaded');
+        if (scene === '.lp-chat' && w !== 375) await snap(page, `first-screen-janus-${w}-${kind}`);
         if (search === AD && !(w === 375)) await snap(page, `first-screen-${w}-${kind}`);
         await ctx.close();
       }
@@ -118,7 +121,7 @@ try {
     await reset();
     const { ctx, page, heads } = await open(AD);
     const text = await page.textContent('main');
-    assert.match(text, /4 rentals\. \$7,104 a year back in your pocket\..*Free to sign up, no card\..*Enter your mobile number\. We’ll text you a code to start\..*Mobile number.*By entering your number, you agree to get account texts from NOHM, like login codes and job updates\. Msg frequency varies\. Msg & data rates may apply\. Reply STOP to opt out, HELP for help\..*Text me a code.*continue with Google.*use email.*Already have an account\? Sign in.*Rent collection is optional: \$7\.99\/mo, first month free\..*Example: a manager at 10% of \$1,500 rent on four rentals is \$7,200 a year; NOHM rent collection is \$95\.88\. Payment fees apply\..*By continuing you agree to NOHM’s Terms and Privacy Policy/s);
+    assert.match(text, /4 rentals\. \$7,104 a year back in your pocket\..*Free to sign up, no card\..*Enter your mobile number to start\..*Mobile number.*By entering your number, you agree to get account texts from NOHM, like login codes and job updates\. Msg frequency varies\. Msg & data rates may apply\. Reply STOP to opt out, HELP for help\..*Text me a code.*continue with Google.*use email.*Already have an account\? Sign in.*Rent collection is optional: \$7\.99\/mo, first month free\..*Example: a manager at 10% of \$1,500 rent on four rentals is \$7,200 a year; NOHM rent collection is \$95\.88\. Payment fees apply\..*By continuing you agree to NOHM’s Terms and Privacy Policy/s);
     assert.equal(await page.locator('main input:not([tabindex="-1"])').count(), 1, 'one field');
     assert.deepEqual(await page.evaluate(() => { const i = document.querySelector('#f-phone'); return [i.type, i.inputMode, i.autocomplete]; }), ['tel', 'tel', 'tel']);
     // Not a number: said, and neither sent nor counted.
