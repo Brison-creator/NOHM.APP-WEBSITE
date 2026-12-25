@@ -223,12 +223,51 @@ function managerScene(a) {
 
 /** An example of Autopilot at work, as a short thread: the tenant's message, JANUS's answer, the plumber booked. Drawn, not a screenshot, and said so. */
 function janusChat() {
-  return h('div.lp-chat', { role: 'img', 'aria-label': 'Example: at 11:47 PM a tenant writes that water is leaking under the kitchen sink. JANUS answers, takes the repair request and books a plumber under the landlord’s limit.' }, [
+  // Owner, 2026-12-25: "Can't you make it animated like a real thread of text", with the questions
+  // JANUS asks. Every line is in the page from the start (a screen reader and the tests read the
+  // whole example); the feed only reveals them one at a time. The booking stays a status line.
+  const T = 'Tenant'; const J = 'JANUS · Autopilot';
+  const row = (side, who, text) => h(`div.lp-chat-row.${side}.wait`, [h('span.lp-chat-who', who), h('p.lp-chat-b', text)]);
+  const rows = [
+    row('in', T, 'Water’s leaking under the kitchen sink!'),
+    row('out', J, 'Have you tried everything we suggested?'),
+    row('in', T, 'Yes.'),
+    row('out', J, 'Is this an emergency, or can it wait till tomorrow?'),
+    row('in', T, 'It can wait till tomorrow.'),
+    row('out', J, 'What’s a good time for a plumber tomorrow?'),
+    row('in', T, 'After 10.'),
+  ];
+  const dots = h('div.lp-chat-row.out.lp-chat-typing.wait', [h('p.lp-chat-b', [h('i'), h('i'), h('i')])]);
+  const done = h('p.lp-chat-done.wait', [h('span.lp-chat-tick', '✓'), ' Plumber booked, under your limit. You slept.']);
+  const el = h('div.lp-chat.lp-chat--live', { role: 'img', 'aria-label': 'Example: at 11:47 PM a tenant writes that water is leaking under the kitchen sink. JANUS asks if they tried the suggested steps, whether it is an emergency, and what time suits tomorrow, then books a plumber under the landlord’s limit.' }, [
     h('p.lp-chat-time', 'Example · 11:47 PM'),
-    h('div.lp-chat-row.in', [h('span.lp-chat-who', 'Tenant'), h('p.lp-chat-b', 'Water’s leaking under the kitchen sink!')]),
-    h('div.lp-chat-row.out', [h('span.lp-chat-who', 'JANUS · Autopilot'), h('p.lp-chat-b', 'Turn off the valve under the sink. Send a photo and I’ll take it from here.')]),
-    h('p.lp-chat-done', [h('span.lp-chat-tick', '✓'), ' Plumber booked, under your limit. You slept.']),
+    h('div.lp-chat-feed', [...rows, dots]),
+    done,
   ]);
+  playThread(el, rows, dots, done);
+  return el;
+}
+
+/** Reveals the thread a line at a time, typing dots before each JANUS line, then starts over. With reduced motion it shows the end at once. */
+function playThread(el, rows, dots, done) {
+  const show = (n, on) => n.classList.toggle('wait', !on);
+  if (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    rows.forEach((r) => show(r, true)); show(done, true); return;
+  }
+  let seen = false; let misses = 0;
+  const step = (i) => {
+    if (el.isConnected) seen = true;
+    else if (seen || ++misses > 5) return;
+    if (i === rows.length) {
+      show(done, true);
+      setTimeout(() => { rows.forEach((r) => show(r, false)); show(done, false); step(0); }, 6000);
+      return;
+    }
+    const out = rows[i].classList.contains('out');
+    const put = () => { show(dots, false); show(rows[i], true); setTimeout(() => step(i + 1), out ? 1400 : 1500); };
+    if (out) { show(dots, true); setTimeout(put, 1000); } else put();
+  };
+  setTimeout(() => step(0), 600);
 }
 
 /** The account screen's options for it (nohm/account.js `quick`): no step count, and the ad's words over one phone field. */
