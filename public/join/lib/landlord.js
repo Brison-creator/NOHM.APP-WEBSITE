@@ -32,6 +32,20 @@ export function adTag(search, tags) {
   return /^[A-Za-z0-9_.-]{1,60}$/.test(ad) ? ad : '';
 }
 
+// ── The one-screen start (a test, owner, 2026-12-25: "Make one ad the new design.") ──
+// Visitors from these ads, and anyone with ?start=phone, get the ad's line,
+// the app's Home and one phone field first, and the two questions after the
+// account. Everyone else: the questions first, as before.
+
+/** The ads (utm_content) whose visitors get the one-screen start. */
+export const AD_START_ADS = ['7104-back-direct'];
+
+/** Which start this visit gets: 'ad-start' or 'questions-first' (the counts' `variant`). */
+export function startVariant(search, tags) {
+  if (new URLSearchParams(search || '').get('start') === 'phone') return 'ad-start';
+  return AD_START_ADS.includes(adTag(search, tags)) ? 'ad-start' : 'questions-first';
+}
+
 const adPart = (ad) => (ad ? `&utm_content=${encodeURIComponent(ad)}` : '');
 
 /**
@@ -40,8 +54,8 @@ const adPart = (ad) => (ad ? `&utm_content=${encodeURIComponent(ad)}` : '');
  */
 export const COUNTED_STEPS = ['rental_added', 'rent_set', 'details_set', 'offer_seen', 'offer_started', 'done'];
 
-/** Counted too: the account step shown (signing up, not in), and "Skip for now" on the setup. */
-export const OTHER_COUNTED_STEPS = ['account_seen', 'setup_skipped'];
+/** Counted too: the first screen shown to someone not signed in (either start), the account step shown (signing up, not in), and "Skip for now" on the setup. */
+export const OTHER_COUNTED_STEPS = ['first_seen', 'account_seen', 'setup_skipped'];
 
 /** The ways to sign up that are counted when someone starts one. */
 export const SIGNUP_METHODS = ['phone', 'google', 'email'];
@@ -130,6 +144,13 @@ export function entryStep(answers) {
   const clean = cleanAnswers(answers);
   for (const q of QUESTIONS) if (!clean[q.key]) return q.step;
   return 'account';
+}
+
+/** After the account (the one-screen start): the first question from `from` on not answered yet, or null. */
+export function questionAfter(answers, from = 0) {
+  const clean = cleanAnswers(answers);
+  const q = QUESTIONS.slice(from).find((x) => !clean[x.key]);
+  return q ? q.step : null;
 }
 
 /** The HEAD ping for an answer (`?step=q_rentals&v=2-4&src=web`), or null for one the tiles don't offer. */

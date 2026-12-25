@@ -16,7 +16,8 @@ page, from public/go/landlords/track.js), which questions they opened, how long
 they stayed, and how the hero test's two headlines are doing.
 On the landlord sign-up page it says, for each ad (utm_content), how many people
 came, how far they got (questions, account step, sign-up started, account made,
-setup) and where most of them stopped.
+setup) and where most of them stopped, apart for each start of that page: the
+questions first, or the one-screen start being tested (`variant`).
 No addresses or other identifiers are printed: visitors are counted, never named.
 
 Needs the AWS CLI with amplify:GenerateAccessLogs on the NOHM.APP-WEBSITE app.
@@ -261,9 +262,14 @@ def marks_of(r):
         return {step} if v in QUESTION_STEPS[step][2] else set()
     if step == 'signup_started':
         return {'start_' + v} if v in SIGNUP_METHODS else set()
-    if step in ('account_seen', 'setup_skipped', 'done'):
+    if step in ('first_seen', 'account_seen', 'setup_skipped', 'done'):
         return {step}
     return {'signup'} if q.get('signup') == 'done' else set()
+
+
+def variant_of(q):
+    """Which start of the sign-up page a count says its visitor got (public/join/lib/landlord.js startVariant), or ''."""
+    return q.get('variant') if q.get('variant') in VARIANTS else ''
 
 
 def signup_by_ad(by_visitor):
@@ -274,6 +280,11 @@ def signup_by_ad(by_visitor):
     came from two ads is one person under each. A count whose visit isn't here
     (the phone changed networks, or the visit was before these hours) still
     counts under its ad, without adding a person.
+
+    Each ad has a row for each start its people got (the counts' `variant`),
+    so the one-screen start and the questions first are compared step by step.
+    A visit whose counts name no start is a row of its own: from before the
+    test, or gone before the page's first screen showed.
     """
     ads = collections.defaultdict(list)
     for (_, ua), reqs in by_visitor.items():
@@ -294,14 +305,15 @@ def signup_by_ad(by_visitor):
         for r in mine:
             ad = ad_of(r) or ad
             if r.get('cs-method') == 'HEAD':
-                marks[ad] |= marks_of(r)
+                marks[ad, variant_of(query(r))] |= marks_of(r)
             elif person and is_doc(r) and r['sc-status'] in ('200', '304'):
                 people.add(ad)
+        people = {(x, v) for x in people for v in ([v for y, v in marks if y == x and v] or [''])}
         for k in people | {k for k, m in marks.items() if m}:
             ads[k].append((k in people, marks[k]))
 
     out = []
-    for ad, units in ads.items():
+    for (ad, variant), units in ads.items():
         n = lambda *names: sum(1 for _, m in units if m & set(names))
         starts = {k: n('start_' + k) for k in SIGNUP_METHODS}
         start_marks = {'start_' + k for k in SIGNUP_METHODS}
@@ -310,7 +322,7 @@ def signup_by_ad(by_visitor):
         # through both too, unless its earlier counts are under another visit.
         reached = lambda p, m: m & {'account_seen', 'q_pay'} or p and m & (start_marks | {'signup'})
         row = {
-            'ad': ad, 'people': sum(1 for p, _ in units if p),
+            'ad': ad, 'variant': variant, 'people': sum(1 for p, _ in units if p),
             'answered_1': n('q_rentals'), 'answered_2': n('q_pay'), 'account_step': sum(1 for p, m in units if reached(p, m)),
             'started': sum(1 for p, m in units if m & start_marks or p and 'signup' in m), 'started_by': starts,
             'accounts': n('signup'),
@@ -322,7 +334,10 @@ def signup_by_ad(by_visitor):
         }
         row['stopped'] = where_stopped(row)
         out.append(row)
-    return sorted(out, key=lambda x: (not x['ad'], -x['people'], x['ad']))
+    total = collections.Counter()
+    for x in out:
+        total[x['ad']] += x['people']
+    return sorted(out, key=lambda x: (not x['ad'], -total[x['ad']], x['ad'], x['variant']))
 
 
 def where_stopped(row):
@@ -330,7 +345,10 @@ def where_stopped(row):
     steps = [('people', 'the first question (how many rentals)'), ('answered_1', 'the second question (how tenants pay)'),
              ('answered_2', 'getting to the account step'), ('account_step', 'the account step, before starting a sign-up'),
              ('started', 'the sign-up itself, started but not finished'), ('accounts', 'the setup after the account'), ('finished_setup', '')]
-    if row['before_start_counts']:  # starting wasn't counted for all of them: don't guess which side
+    if row.get('variant') == 'ad-start':  # the first screen is the sign-up; the questions come after the account, and can be skipped
+        steps = [('people', 'before the first screen showed'), ('account_step', 'the first screen (phone number), before starting a sign-up'),
+                 ('started', 'the sign-up itself, started but not finished'), ('accounts', 'the questions and setup after the account'), ('finished_setup', '')]
+    elif row['before_start_counts']:  # starting wasn't counted for all of them: don't guess which side
         steps[3:5] = [('account_step', 'the account step, before an account was made')]
     drops = [(row[a] - row[b], words) for (a, words), (b, _) in zip(steps, steps[1:])]
     lost, words = max(drops, key=lambda d: d[0])
@@ -345,11 +363,13 @@ def by_ad_lines(rows):
         by = ', '.join(f'{SIGNUP_METHODS[k]} {n}' for k, n in x['started_by'].items() if n)
         old = x['before_start_counts']
         started = f"started a sign-up {x['started']}" + (f' ({by})' if by else '') + (f' [not counted yet for {old}]' if old else '')
-        lines.append(f"    {x['ad'] or '(no ad tag)'}: people {x['people']}, answered question 1 {x['answered_1']}, answered question 2 {x['answered_2']}, "
+        lines.append(f"    {x['ad'] or '(no ad tag)'}{VARIANTS.get(x['variant'], '')}: people {x['people']}, answered question 1 {x['answered_1']}, answered question 2 {x['answered_2']}, "
                      f"reached the account step {x['account_step']}, {started}, accounts created {x['accounts']}, "
                      f"skipped setup {x['skipped_setup']}, finished setup {x['finished_setup']}")
         s = x['stopped']
         lines.append('      Where they stopped: ' + (f"{s['step']} ({s['lost']} left there)" if s else 'no step lost anyone'))
+    if any(x['variant'] for x in rows) and any(not x['variant'] for x in rows):
+        lines.append('    No start named: visits from before the test, or gone before the first screen showed.')
     if any(x['before_start_counts'] for x in rows):
         lines.append('    "Not counted yet": visits from before the page counted sign-ups started and "Skip for now".')
     return lines
@@ -433,7 +453,8 @@ def build(rows):
         q = query(r)
         for step, (param, _, values) in QUESTION_STEPS.items():
             if q.get('step') == step and q.get('v') in values:
-                report['answers'][step][q['v']] += 1
+                # On the one-screen start only new accounts are asked, after the account.
+                report['signup_answers' if variant_of(q) == 'ad-start' else 'answers'][step][q['v']] += 1
             if q.get('signup') == 'done' and q.get(param) in values:
                 report['signup_answers'][step][q[param]] += 1
     return report
@@ -472,6 +493,8 @@ QUESTION_STEPS = {
     'q_rentals': ('qr', 'how many rentals', ('1', '2-4', '5-10', '10plus', 'none')),
     'q_pay': ('qp', 'how tenants pay now', ('cash', 'zelle', 'app', 'none')),
 }
+# The sign-up page's two starts (public/join/lib/landlord.js startVariant), as the by-ad lines name them.
+VARIANTS = {'ad-start': ' [ad-start: one screen, phone first]', 'questions-first': ' [questions-first]'}
 # The ways to start a sign-up (public/join/lib/landlord.js SIGNUP_METHODS).
 SIGNUP_METHODS = {'phone': 'phone', 'google': 'Google', 'email': 'email'}
 ANSWER_WORDS = {

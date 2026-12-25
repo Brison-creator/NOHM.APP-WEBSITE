@@ -77,6 +77,15 @@ The two answers: kept in the tab's sessionStorage until the account is made, and
 
 No card is asked before the free-month step: the account and the first rental need none (the server asks for a card on file from the second rental, in the app), and the card form is on the free month's own screen, after "Start my free month".
 
+### The one-screen start (a test, 2026-12-25)
+
+Owner, 2026-12-25: "Make one ad the new design." In 48 hours all ten people who came straight from an ad left on "How many rentals do you have?" without a tap. So one ad's visitors see something before they are asked for anything.
+
+- **Who:** `utm_content` in `AD_START_ADS` (`lib/landlord.js`; only `7104-back-direct`), or `?start=phone` on any link. An ad is added or taken out there; the test ends by emptying the list. Everyone else gets the steps above, unchanged.
+- **First screen** (`adStart` in `ui/landlord-screens.js`, `quick` in `nohm/account.js`), the button above the fold at 390x664 and 320x568 with the "I'm human" box on: the ad's line; the blue card of the app's landlord Home (`/img/app/landlord-dashboard-660`, cropped in CSS; on a small phone its three numbers); "Free to sign up, no card."; rent collection's price; the line's own small print; the mobile number with the texting consent; the box; "Text me a code". Under it: Google or email (the account step, with Back; `?at=account` in the address, so Chrome opened from Facebook's browser on Android lands there), Sign in, the agreements. Inside Facebook on an iPhone the Google link is replaced by how to use it.
+- **Order:** phone → the code and first and last name, one screen → the account → the two questions ("2 quick questions", each with Skip) → the optional setup. `POST /auth/phone-signup/send-otp` takes only the phone and role (with the box and the decoy); `/verify-otp` takes the code **and** the name in one request and makes the account, so the name is asked with the code, not after it.
+- **Counts:** every count of a tab that was shown a start carries `&variant=ad-start` or `&variant=questions-first`, and a new one, `?step=first_seen`, says the first screen showed (either start). On the one-screen start the first screen is also `account_seen`, "Text me a code" with a real US number is `signup_started&v=phone`, and the `q_` counts come after `signup=done` (which then has no `qr`/`qp`). `tools/ads/report.py`'s "By ad" has a line for each ad and start. The answers given after the account are counted under "the new accounts said".
+
 Where a returning landlord lands is `landlordStepFor` (lib/landlord.js) from the server's answers; the browser keeps only which rental and how the offer was answered (localStorage, no address, amount or name). Each step is counted with a HEAD to `/join/landlord/?step=rental_added|rent_set|details_set|offer_seen|offer_started|done&src=…` (`tools/ads/report.py`: "Web setup"). Since 2026-12-25 every count also carries the ad (`&utm_content=<ad>`, the address's or the tab's, `adTag`), and three more are sent once a tab: `?step=account_seen` (the account step, signing up), `?step=signup_started&v=phone|google|email`, `?step=setup_skipped`. The report's "By ad" block under "Landlord sign-up page" is made from them; someone sent on to Chrome from Facebook's browser on Android is a second person there, as in the page's total.
 
 Phone first: one job a screen with its button in a bar at the bottom, lifted above an iPhone's keyboard (`--lp-kb` from `visualViewport`; Android resizes the page with `interactive-widget=resizes-content`); inputs 16px or more; tap targets 44px or more; no sideways scroll at 320.
@@ -86,6 +95,7 @@ Tests:
 ```
 node --test tools/join/*.test.mjs                       # landlord.test.mjs: the questions, the answers' counts, the account's words; landlord-setup.test.mjs: the rules, dates, offer, payoff, counts
 node tools/book/stub-server.mjs 8787 & node tools/join/e2e.mjs   # the questions → the account → the address, Sign in from the first question, Facebook's browser on Android
+SHOTS=/tmp/shots node tools/join/ad-start-e2e.mjs       # (with the stub) the one-screen start: who gets it, the fold, Facebook's browsers, the questions after the account, the counts
 SHOTS=/tmp/shots node tools/join/landlord-shots.mjs     # the questions, the account and every step at 320/390/430 on a mocked server, keyboard open, 200% zoom, failures
 SERVER=http://localhost:3999 SERVER_LOG=server.log node tools/join/landlord-server-e2e.mjs   # a real local server, then the app's own calls
 ```

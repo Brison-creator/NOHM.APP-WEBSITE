@@ -127,13 +127,19 @@ function footer(a) {
  *   shown over the header while signing up (its step counter), and
  *   `signupNote`, a small line under the sign-up header. `onSignupShown()` and
  *   `onSignupStart('phone'|'google'|'email')` let it count those (never who).
+ *   `quick`: the one-screen start (/join/landlord from an ad, ui/landlord-screens.js
+ *   adStart): { intro(), past, onLeave(), onReturn() }. The first screen is then the
+ *   ad's own words and one phone field; the code goes out for the phone alone and the
+ *   name is asked with the code, since the server takes both in one request. Google,
+ *   email and signing in are links to the screens below; `past`: start there.
  */
 export function accountScreen(a, opts = {}) {
   const role = opts.role || 'HOMEOWNER';
   const wrap = h('section.b-screen');
   // From nohm.app/pro: what they typed there, and phone sign-up first.
   const pre = opts.prefill || {};
-  let mode = a.state.accountMode || (opts.prefill ? 'signup-phone' : 'signup');
+  const quick = opts.quick || null;
+  let mode = a.state.accountMode || (opts.prefill ? 'signup-phone' : quick && !quick.past && !a.state.phoneSignupOff ? 'quick' : 'signup');
   const err = h('p.b-err', { role: 'alert' });
   const started = (method) => { if (opts.onSignupStart) opts.onSignupStart(method); };
   // The spam checks' decoy (nohm/form-traps.js): one for the screen, put
@@ -170,6 +176,7 @@ export function accountScreen(a, opts = {}) {
   // Android the button opens this page in Chrome; on an iPhone it says how.
   // (signing up there, the phone comes first: phoneSignupButton says it under its button).
   const googleBlocked = Boolean(inAppBrowser(navigator.userAgent)) && !/Android/i.test(navigator.userAgent);
+  const googleHow = () => `Google doesn’t sign in inside the ${inAppBrowser(navigator.userAgent) === 'instagram' ? 'Instagram' : 'Facebook'} app. To use it, tap ••• and “Open in browser”.`;
   function googleRow() {
     // Google's button under "Sign in" is not a sign-up started.
     const signingUpHere = mode === 'signup';
@@ -289,12 +296,76 @@ export function accountScreen(a, opts = {}) {
     return h('form.b-form', { onSubmit: submit, novalidate: true }, [h('div.b-two', [f.firstName.el, f.lastName.el]), f.phone.el, f.email.el, hc.el, btn, h('button.b-link', { type: 'button', onClick: () => { mode = 'signup'; draw(); } }, 'Use email and a password instead'), legalLine(), trap.el]);
   }
 
+  // The one-screen start: one phone field, its code, and the links to the
+  // other ways in. The same request, box, decoy and consent as phoneSignupForm.
+  function quickForm() {
+    const typed = a.state.pendingPhoneSignup; // back from the code, to change the number
+    const phone = field({ label: 'Mobile number', name: 'phone', type: 'tel', value: typed ? prettyPhone(typed.phone) : '', autocomplete: 'tel', inputmode: 'tel', hint: SMS_CONSENT });
+    const btn = button('Text me a code', { key: 'quick-send', submit: true });
+    const hc = humanCheck(a.webConfig);
+    // The box's room is kept while the server is asked, so the button never moves under a thumb.
+    const slot = h('div.lp-start-human', [hc.el]);
+    a.webConfig().then((cfg) => {
+      if (!cfg.turnstileSiteKey) slot.classList.add('none');
+      // A server without phone sign-up: the other ways in.
+      if (!cfg.phoneSignup && mode === 'quick') { a.state.phoneSignupOff = true; mode = 'signup'; draw(); }
+    }).catch(() => {});
+    const submit = async (e) => {
+      e && e.preventDefault();
+      err.textContent = '';
+      const e164 = toE164US(phone.value);
+      phone.setError(e164 ? '' : 'Enter a US mobile number.');
+      if (!e164) return;
+      started('phone');
+      if (!humanReady(hc)) return;
+      const start = phoneSignupStart({ phone: e164 }, role);
+      btn.busy(true, 'Sending…');
+      try {
+        await a.api.auth.phoneSignupSendOtp(start, hc.token(), trap.fields());
+        a.state.pendingPhoneSignup = start;
+        move('quick-code');
+      } catch (ex) {
+        if (ex.status === 404) {
+          a.state.phoneSignupOff = true;
+          move('signup');
+          err.textContent = PHONE_SIGNUP_UNAVAILABLE;
+          return;
+        }
+        err.textContent = ex.message;
+      } finally {
+        btn.busy(false);
+        hc.reset();
+      }
+    };
+    return h('form.b-form', { onSubmit: submit, novalidate: true }, [phone.el, slot, btn, err, trap.el]);
+  }
+
+  /** From the one-screen start to another of these screens (or back), from its top. */
+  function move(to) {
+    if (to === 'signup') quick.onLeave();
+    if (to === 'quick') { clearPending(a.state); quick.onReturn(); }
+    mode = to;
+    draw();
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }
+
+  function quickWays() {
+    const way = (key, to, label) => h('button.b-inline', { type: 'button', dataset: { key }, onClick: () => move(to) }, label);
+    return h('div.lp-start-ways', [
+      googleBlocked
+        ? h('p', ['Or ', way('quick-email', 'signup', 'use email')])
+        : h('p', ['Or ', way('quick-google', 'signup', 'continue with Google'), ' or ', way('quick-email', 'signup', 'use email')]),
+      h('p', ['Already have an account? ', way('have-account', 'signin', 'Sign in')]),
+      googleBlocked ? h('p.b-small.b-google-off', googleHow()) : null,
+    ]);
+  }
+
   // Offered only when the server has phone sign-up: not on a server from
   // before /config/web (it 404s that too), nor after a send-otp 404.
   function phoneSignupButton() {
     const row = h('div.b-phonesignup', { hidden: true }, [
       button('Sign up with your phone', { kind: googleBlocked ? 'main' : 'sec', key: 'phone-signup', onClick: () => { started('phone'); mode = 'signup-phone'; draw(); } }),
-      googleBlocked ? h('p.b-small.b-google-off', `Google doesn’t sign in inside the ${inAppBrowser(navigator.userAgent) === 'instagram' ? 'Instagram' : 'Facebook'} app. To use it, tap ••• and “Open in browser”.`) : null,
+      googleBlocked ? h('p.b-small.b-google-off', googleHow()) : null,
       h('p.b-or', 'or with email'),
     ]);
     if (!a.state.phoneSignupOff) {
@@ -303,7 +374,12 @@ export function accountScreen(a, opts = {}) {
     return row;
   }
 
-  function codeForm({ phone, onCode, onResend, back = 'signup' }) {
+  // `names`: the name is asked here, under the code, and given to onCode with it.
+  function codeForm({ phone, onCode, onResend, back = 'signup', names = false, verify = 'Verify', change = 'Change my details' }) {
+    const who = names ? {
+      firstName: field({ label: 'First name', name: 'firstName', autocomplete: 'given-name', maxlength: 60 }),
+      lastName: field({ label: 'Last name', name: 'lastName', autocomplete: 'family-name', maxlength: 60 }),
+    } : null;
     const code = field({ label: `Code we texted ${prettyPhone(phone)}`, name: 'code', inputmode: 'numeric', autocomplete: 'one-time-code', maxlength: 6 });
     // A new code is another text: the box again (tokens work once).
     const hc = onResend ? humanCheck(a.webConfig) : null;
@@ -311,13 +387,18 @@ export function accountScreen(a, opts = {}) {
       if (!humanReady(hc)) return;
       a.run(async () => { try { await onResend(hc.token()); } finally { hc.reset(); } }, err, 'Sent another code.');
     };
-    const btn = button('Verify', { key: 'verify', submit: true });
+    const btn = button(verify, { key: 'verify', submit: true });
     const submit = async (e) => {
       e && e.preventDefault();
+      const name = who ? { firstName: who.firstName.value, lastName: who.lastName.value } : null;
+      const problems = who ? phoneSignupProblems({ ...name, phone }) : {};
+      if (who) for (const k of ['firstName', 'lastName']) who[k].setError(problems[k]);
       if (!/^\d{4,6}$/.test(code.value.trim())) return code.setError('The code from the text.');
+      code.setError('');
+      if (Object.keys(problems).length) return;
       btn.busy(true, 'Checking…');
       try {
-        await onCode(code.value.trim());
+        await onCode(code.value.trim(), name);
       } catch (ex) {
         // A throwaway email (phone sign-up sends it with the code) isn't the code's fault.
         if (badEmail(ex)) { code.setError(''); err.textContent = ex.message; }
@@ -326,7 +407,7 @@ export function accountScreen(a, opts = {}) {
     };
     setTimeout(() => code.input.focus(), 0);
     // A new code goes to a send-otp, so it carries the decoy too.
-    return h('form.b-form', { onSubmit: submit, novalidate: true }, [code.el, btn, hc ? hc.el : null, onResend ? h('button.b-link', { type: 'button', onClick: resend }, 'Send a new code') : null, h('button.b-link', { type: 'button', onClick: () => { mode = back; draw(); } }, 'Change my details'), onResend ? trap.el : null]);
+    return h('form.b-form', { onSubmit: submit, novalidate: true }, [code.el, who ? h('div.b-two', [who.firstName.el, who.lastName.el]) : null, btn, hc ? hc.el : null, onResend ? h('button.b-link', { type: 'button', onClick: resend }, 'Send a new code') : null, h('button.b-link', { type: 'button', onClick: () => { mode = back; draw(); } }, change), onResend ? trap.el : null]);
   }
 
   function signinForm() {
@@ -390,12 +471,18 @@ export function accountScreen(a, opts = {}) {
     err.textContent = '';
     trap.restart();
     a.state.accountMode = mode;
+    if (mode === 'quick') {
+      if (opts.onSignupShown) opts.onSignupShown();
+      append(wrap, [quick.intro(), quickForm(), quickWays(), legalLine(), trustMarks({ webConfig: a.webConfig })]);
+      return;
+    }
     const title = mode.startsWith('signin') ? 'Welcome back' : opts.signupTitle || 'Create your NOHM account';
     const sub = mode.startsWith('signin') ? opts.signinSub || '' : opts.signupSub || 'Takes a minute.';
     const body = [];
     if (mode === 'signup') body.push(googleRow(), phoneSignupButton(), signupForm());
     else if (mode === 'signup-phone') body.push(phoneSignupForm());
     else if (mode === 'signup-phone-code') body.push(codeForm({ phone: a.state.pendingPhoneSignup.phone, back: 'signup-phone', onCode: async (code) => a.account.signedIn(await a.api.auth.phoneSignupVerify(a.state.pendingPhoneSignup, code)), onResend: (human) => a.api.auth.phoneSignupSendOtp(phoneSignupStart(a.state.pendingPhoneSignup, role), human, trap.fields()) }));
+    else if (mode === 'quick-code') body.push(codeForm({ phone: a.state.pendingPhoneSignup.phone, back: 'quick', names: true, verify: 'Create my account', change: 'Change my number', onCode: async (code, name) => a.account.signedIn(await a.api.auth.phoneSignupVerify(phoneSignupBody({ ...name, phone: a.state.pendingPhoneSignup.phone }, role), code)), onResend: (human) => a.api.auth.phoneSignupSendOtp(a.state.pendingPhoneSignup, human, trap.fields()) }));
     else if (mode === 'signup-code') body.push(codeForm({ phone: a.state.pendingSignup.phone, onCode: async (code) => a.account.signedIn(await a.api.auth.emailSignupVerify(a.state.pendingSignup, code)), onResend: (human) => a.api.auth.emailSignupSendOtp(a.state.pendingSignup, human, trap.fields()) }));
     else if (mode === 'google-phone') {
       const phone = field({ label: 'Mobile number', name: 'phone', type: 'tel', autocomplete: 'tel', inputmode: 'tel', hint: SMS_CONSENT });
@@ -417,8 +504,10 @@ export function accountScreen(a, opts = {}) {
     // first sign-up screens; "Sign in" and the later steps keep the head.
     const signingIn = mode.startsWith('signin');
     if (!signingIn && opts.onSignupShown) opts.onSignupShown();
-    const header = opts.welcome && (mode === 'signup' || mode === 'signup-phone') ? welcomeBlock(opts.welcome) : head(title, sub, signingIn ? null : opts.signupNote);
-    append(wrap, [opts.above && !signingIn ? opts.above() : null, header, mode === 'signup' || mode === 'signup-phone' || mode === 'signin' ? tabs() : null, ...body, err, footer(a), trustMarks({ webConfig: a.webConfig })]);
+    const header = opts.welcome && (mode === 'signup' || mode === 'signup-phone') ? welcomeBlock(opts.welcome) : mode === 'quick-code' ? head('Check your texts.', 'Enter the code and your name to finish.') : head(title, sub, signingIn ? null : opts.signupNote);
+    // The one-screen start's other ways in lead back to it (a code screen has its own way back).
+    const backToStart = quick && !a.state.phoneSignupOff && !mode.endsWith('code') ? h('div.b-foot', [button('Back', { kind: 'sec', key: 'quick-back', onClick: () => move('quick') })]) : null;
+    append(wrap, [opts.above && !signingIn ? opts.above() : null, header, mode === 'signup' || mode === 'signup-phone' || mode === 'signin' ? tabs() : null, ...body, err, backToStart || footer(a), trustMarks({ webConfig: a.webConfig })]);
   }
   draw();
   return wrap;

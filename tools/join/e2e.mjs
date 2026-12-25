@@ -483,13 +483,13 @@ fs.writeFileSync(tmp, Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJA
   await page.waitForTimeout(200);
   const counts = heads.map((u) => new URL(u).search).filter((q) => /step=q_|signup=/.test(q));
   // Each question is counted once (the first tap), and the new account carries the answers as they ended up.
-  assert.deepEqual(counts, ['?step=q_rentals&v=2-4&src=web', '?step=q_pay&v=zelle&src=web', '?signup=done&src=web&qr=5-10&qp=zelle'], `the counts: ${counts}`);
+  assert.deepEqual(counts, ['?step=q_rentals&v=2-4&src=web&variant=questions-first', '?step=q_pay&v=zelle&src=web&variant=questions-first', '?signup=done&src=web&qr=5-10&qp=zelle&variant=questions-first'], `the counts: ${counts}`);
   const step = (s) => heads.map((u) => new URL(u).search).filter((q) => q.includes(s));
-  assert.deepEqual(step('account_seen'), ['?step=account_seen&src=web'], 'the account step, once a tab');
-  assert.deepEqual(step('signup_started'), ['?step=signup_started&v=phone&src=web']);
+  assert.deepEqual(step('account_seen'), ['?step=account_seen&src=web&variant=questions-first'], 'the account step, once a tab');
+  assert.deepEqual(step('signup_started'), ['?step=signup_started&v=phone&src=web&variant=questions-first']);
   await page.click('[data-key=skip-setup]');
   await page.waitForTimeout(100);
-  assert.deepEqual(step('setup_skipped'), ['?step=setup_skipped&src=web']);
+  assert.deepEqual(step('setup_skipped'), ['?step=setup_skipped&src=web&variant=questions-first']);
   // Signed in, a landlord who comes back skips the questions: the first step not done.
   await page.goto(`${BASE}/join/landlord/${api}&from=lp-hero`);
   await page.waitForSelector('[data-ll-step=address]');

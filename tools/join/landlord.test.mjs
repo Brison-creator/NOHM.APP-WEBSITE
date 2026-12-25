@@ -9,7 +9,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  landlordSource, adTag, stepPing, startPing, QUESTIONS, cleanAnswers, answersFrom, searchWithAnswers, entryStep, answerPing, signupPing,
+  AD_START_ADS, startVariant, questionAfter, landlordSource, adTag, stepPing, startPing, QUESTIONS, cleanAnswers, answersFrom, searchWithAnswers, entryStep, answerPing, signupPing,
   ACCOUNT_STEPS, SETUP_STEPS, stepCount, countWords, adLine, DEFAULT_AD_LINE, planPriceWords, FOUNDING_CUTOFF,
 } from '../../public/join/lib/landlord.js';
 import { inAppBrowser, chromeLink } from '../../public/nohm/google.js';
@@ -163,7 +163,8 @@ test('the answers are counted, never tied to a person: a HEAD with the tile’s 
   const q = ui.slice(ui.indexOf('export function questionScreen'), ui.indexOf('// ── Loading where the landlord is'));
   assert.match(q, /h\('button\.lp-tile'/);
   assert.doesNotMatch(q, /h\('input|h\('textarea|h\('select/);
-  assert.match(q, /onClick: \(\) => \{ keepAnswer\(key, o\.v\); a\.go\(next\); \}/);
+  assert.match(q, /onClick: \(\) => \{ keepAnswer\(key, o\.v\); on\(\); \}/);
+  assert.match(q, /const on = \(\) => \(after \? afterQuestion\(a, i\) : a\.go\(next\)\);/);
 });
 
 test('every count says which ad sent it: the address’s utm_content, else the one the tab kept, and only a plain name', () => {
@@ -202,4 +203,42 @@ test('the account comes after the questions, free-led with the price beside it; 
   assert.match(account, /hint: SMS_CONSENT/);
   assert.match(account, /By continuing you agree to NOHM’s /);
   assert.match(account, /h\('a\.b-btn\.sec\.b-google-out', \{ href: chromeLink\(location, tags\), onClick: startedGoogle \}, 'Continue with Google'\)/);
+});
+
+// Owner, 2026-12-25 ("Make one ad the new design."): a test, for one ad's visitors only.
+test('the one-screen start: only the ad being tested, or ?start=phone; everyone else gets the questions first', () => {
+  assert.deepEqual(AD_START_ADS, ['7104-back-direct']);
+  for (const [search, tags] of [['?utm_source=facebook&utm_content=7104-back-direct', ''], ['?start=phone', ''], ['?utm_content=stressful-direct&start=phone', ''], ['', 'utm_source=facebook&utm_content=7104-back-direct']]) {
+    assert.equal(startVariant(search, tags), 'ad-start', `${search} ${tags}`);
+  }
+  for (const [search, tags] of [['', ''], ['?from=lp-hero', ''], ['?start=email', ''], ['?start=', ''], ['?utm_content=7104-back', ''], ['?utm_content=1147-autopilot-direct', ''], ['?utm_content=manager-fee-direct', ''],
+    ['?utm_content=take-back-10-direct', ''], ['?utm_content=repair-call-direct', ''], ['?utm_content=stressful-direct', 'utm_content=7104-back-direct'], ['?utm_campaign=7104-back-direct', '']]) {
+    assert.equal(startVariant(search, tags), 'questions-first', `${search} ${tags}`);
+  }
+});
+
+test('the one-screen start asks the two questions after the account: the first one not answered yet, then the next', () => {
+  assert.equal(questionAfter({}), 'q-rentals');
+  assert.equal(questionAfter({ rentals: '1' }), 'q-pay');
+  assert.equal(questionAfter({}, 1), 'q-pay', 'the first one skipped');
+  assert.equal(questionAfter({}, 2), null);
+  assert.equal(questionAfter({ rentals: '1', pay: 'cash' }), null);
+});
+
+test('the one-screen start: its words, with the price and the example beside "free"; the phone sign-up’s own request, box, decoy and consent', () => {
+  const ui = read('join/ui/landlord-screens.js');
+  const start = ui.slice(ui.indexOf('export function adStart('), ui.indexOf('// The two questions after a new account'));
+  assert.match(start, /'Free to sign up, no card\.'/);
+  assert.match(start, /`Rent collection is optional: \$\{planPriceWords\(window\.NOHM_PRICING, a\.now\(\)\)\}\/mo, first month free\.`/);
+  assert.match(start, /ad\.note \? h\('p\.lp-start-note'/);
+  assert.match(start, /loading: 'eager', width: 660, height: 1434, alt: '[^']{20,}'/);
+  assert.doesNotMatch(start, /counter\(|Step /);
+  const account = read('nohm/account.js');
+  const quick = account.slice(account.indexOf('function quickForm()'), account.indexOf('/** From the one-screen start'));
+  assert.match(quick, /hint: SMS_CONSENT/);
+  assert.match(quick, /humanCheck\(a\.webConfig\)/);
+  assert.match(quick, /if \(!humanReady\(hc\)\) return;/);
+  assert.match(quick, /phoneSignupSendOtp\(start, hc\.token\(\), trap\.fields\(\)\)/);
+  assert.match(account, /quick\.intro\(\), quickForm\(\), quickWays\(\), legalLine\(\)/);
+  assert.equal(stepPing('first_seen', 'web', ''), '/join/landlord/?step=first_seen&src=web');
 });

@@ -21,7 +21,7 @@ import {
   rentInput, detailsInput, listingBody, ordinal, BEDS, BATHS, bedsWords, bathsWords,
   DESCRIPTION_MIN, DESCRIPTION_MAX, dollars, roughDollars, streetOf, ymdWords, longDate, shortDate,
   offerFor, offerWords, planStartedBy, valueFor, lawHighlights, stateCodeOf,
-  QUESTIONS, answersFrom, searchWithAnswers, entryStep, answerPing, signupPing,
+  startVariant, questionAfter, QUESTIONS, answersFrom, searchWithAnswers, entryStep, answerPing, signupPing,
 } from '../lib/landlord.js';
 
 // ── Small pieces ────────────────────────────────────────────────────
@@ -87,19 +87,35 @@ export function friendly(ex) {
  * address from where they came from and which ad they tapped, never who.
  */
 function count(make, search = location.search) {
-  let tags = '';
-  try { tags = sessionStorage.getItem('nohm:utm') || ''; } catch { /* no storage */ }
-  const url = make(landlordSource(search, tags), adTag(search, tags));
+  const tags = tabTags();
+  let url = make(landlordSource(search, tags), adTag(search, tags));
+  // Which start they got, on every count of a tab that was shown one (not a landlord back, signed in).
+  if (url && (startShown || countedKeys().includes('first_seen'))) url += `&variant=${startVariant(search, tags)}`;
   if (url) fetch(url, { method: 'HEAD', cache: 'no-store', keepalive: true }).catch(() => {});
+}
+
+/** The visit's utm_ tags, as /menu.js keeps them for the tab. */
+function tabTags() {
+  try { return sessionStorage.getItem('nohm:utm') || ''; } catch { return ''; }
+}
+
+function countedKeys() {
+  try { return JSON.parse(sessionStorage.getItem(COUNTED_KEY) || '[]') || []; } catch { return []; }
 }
 
 /** A count sent once a tab. */
 function countOnce(key, make) {
-  let counted = [];
-  try { counted = JSON.parse(sessionStorage.getItem(COUNTED_KEY) || '[]') || []; } catch { counted = []; }
+  const counted = countedKeys();
   if (counted.includes(key)) return;
   count(make);
   try { sessionStorage.setItem(COUNTED_KEY, JSON.stringify([...counted, key])); } catch { /* no storage */ }
+}
+
+/** The first screen, shown to someone not signed in: what each start's people are counted from. */
+let startShown = false;
+export function countFirstSeen() {
+  startShown = true;
+  countOnce('first_seen', (src, ad) => stepPing('first_seen', src, ad));
 }
 
 /** Counts a step of the setup. */
@@ -124,6 +140,7 @@ export function countSignupStart(method) {
  */
 export function countSignup(search) {
   count((src, ad) => signupPing(src, readAnswers(), ad), search);
+  if (adStartOn()) setQuestionLeft(questionAfter(readAnswers()));
   try { sessionStorage.removeItem(ANSWERS_KEY); } catch { /* no storage */ }
 }
 
@@ -145,7 +162,73 @@ export function readAnswers() {
 
 /** Where someone not signed in starts: the first question not answered, else the account. */
 export function entryStepNow() {
-  return entryStep(readAnswers());
+  return adStartOn() ? 'account' : entryStep(readAnswers());
+}
+
+// ── The one-screen start (lib/landlord.js AD_START_ADS) ─────────────
+
+/** This visit gets the one-screen start. */
+export function adStartOn() {
+  return startVariant(location.search, tabTags()) === 'ad-start';
+}
+
+/** ?at=account in the address: on the other ways to sign up, so a reload, or Chrome opened from Facebook's browser, lands there. */
+function setPast(on) {
+  const q = new URLSearchParams(location.search);
+  if (on) q.set('at', 'account');
+  else q.delete('at');
+  try { history.replaceState(null, '', `${location.pathname}?${q}${location.hash}`); } catch { /* fine */ }
+}
+
+/** The account screen's options for it (nohm/account.js `quick`): no step count, and the ad's words over one phone field. */
+export function adStart(a) {
+  return {
+    above: null,
+    quick: {
+      past: new URLSearchParams(location.search).get('at') === 'account',
+      onLeave: () => setPast(true),
+      onReturn: () => setPast(false),
+      intro: () => {
+        const ad = adLine(location.search, tabTags(), window.NOHM_PRICING, a.now());
+        return h('header.lp-start', [
+          h('h1.b-h1', ad.line),
+          // The app's own landlord Home, its top part (join.css .lp-start-pic crops it).
+          h('div.lp-start-pic', [h('picture', [
+            h('source', { type: 'image/webp', srcset: '/img/app/landlord-dashboard-660.webp' }),
+            h('img', { loading: 'eager', width: 660, height: 1434, alt: 'The NOHM app’s home screen for a landlord: 5 of 5 rented, $4.4k of December rent in, 3 repairs open.', src: '/img/app/landlord-dashboard-660.jpg' }),
+          ])]),
+          h('p.lp-start-free', 'Free to sign up, no card.'),
+          h('p.lp-start-note', `Rent collection is optional: ${planPriceWords(window.NOHM_PRICING, a.now())}/mo, first month free.`),
+          ad.note ? h('p.lp-start-note', { dataset: { key: 'ad-note' } }, ad.note) : null,
+        ]);
+      },
+    },
+  };
+}
+
+// The two questions after a new account made on the one-screen start: which
+// is next, kept for the tab so a reload asks it again.
+const LEFT_KEY = 'nohm.join.landlord.question';
+let left = null;
+function setQuestionLeft(step) {
+  left = step;
+  try {
+    if (step) sessionStorage.setItem(LEFT_KEY, step);
+    else { sessionStorage.removeItem(LEFT_KEY); sessionStorage.removeItem(ANSWERS_KEY); }
+  } catch { /* no storage: this page still remembers */ }
+}
+
+/** The question still to ask after the account ('q-rentals' or 'q-pay'), or null. */
+export function questionLeft() {
+  let kept = null;
+  try { kept = sessionStorage.getItem(LEFT_KEY); } catch { /* no storage */ }
+  return QUESTIONS.some((q) => q.step === kept) ? kept : left;
+}
+
+/** Answered or skipped: the next question, else on to the rental's setup. */
+function afterQuestion(a, i) {
+  setQuestionLeft(questionAfter(readAnswers(), i + 1));
+  return a.continueOnboarding();
 }
 
 function keepAnswer(key, value) {
@@ -158,9 +241,7 @@ function keepAnswer(key, value) {
 
 /** Over the first question: the ad they tapped, that signing up is free, and rent collection's price beside it. */
 function adIntro(a) {
-  let tags = '';
-  try { tags = sessionStorage.getItem('nohm:utm') || ''; } catch { /* no storage */ }
-  const ad = adLine(location.search, tags, window.NOHM_PRICING, a.now());
+  const ad = adLine(location.search, tabTags(), window.NOHM_PRICING, a.now());
   return h('div.lp-ad', [
     h('p.lp-ad-line', ad.line),
     h('p.lp-ad-free', 'Free to sign up, no card. About 2 minutes.'),
@@ -169,16 +250,30 @@ function adIntro(a) {
   ]);
 }
 
-/** One question: its tiles, each a tap that answers and moves on. No typing. */
+/** One question: its tiles, each a tap that answers and moves on. No typing. After the account (the one-screen start), it can be skipped. */
 export function questionScreen(a, key) {
   const i = QUESTIONS.findIndex((q) => q.key === key);
   const q = QUESTIONS[i];
   const now = readAnswers()[key];
   const next = QUESTIONS[i + 1] ? QUESTIONS[i + 1].step : 'account';
+  const after = Boolean(a.state.user);
+  const on = () => (after ? afterQuestion(a, i) : a.go(next));
   const tiles = q.options.map((o) => h('button.lp-tile', {
     type: 'button', class: now === o.v ? 'on' : '', 'aria-pressed': now === o.v ? 'true' : 'false', dataset: { answer: o.v },
-    onClick: () => { keepAnswer(key, o.v); a.go(next); },
+    onClick: () => { keepAnswer(key, o.v); on(); },
   }, [h('span', o.label), icon('next', 'lp-tile-go')]));
+  if (after) {
+    return screen(q.step, [
+      h('div.lp-count', [
+        h('p.lp-count-text', `2 quick questions: ${i + 1} of ${QUESTIONS.length}`),
+        h('ol.lp-segs', { 'aria-hidden': 'true' }, QUESTIONS.map((_, n) => h('li', { class: n < i ? 'done' : n === i ? 'now' : '' }))),
+      ]),
+      h('h1.b-h1', q.title),
+      h('p.b-sub', i === 0 ? 'Your account is ready. Tap one, or skip.' : 'Tap the one that fits best, or skip.'),
+      h('div.lp-tiles', { role: 'group', 'aria-label': q.title }, tiles),
+      h('button.b-link.lp-back', { type: 'button', dataset: { key: 'q-skip' }, onClick: on }, 'Skip'),
+    ]);
+  }
   return screen(q.step, [
     i === 0 ? adIntro(a) : null,
     counter(q.step),

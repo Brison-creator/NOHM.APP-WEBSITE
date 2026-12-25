@@ -13,7 +13,9 @@
 // which hands them to the app for the tenant, the bank and rent collection
 // (ui/landlord-screens.js, lib/landlord.js). Each step after the account is
 // saved on the server; a signed-in landlord skips the questions and lands
-// on the first step not done.
+// on the first step not done. From the ad being tested (lib/landlord.js
+// AD_START_ADS), or with ?start=phone: one screen first (the ad's line, the
+// app, a phone field), the two questions right after the account.
 
 import { createSession } from '../nohm/session.js';
 import { createHttp } from '../nohm/http.js';
@@ -238,6 +240,8 @@ async function loadAccount() {
 
 function firstStep() {
   if (a.state.wrongRole) return 'wrong-role';
+  // A new account from the one-screen start: its two questions first.
+  if (MODE === 'landlord' && landlord.questionLeft()) return landlord.questionLeft();
   if (MODE === 'landlord') return a.state.needsSide ? 'add-side' : a.state.loadError ? 'retry' : landlord.landlordStep(a);
   return MODE === 'pro' ? proStepFor(a.state.dashboard, a.state.payLater) : renterStepFor(a.state.myProperty);
 }
@@ -305,11 +309,13 @@ function render() {
     return;
   }
   const screens = MODE === 'landlord'
-    ? { 'q-rentals': (app) => landlord.questionScreen(app, 'rentals'), 'q-pay': (app) => landlord.questionScreen(app, 'pay'), account: (app) => accountScreen(app, { role: ROLE, ...COPY.landlord }), 'add-side': landlord.addSideScreen, retry: retryScreen, address: landlord.addressScreen, rent: landlord.rentScreen, details: landlord.detailsScreen, payoff: landlord.payoffScreen, offer: landlord.offerScreen, checkout: landlord.checkoutScreen, done: landlord.doneScreen }
+    ? { 'q-rentals': (app) => landlord.questionScreen(app, 'rentals'), 'q-pay': (app) => landlord.questionScreen(app, 'pay'), account: (app) => accountScreen(app, { role: ROLE, ...COPY.landlord }), 'ad-start': (app) => accountScreen(app, { role: ROLE, ...COPY.landlord, ...landlord.adStart(app) }), 'add-side': landlord.addSideScreen, retry: retryScreen, address: landlord.addressScreen, rent: landlord.rentScreen, details: landlord.detailsScreen, payoff: landlord.payoffScreen, offer: landlord.offerScreen, checkout: landlord.checkoutScreen, done: landlord.doneScreen }
     : MODE === 'pro'
     ? { account: (app) => accountScreen(app, { role: ROLE, ...COPY.pro, prefill: app.state.prefill }), invite: pro.inviteScreen, profile: pro.profileScreen, documents: pro.documentsScreen, payouts: pro.payoutsScreen, agreement: pro.agreementScreen, pledge: pro.pledgeScreen, review: pro.reviewScreen, status: pro.statusScreen, 'wrong-role': wrongRoleScreen }
     : { account: (app) => accountScreen(app, { role: ROLE, ...COPY.renter }), invite: renter.inviteScreen, confirm: renter.confirmScreen, done: renter.doneScreen, 'wrong-role': wrongRoleScreen };
-  root.append((screens[a.step] || screens.account)(a));
+  // The account step as one screen, for the ad being tested (lib/landlord.js AD_START_ADS).
+  const step = MODE === 'landlord' && a.step === 'account' && landlord.adStartOn() ? 'ad-start' : a.step;
+  root.append((screens[step] || screens.account)(a));
   root.dataset.step = a.step;
   window.scrollTo({ top: 0, behavior: 'instant' });
 }
@@ -329,6 +335,7 @@ async function boot() {
   // A landlord not signed in starts on the questions (the first one not
   // answered in this tab); signed in, they are skipped.
   a.step = a.state.user ? firstStep() : MODE === 'landlord' ? landlord.entryStepNow() : 'account';
+  if (MODE === 'landlord' && !a.state.user) landlord.countFirstSeen();
   render();
 }
 

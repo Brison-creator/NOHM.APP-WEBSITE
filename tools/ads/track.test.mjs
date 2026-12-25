@@ -163,6 +163,28 @@ assert '    aaa-direct: people 4, answered question 1 3, answered question 2 3, 
 assert '(no ad tag): people 2' in text and 'Where they stopped: the first question' in text and 'started a sign-up 0 [not counted yet for 1]' in text
 out = json.dumps(r.as_json(rep, 'x'))
 assert json.loads(out)['signup_by_ad'][0]['accounts'] == 2
+# The one-screen start beside the questions first (2026-12-25): a row for each start an ad's people got, the same steps.
+def named(who, ad, variant, steps):
+    return visit(who, ad) + [hit(who, '15:0%d:00' % (i + 1), s + '&src=fb-landlords&utm_content=' + ad + '&variant=' + variant) for i, s in enumerate(steps)]
+one = ['step=first_seen', 'step=account_seen']
+go = one + ['step=signup_started&v=phone', 'signup=done']
+rows2 = (named('e1', A, 'ad-start', go + ['step=q_rentals&v=2-4', 'step=q_pay&v=zelle', 'step=setup_skipped']) + named('e2', A, 'ad-start', go) + named('e3', A, 'ad-start', one)
+    + named('e4', A, 'ad-start', one) + named('e5', A, 'ad-start', one) + named('f1', A, 'questions-first', ['step=first_seen']) + named('f2', A, 'questions-first', ['step=first_seen'] + start)
+    + visit('g1', A) + named('g2', B, 'made-up', ['step=first_seen']))
+rep2 = r.build(rows2)
+two = {(x['ad'], x['variant']): x for x in rep2['signup_by_ad']}
+assert list(two) == [(A, ''), (A, 'ad-start'), (A, 'questions-first'), (B, '')], list(two)
+assert [two[A, 'ad-start'][k] for k in keys] == [5, 1, 1, 5, 2, 2, 1, 0], two[A, 'ad-start']
+assert two[A, 'ad-start']['stopped'] == {'step': 'the first screen (phone number), before starting a sign-up', 'lost': 3}
+assert [two[A, 'questions-first'][k] for k in keys] == [2, 1, 1, 1, 0, 0, 0, 0] and two[A, 'questions-first']['stopped']['step'].startswith('the first question')
+assert two[A, '']['people'] == 1 and two[B, '']['people'] == 1
+# Asked after the account there, so its answers are the new accounts', not "asked first".
+assert rep2['signup_answers']['q_rentals'] == {'2-4': 1} and rep2['answers']['q_rentals'] == {'1': 1}
+text2 = r.summarize(rep2, 'x')
+assert '    aaa-direct [ad-start: one screen, phone first]: people 5, answered question 1 1, answered question 2 1, reached the account step 5, started a sign-up 2 (phone 2), accounts created 2' in text2, text2
+assert '    aaa-direct [questions-first]: people 2' in text2 and '    aaa-direct: people 1' in text2 and 'No start named: ' in text2 and 'No start named' not in text
+out2 = json.dumps(r.as_json(rep2, 'x'))
+assert '"variant": "ad-start"' in out2 and 'e1' not in out2 and 'iPhone' not in out2
 for private in ('a1', 'b9', 'example.com', 'iPhone'):
     assert private not in out and (private == 'iPhone' or private not in text), private
 
