@@ -198,6 +198,13 @@ export function adStart(a) {
             h('img', { loading: 'eager', width: 660, height: 1434, alt: 'The NOHM app’s home screen for a landlord: 5 of 5 rented, $4.4k of December rent in, 3 repairs open.', src: '/img/app/landlord-dashboard-660.jpg' }),
           ])]),
           h('p.lp-start-free', 'Free to sign up, no card.'),
+          h('p.lp-start-do', 'Enter your mobile number. We’ll text you a code to start.'),
+        ]);
+      },
+      // The price and the ad's own small print, under the button (owner, 2026-12-25, of the three lines between the picture and the phone box: "This seems confusing").
+      fine: () => {
+        const ad = adLine(location.search, tabTags(), window.NOHM_PRICING, a.now());
+        return h('div.lp-start-fine', [
           h('p.lp-start-note', `Rent collection is optional: ${planPriceWords(window.NOHM_PRICING, a.now())}/mo, first month free.`),
           ad.note ? h('p.lp-start-note', { dataset: { key: 'ad-note' } }, ad.note) : null,
         ]);

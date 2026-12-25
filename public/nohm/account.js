@@ -473,7 +473,7 @@ export function accountScreen(a, opts = {}) {
     a.state.accountMode = mode;
     if (mode === 'quick') {
       if (opts.onSignupShown) opts.onSignupShown();
-      append(wrap, [quick.intro(), quickForm(), quickWays(), legalLine(), trustMarks({ webConfig: a.webConfig })]);
+      append(wrap, [quick.intro(), quickForm(), quickWays(), quick.fine ? quick.fine() : null, legalLine(), trustMarks({ webConfig: a.webConfig })]);
       return;
     }
     const title = mode.startsWith('signin') ? 'Welcome back' : opts.signupTitle || 'Create your NOHM account';

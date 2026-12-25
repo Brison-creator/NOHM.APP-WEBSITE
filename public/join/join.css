@@ -69,7 +69,10 @@
 .lp-start-pic img { position: absolute; left: calc(var(--w) * -.0556); top: calc(var(--w) * -.3182); width: calc(var(--w) * 1.1111); max-width: none; height: auto; }
 .lp-start p { margin: 0; }
 .lp-start .lp-start-free { margin-top: 10px; font: var(--weight-ui-strong) 16px/1.3 var(--font-text); color: #171a20; }
-.lp-start .lp-start-note { margin-top: 2px; text-wrap: balance; font-size: 12px; line-height: 1.35; color: #6e6e73; }
+.lp-start .lp-start-do { margin-top: 4px; font-size: 15px; line-height: 1.35; color: #393c41; text-wrap: balance; }
+.lp-start-fine { margin: 12px 0 0; text-align: center; }
+.lp-start-fine p { margin: 0; }
+.lp-start-note { margin-top: 2px; text-wrap: balance; font-size: 12px; line-height: 1.35; color: #6e6e73; }
 .lp-start + .b-form { gap: 10px; }
 .lp-start + .b-form .b-field input { min-height: 54px; padding: 12px 14px; font-size: 20px; }
 .lp-start + .b-form .b-hint { margin-top: 5px; font-size: 11.5px; line-height: 1.35; }

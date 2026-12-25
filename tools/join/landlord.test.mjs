@@ -239,6 +239,6 @@ test('the one-screen start: its words, with the price and the example beside "fr
   assert.match(quick, /humanCheck\(a\.webConfig\)/);
   assert.match(quick, /if \(!humanReady\(hc\)\) return;/);
   assert.match(quick, /phoneSignupSendOtp\(start, hc\.token\(\), trap\.fields\(\)\)/);
-  assert.match(account, /quick\.intro\(\), quickForm\(\), quickWays\(\), legalLine\(\)/);
+  assert.match(account, /quick\.intro\(\), quickForm\(\), quickWays\(\), quick\.fine \? quick\.fine\(\) : null, legalLine\(\)/);
   assert.equal(stepPing('first_seen', 'web', ''), '/join/landlord/?step=first_seen&src=web');
 });
