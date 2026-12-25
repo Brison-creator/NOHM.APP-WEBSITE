@@ -442,14 +442,14 @@ fs.writeFileSync(tmp, Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJA
   await page.goto(`${BASE}/join/landlord/${api}&from=lp-hero`);
   // Screen 1: no form, five tiles.
   await page.waitForSelector('[data-ll-step=q-rentals]');
-  assert.match(await page.textContent('main'), /Step 1 of 7.*How many rentals do you have\?/s);
+  assert.match(await page.textContent('main'), /Step 1 of 3.*How many rentals do you have\?/s);
   assert.deepEqual(await page.locator('.lp-tile').allTextContents(), ['1', '2–4', '5–10', 'More than 10', 'None yet']);
   assert.equal(await page.locator('main input, main select, main textarea').count(), 0, 'no form before the questions are answered');
   await snap(page, 'landlord-q-rentals');
   await page.click('[data-answer="2-4"]');
   // Screen 2: four tiles, and Back to the first.
   await page.waitForSelector('[data-ll-step=q-pay]');
-  assert.match(await page.textContent('main'), /Step 2 of 7.*How do your tenants pay rent now\?/s);
+  assert.match(await page.textContent('main'), /Step 2 of 3.*How do your tenants pay rent now\?/s);
   assert.deepEqual(await page.locator('.lp-tile').allTextContents(), ['Cash or check', 'Zelle, Venmo or Cash App', 'Another app', 'I don’t have a tenant yet']);
   await page.click('[data-key=q-back]');
   await page.waitForSelector('[data-ll-step=q-rentals]');
@@ -461,7 +461,7 @@ fs.writeFileSync(tmp, Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJA
   // Screen 3: the account, Google first, then a phone, then email.
   await page.waitForSelector('[data-key=phone-signup]');
   const text = await page.textContent('main');
-  assert.match(text, /Step 3 of 7.*Create your free account.*Free to add your rentals\. No card needed to sign up\..*Rent collection is optional: \$7\.99\/mo, first month free\./s);
+  assert.match(text, /Step 3 of 3.*Create your free account.*Free to add your rentals\. No card needed to sign up\..*Rent collection is optional: \$7\.99\/mo, first month free\./s);
   const order = await page.evaluate(() => ['.b-googlerow', '[data-key=phone-signup]', '#f-email'].map((q) => document.querySelector(q).getBoundingClientRect().top));
   assert.ok(order[0] < order[1] && order[1] < order[2], `Google, then the phone, then email: ${order}`);
   assert.match(text, /By continuing you agree to NOHM’s Terms and Privacy Policy/);
@@ -475,7 +475,7 @@ fs.writeFileSync(tmp, Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJA
   await phoneSignUp(page);
   await page.waitForSelector('[data-ll-step=address]');
   assert.match(await page.textContent('main'), /Add your rental\. Free, takes 30 seconds\./);
-  assert.match(await page.textContent('main'), /Step 4 of 7/);
+  assert.match(await page.textContent('main'), /Set up your rental \(optional\): step 1 of 4/);
   await snap(page, 'landlord-address');
   const calls = await log();
   assert.equal(calls.find((c) => c.path === '/auth/phone-signup/verify-otp').body.role, 'PROPERTY_MANAGER');
@@ -488,7 +488,7 @@ fs.writeFileSync(tmp, Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJA
   await page.goto(`${BASE}/join/landlord/${api}&from=lp-hero`);
   await page.waitForSelector('[data-ll-step=address]');
   assert.equal(await page.locator('[data-ll-step=q-rentals]').count(), 0);
-  console.log('✓ Landlord: two tap questions (counted, Back works) → “Create your free account” (Google, phone, email; step 3 of 7) → phone sign-up as PROPERTY_MANAGER → “Add your rental” (step 4 of 7); signed in, the questions are skipped');
+  console.log('✓ Landlord: two tap questions (counted, Back works) → “Create your free account” (Google, phone, email; step 3 of 3) → phone sign-up as PROPERTY_MANAGER → “Add your rental” (setup, step 1 of 4); signed in, the questions are skipped');
   await ctx.close();
 }
 
@@ -502,7 +502,7 @@ fs.writeFileSync(tmp, Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJA
   await page.waitForSelector('[data-key=signin]');
   const text = await page.textContent('main');
   assert.match(text, /Welcome back/);
-  assert.doesNotMatch(text, /Step \d of 7/, 'signing in is not a numbered step');
+  assert.doesNotMatch(text, /Step \d of \d/, 'signing in is not a numbered step');
   await snap(page, 'landlord-sign-in');
   console.log('✓ Landlord with an account: “Already have an account? Sign in” on the first question goes straight to sign-in');
   await ctx.close();

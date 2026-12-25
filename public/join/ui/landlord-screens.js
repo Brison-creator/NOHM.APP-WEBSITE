@@ -17,7 +17,7 @@ import { trustMarks } from '../../nohm/trust.js';
 import { CARD_UNAVAILABLE } from '../../nohm/web-config.js';
 import { mountCardForm } from '../../book/ui/card.js';
 import {
-  landlordSource, stepPing, STEPS, stepNumber, pickRental, landlordStepFor, rentOf,
+  landlordSource, stepPing, ACCOUNT_STEPS, SETUP_STEPS, stepCount, countWords, adLine, planPriceWords, pickRental, landlordStepFor, rentOf,
   rentInput, detailsInput, listingBody, ordinal, BEDS, BATHS, bedsWords, bathsWords,
   DESCRIPTION_MIN, DESCRIPTION_MAX, dollars, roughDollars, streetOf, ymdWords, longDate, shortDate,
   offerFor, offerWords, planStartedBy, valueFor, lawHighlights, stateCodeOf,
@@ -47,14 +47,22 @@ function icon(name, cls = 'lp-ic') {
   return s;
 }
 
-/** "Step 2 of 7" with a segment a step; `doneThrough` marks steps finished (the payoff, the end). */
-export function counter(step, { doneThrough } = {}) {
-  const n = stepNumber(step);
-  const last = doneThrough != null ? doneThrough : n - 1;
+/**
+ * "Step 2 of 3" with a segment a step before the account; after it, the
+ * setup's own count. `done`: the step is finished (the payoff, the end).
+ */
+export function counter(step, { done = false } = {}) {
+  const c = stepCount(step);
+  const steps = c.setup ? SETUP_STEPS : ACCOUNT_STEPS;
   return h('div.lp-count', [
-    h('p.lp-count-text', doneThrough != null ? `${doneThrough} of ${STEPS.length} done` : `Step ${n} of ${STEPS.length}`),
-    h('ol.lp-segs', { 'aria-hidden': 'true' }, STEPS.map((s, i) => h('li', { class: i < last ? 'done' : i === last && doneThrough == null ? 'now' : '' }))),
+    h('p.lp-count-text', done ? `Your rental: ${c.n} of ${c.of} done` : countWords(c)),
+    h('ol.lp-segs', { 'aria-hidden': 'true' }, steps.map((s, i) => h('li', { class: i < c.n - (done ? 0 : 1) ? 'done' : i === c.n - 1 ? 'now' : '' }))),
   ]);
+}
+
+/** The setup is optional: every step of it can wait for the app (or the next visit here). */
+function skipSetup(a) {
+  return h('button.b-link', { type: 'button', dataset: { key: 'skip-setup' }, onClick: () => { a.state.ll.skipped = true; a.go('done'); } }, 'Skip for now');
 }
 
 /**
@@ -130,6 +138,19 @@ function keepAnswer(key, value) {
   try { sessionStorage.setItem(COUNTED_KEY, JSON.stringify([...counted, key])); } catch { /* no storage */ }
 }
 
+/** Over the first question: the ad they tapped, that signing up is free, and rent collection's price beside it. */
+function adIntro(a) {
+  let tags = '';
+  try { tags = sessionStorage.getItem('nohm:utm') || ''; } catch { /* no storage */ }
+  const ad = adLine(location.search, tags, window.NOHM_PRICING, a.now());
+  return h('div.lp-ad', [
+    h('p.lp-ad-line', ad.line),
+    h('p.lp-ad-free', 'Free to sign up, no card. About 2 minutes.'),
+    h('p.lp-ad-note', `Rent collection is optional: ${planPriceWords(window.NOHM_PRICING, a.now())}/mo, first month free.`),
+    ad.note ? h('p.lp-ad-note', { dataset: { key: 'ad-note' } }, ad.note) : null,
+  ]);
+}
+
 /** One question: its tiles, each a tap that answers and moves on. No typing. */
 export function questionScreen(a, key) {
   const i = QUESTIONS.findIndex((q) => q.key === key);
@@ -141,6 +162,7 @@ export function questionScreen(a, key) {
     onClick: () => { keepAnswer(key, o.v); a.go(next); },
   }, [h('span', o.label), icon('next', 'lp-tile-go')]));
   return screen(q.step, [
+    i === 0 ? adIntro(a) : null,
     counter(q.step),
     h('h1.b-h1', q.title),
     h('p.b-sub', i === 0 ? 'Two quick questions, then your account.' : 'Tap the one that fits best.'),
@@ -336,7 +358,7 @@ export function addressScreen(a) {
     h('p.b-sub', 'Start with the address. You can add more rentals later.'),
     h('div.lp-form', [search, results, picked, unitField]),
     err,
-  ], [go]);
+  ], [go, skipSetup(a)]);
 }
 
 class InApp extends Error {
@@ -439,7 +461,7 @@ export function rentScreen(a) {
     h('p.b-sub', 'How much, when it’s due, and when it starts.'),
     form,
     err,
-  ], [go]);
+  ], [go, skipSetup(a)]);
 }
 
 // ── Details (the listing the app keeps for the rental) ──────
@@ -544,7 +566,7 @@ export function detailsScreen(a) {
       h('div.b-field', [addBtn, picker, thumbs]),
     ]),
     err,
-  ], [go]);
+  ], [go, skipSetup(a)]);
 }
 
 // ── The payoff: what NOHM already knows ─────────────────────────────
@@ -584,7 +606,7 @@ export function payoffScreen(a) {
 
   const go = button('Continue', { key: 'payoff-next', onClick: () => a.go(landlordStep(a)) });
   return screen('payoff', [
-    counter('payoff', { doneThrough: stepNumber('details') }),
+    counter('payoff', { done: true }),
     h('h1.b-h1', `${streetOf(p)} is in.`),
     h('p.b-sub', 'Here’s what NOHM already knows about it.'),
     h('div.lp-summary', [icon('check', 'lp-ic lp-ic-ok'), h('div', [h('b', streetOf(p)), ...facts.map((f) => h('span', f))])]),
@@ -754,14 +776,18 @@ export function doneScreen(a) {
   const rent = rentOf(ll.planned);
   const started = Boolean(ll.planStarted);
   const later = !started && (ll.offerAnswered === 'later' || ll.offerAnswered === 'app');
-  if (!a.state.doneCounted) { a.state.doneCounted = true; countStep('done'); }
+  // Skipped part way: the account is ready, but the setup's end isn't counted.
+  const skipped = Boolean(ll.skipped) && landlordStep(a) !== 'done';
+  if (!skipped && !a.state.doneCounted) { a.state.doneCounted = true; countStep('done'); }
   const did = (title, sub) => h('li.done', [h('span.lp-tick', icon('check')), h('span', [h('b', title), sub ? h('small', sub) : null])]);
   const todo = (title, sub) => h('li', [h('span.lp-tick'), h('span', [h('b', title), sub ? h('small', sub) : null])]);
   return screen('done', [
-    counter('done', { doneThrough: STEPS.length }),
-    h('h1.b-h1', 'You’re set up.'),
-    h('p.b-sub', ll.rental ? `${streetOf(ll.rental)} is on NOHM. Three more steps in the app and rent comes to your bank.` : 'Your NOHM landlord account is ready.'),
+    skipped ? null : counter('offer', { done: true }),
+    h('h1.b-h1', skipped ? 'Your account is ready.' : 'You’re set up.'),
+    h('p.b-sub', skipped ? 'Set up your rental any time, in the app or here.' : ll.rental ? `${streetOf(ll.rental)} is on NOHM. Three more steps in the app and rent comes to your bank.` : 'Your NOHM landlord account is ready.'),
+    skipped ? button('Continue setting up here', { kind: 'sec', key: 'resume-setup', onClick: () => { ll.skipped = false; a.go(landlordStep(a)); } }) : null,
     h('ul.lp-checklist.lp-did', [
+      ll.rental ? null : did('Account created'),
       ll.rental ? did('Rental added', streetOf(ll.rental)) : null,
       rent ? did('Rent set', `${dollars(rent.rentCents)} a month, due the ${ordinal(rent.dueDay)}`) : null,
       ll.listing ? did('Details saved', 'Your listing, as a draft') : null,
@@ -769,6 +795,7 @@ export function doneScreen(a) {
     ]),
     h('h2.lp-h2', 'Next, in the app'),
     h('ul.lp-checklist', [
+      ll.rental ? null : todo('Add your rental', 'Just the address to start'),
       todo('Invite your tenant', 'They get a text and join in a minute'),
       todo('Connect your bank', 'Where your rent goes'),
       todo('Turn on rent collection', later ? 'Start your free month there' : null),

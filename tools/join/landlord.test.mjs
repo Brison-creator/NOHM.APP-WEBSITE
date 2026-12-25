@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   landlordSource, QUESTIONS, cleanAnswers, answersFrom, searchWithAnswers, entryStep, answerPing, signupPing,
-  STEPS, stepNumber, planPriceWords, FOUNDING_CUTOFF,
+  ACCOUNT_STEPS, SETUP_STEPS, stepCount, countWords, adLine, DEFAULT_AD_LINE, planPriceWords, FOUNDING_CUTOFF,
 } from '../../public/join/lib/landlord.js';
 import { inAppBrowser, chromeLink } from '../../public/nohm/google.js';
 
@@ -70,9 +70,56 @@ test('the two questions: the owner’s words and tiles, in order', () => {
     ['q_rentals', 'qr', ['1', '2-4', '5-10', '10plus', 'none']],
     ['q_pay', 'qp', ['cash', 'zelle', 'app', 'none']],
   ]);
-  // The questions and the account are steps 1 to 3 of 7; the setup follows.
-  assert.deepEqual(STEPS.map((s) => s.key), ['q-rentals', 'q-pay', 'account', 'address', 'rent', 'details', 'offer']);
-  assert.deepEqual(['q-rentals', 'q-pay', 'account', 'address'].map(stepNumber), [1, 2, 3, 4]);
+});
+
+test('two counts, never one: 3 steps to the account, then the rental’s own optional setup of 4', () => {
+  assert.deepEqual(ACCOUNT_STEPS, ['q-rentals', 'q-pay', 'account']);
+  assert.deepEqual(SETUP_STEPS, ['address', 'rent', 'details', 'offer']);
+  assert.deepEqual(ACCOUNT_STEPS.map((s) => countWords(stepCount(s))), ['Step 1 of 3', 'Step 2 of 3', 'Step 3 of 3']);
+  assert.equal(countWords(stepCount('address')), 'Set up your rental (optional): step 1 of 4');
+  assert.equal(countWords(stepCount('checkout')), 'Set up your rental (optional): step 4 of 4');
+  const ui = read('join/ui/landlord-screens.js');
+  assert.doesNotMatch(ui + read('join/app.js') + read('join/lib/landlord.js'), /of 7\b/);
+  // Optional means optional: the address, the rent and the details can each be skipped,
+  // and a setup that was skipped is never counted as reaching the end.
+  assert.equal(ui.split('[go, skipSetup(a)]').length - 1, 3);
+  assert.match(ui, /if \(!skipped && !a\.state\.doneCounted\) \{ a\.state\.doneCounted = true; countStep\('done'\); \}/);
+});
+
+test('the first screen opens with the line of the ad they tapped', () => {
+  const now = new Date('2026-12-25T12:00:00Z');
+  const pricing = { rentals: { plan: 7.99 } };
+  const line = (ad, p = pricing) => adLine(`?utm_source=facebook&utm_content=${ad}`, '', p, now);
+  assert.deepEqual(line('7104-back-direct'), {
+    line: '4 rentals. $7,104 a year back in your pocket.',
+    note: 'Example: a manager at 10% of $1,500 rent on four rentals is $7,200 a year; NOHM rent collection is $95.88. Payment fees apply.',
+  });
+  assert.deepEqual(line('1147-autopilot-direct'), {
+    line: '11:47 PM. Your tenant needs a plumber. You need sleep.',
+    note: 'Autopilot is a paid plan. NOHM pros are limited in some areas for now; you can invite the contractors you already use.',
+  });
+  for (const ad of ['manager-fee-direct', 'take-back-10-direct']) assert.deepEqual(line(ad), { line: 'Why give a manager 10%?' });
+  assert.deepEqual(line('repair-call-direct'), { line: 'Tired of the 11 PM repair call?' });
+  assert.deepEqual(line('stressful-direct'), { line: 'Own the property. Get your life back.' });
+  // No ad, or one the list doesn't know (never its own text on the page): the plain line.
+  assert.equal(DEFAULT_AD_LINE.line, 'The free app for landlords who run it themselves.');
+  for (const s of ['', '?utm_content=', '?utm_content=%3Cb%3Ehi', '?utm_content=constructor']) assert.equal(adLine(s, '', pricing, now), DEFAULT_AD_LINE, s);
+  // The tab's tags stand in when the address has none; the address wins.
+  assert.equal(adLine('', 'utm_content=stressful-direct', pricing, now).line, 'Own the property. Get your life back.');
+  assert.equal(adLine('?utm_content=repair-call-direct', 'utm_content=stressful-direct', pricing, now).line, 'Tired of the 11 PM repair call?');
+  // The $7,104 is only true at $7.99 a month: at another price the claim goes.
+  assert.equal(line('7104-back-direct', { rentals: { plan: 14.99 } }), DEFAULT_AD_LINE);
+  // Free to sign up, always with rent collection's price beside it.
+  const ui = read('join/ui/landlord-screens.js');
+  assert.match(ui, /'Free to sign up, no card\. About 2 minutes\.'/);
+  assert.match(ui, /`Rent collection is optional: \$\{planPriceWords\(window\.NOHM_PRICING, a\.now\(\)\)\}\/mo, first month free\.`/);
+  assert.match(ui, /i === 0 \? adIntro\(a\) : null/);
+});
+
+test('inside Facebook on an iPhone, where Google can’t sign in, the phone is the first and blue way to sign up', () => {
+  const account = read('nohm/account.js');
+  assert.match(account, /if \(googleBlocked && mode === 'signup' && !a\.state\.phoneSignupOff\) return null;/);
+  assert.match(account, /kind: googleBlocked \? 'main' : 'sec', key: 'phone-signup'/);
 });
 
 test('someone not signed in starts on the first question not answered, then the account', () => {

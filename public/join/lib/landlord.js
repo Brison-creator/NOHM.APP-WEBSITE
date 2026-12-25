@@ -125,22 +125,68 @@ export function signupPing(src, answers) {
 
 // ── The steps ───────────────────────────────────────────────────────
 
-/** The seven numbered steps: "Step 4 of 7". The done screen comes after them. */
-export const STEPS = [
-  { key: 'q-rentals', label: 'Rentals' },
-  { key: 'q-pay', label: 'Rent today' },
-  { key: 'account', label: 'Account' },
-  { key: 'address', label: 'Rental' },
-  { key: 'rent', label: 'Rent' },
-  { key: 'details', label: 'Details' },
-  { key: 'offer', label: 'Free month' },
-];
+/**
+ * Two counts, never one: what stands between a visitor and an account ("Step 1
+ * of 3": the two questions and the account), then, once the account exists,
+ * the rental's own optional setup ("Set up your rental (optional): 1 of 4").
+ * Someone from an ad is never shown the setup's steps before the account.
+ */
+export const ACCOUNT_STEPS = ['q-rentals', 'q-pay', 'account'];
+export const SETUP_STEPS = ['address', 'rent', 'details', 'offer'];
 
-/** 1-based number of a step ('payoff' belongs to the step it follows, 'checkout' to the offer); null for done. */
-export function stepNumber(step) {
+/**
+ * Where a step is in its own count: { n, of, setup }. 'payoff' belongs to the
+ * step it follows, 'checkout' to the offer; null for done.
+ */
+export function stepCount(step) {
   const key = step === 'payoff' ? 'details' : step === 'checkout' ? 'offer' : step;
-  const i = STEPS.findIndex((s) => s.key === key);
-  return i < 0 ? null : i + 1;
+  for (const list of [ACCOUNT_STEPS, SETUP_STEPS]) {
+    const i = list.indexOf(key);
+    if (i >= 0) return { n: i + 1, of: list.length, setup: list === SETUP_STEPS };
+  }
+  return null;
+}
+
+/** The count's words. */
+export function countWords({ n, of, setup }) {
+  return setup ? `Set up your rental (optional): step ${n} of ${of}` : `Step ${n} of ${of}`;
+}
+
+// ── The ad they tapped, over the first question ─────────────────────
+// Facebook ads open this page directly, so its first line is the ad's own
+// (?utm_content=<ad>); anything else gets the plain one. `note` is the small
+// print a line needs to be true.
+
+/** The $7,104: a manager at 10% of $1,500 on four rentals, less twelve months of the plan at $7.99. */
+const MANAGER_YEAR_CENTS = 720000;
+const BACK_CLAIM_CENTS = 710400;
+
+const MANAGER_LINE = { line: 'Why give a manager 10%?' };
+const AD_LINES = {
+  '7104-back-direct': { line: '4 rentals. $7,104 a year back in your pocket.' },
+  '1147-autopilot-direct': {
+    line: '11:47 PM. Your tenant needs a plumber. You need sleep.',
+    note: 'Autopilot is a paid plan. NOHM pros are limited in some areas for now; you can invite the contractors you already use.',
+  },
+  'manager-fee-direct': MANAGER_LINE,
+  'take-back-10-direct': MANAGER_LINE,
+  'repair-call-direct': { line: 'Tired of the 11 PM repair call?' },
+  'stressful-direct': { line: 'Own the property. Get your life back.' },
+};
+export const DEFAULT_AD_LINE = { line: 'The free app for landlords who run it themselves.' };
+
+/**
+ * The line for this visit: { line, note? }. The address's utm_content wins
+ * over the tab's tags. The $7,104 line shows only while the plan's price
+ * makes it true (it stops by itself when pricing.js goes to $14.99).
+ */
+export function adLine(search, tags, pricing, now) {
+  const ad = new URLSearchParams(search || '').get('utm_content') || new URLSearchParams(tags || '').get('utm_content') || '';
+  const found = Object.hasOwn(AD_LINES, ad) ? AD_LINES[ad] : DEFAULT_AD_LINE;
+  if (ad !== '7104-back-direct') return found;
+  const year = centsOf(planPriceWords(pricing, now)) * 12;
+  if (Math.floor((MANAGER_YEAR_CENTS - year) / 100) * 100 !== BACK_CLAIM_CENTS) return DEFAULT_AD_LINE;
+  return { ...found, note: `Example: a manager at 10% of $1,500 rent on four rentals is ${dollars(MANAGER_YEAR_CENTS)} a year; NOHM rent collection is ${dollars(year)}. Payment fees apply.` };
 }
 
 /** A rental that is really on NOHM (its structure confirmed, so the app lists it). */

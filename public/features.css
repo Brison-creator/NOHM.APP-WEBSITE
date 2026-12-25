@@ -21,7 +21,8 @@
 .f-item h3 { margin: 22px 0 8px; font-size: clamp(28px, 2.6vw, 36px); line-height: 1.1; font-family: var(--font-display); font-weight: var(--weight-heading); letter-spacing: var(--tracking-headline); word-spacing: var(--word-spacing-headline); }
 .f-item p { margin: 0; font-size: 18px; line-height: 1.5; color: #5c5e62; }
 .f-dots { display: flex; justify-content: center; gap: 10px; padding: 22px 0 0; }
-.f-dots button { width: 9px; height: 9px; padding: 0; border: 0; border-radius: 50%; background: #b8b9bc; cursor: pointer; }
+.f-dots button { position: relative; width: 9px; height: 9px; padding: 0; border: 0; border-radius: 50%; background: #b8b9bc; cursor: pointer; }
+.f-dots button::before { content: ""; position: absolute; inset: -16px -5px; } /* a thumb's reach around a small dot */
 .f-dots button[aria-current="true"] { background: #171a20; }
 .features .after { padding: 28px 24px 0; max-width: 1200px; margin: 0 auto; }
 .features .after .btn { display: inline-flex; min-width: 200px; }

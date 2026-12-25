@@ -227,16 +227,16 @@ async function walk(width, height, { prefix, keyboard = false, zoomName } = {}) 
   await page.goto(`http://localhost:${PORT}/join/landlord/?api=${encodeURIComponent(API)}&from=lp-hero`);
   // Taps first (owner, 2026-12-22): two questions, then the account.
   await page.waitForSelector('[data-ll-step=q-rentals]');
-  assert.match(await page.textContent('main'), /Step 1 of 7.*How many rentals do you have\?/s);
+  assert.match(await page.textContent('main'), /Step 1 of 3.*How many rentals do you have\?/s);
   await shot(page, P('00a-q-rentals'));
   await page.click('[data-answer="2-4"]');
   await page.waitForSelector('[data-ll-step=q-pay]');
-  assert.match(await page.textContent('main'), /Step 2 of 7.*How do your tenants pay rent now\?/s);
+  assert.match(await page.textContent('main'), /Step 2 of 3.*How do your tenants pay rent now\?/s);
   await shot(page, P('00b-q-pay'));
   await page.click('[data-answer=zelle]');
   await page.waitForSelector('[data-key=phone-signup]');
   await page.waitForSelector('.fake-google');
-  assert.match(await page.textContent('main'), /Step 3 of 7.*Create your free account.*Free to add your rentals\. No card needed to sign up\..*Rent collection is optional: \$7\.99\/mo, first month free\./s);
+  assert.match(await page.textContent('main'), /Step 3 of 3.*Create your free account.*Free to add your rentals\. No card needed to sign up\..*Rent collection is optional: \$7\.99\/mo, first month free\./s);
   await shot(page, P('00-account'));
   await shot(page, P('00-account-full'), { full: true });
   await signUp(page);
@@ -328,6 +328,21 @@ try {
     await shot(page, 'kbd-390-rent-keyboard-open', { keepScroll: true });
     await ctx.close();
     console.log('✓ Keyboard open: Save rent stays above it');
+  }
+
+  // The setup is optional: skipped at the address, the account is ready, the end isn't counted, and it can be picked up again.
+  {
+    const { ctx, page, mock } = await newPage(390, 844);
+    await signUp(page);
+    await page.click('[data-key=skip-setup]');
+    await page.waitForSelector('[data-ll-step=done]');
+    assert.match(await page.textContent('main'), /Your account is ready\..*Add your rental/s);
+    await shot(page, 'skip-390-done');
+    assert.ok(!mock.w.heads.some((u) => u.includes('step=done')), 'a skipped setup is not counted as done');
+    await page.click('[data-key=resume-setup]');
+    await page.waitForSelector('[data-ll-step=address]');
+    await ctx.close();
+    console.log('✓ Setup skipped: the account is ready, not counted as done, and picked up again');
   }
 
   // 200% zoom on a 1280-wide computer: 640 CSS pixels.

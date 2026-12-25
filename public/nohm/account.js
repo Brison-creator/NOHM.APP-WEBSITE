@@ -166,8 +166,11 @@ export function accountScreen(a, opts = {}) {
   // Google's script won't load, the row says so instead of a button.
   // Inside Facebook's or Instagram's browser Google won't sign in: on
   // Android the button opens this page in Chrome; on an iPhone it says how.
+  // (signing up there, the phone comes first: phoneSignupButton says it under its button).
+  const googleBlocked = Boolean(inAppBrowser(navigator.userAgent)) && !/Android/i.test(navigator.userAgent);
   function googleRow() {
     const inApp = inAppBrowser(navigator.userAgent);
+    if (googleBlocked && mode === 'signup' && !a.state.phoneSignupOff) return null;
     if (inApp) {
       const app = inApp === 'instagram' ? 'Instagram' : 'Facebook';
       if (/Android/i.test(navigator.userAgent)) {
@@ -281,7 +284,11 @@ export function accountScreen(a, opts = {}) {
   // Offered only when the server has phone sign-up: not on a server from
   // before /config/web (it 404s that too), nor after a send-otp 404.
   function phoneSignupButton() {
-    const row = h('div.b-phonesignup', { hidden: true }, [button('Sign up with your phone', { kind: 'sec', key: 'phone-signup', onClick: () => { mode = 'signup-phone'; draw(); } }), h('p.b-or', 'or with email')]);
+    const row = h('div.b-phonesignup', { hidden: true }, [
+      button('Sign up with your phone', { kind: googleBlocked ? 'main' : 'sec', key: 'phone-signup', onClick: () => { mode = 'signup-phone'; draw(); } }),
+      googleBlocked ? h('p.b-small.b-google-off', `Google doesn’t sign in inside the ${inAppBrowser(navigator.userAgent) === 'instagram' ? 'Instagram' : 'Facebook'} app. To use it, tap ••• and “Open in browser”.`) : null,
+      h('p.b-or', 'or with email'),
+    ]);
     if (!a.state.phoneSignupOff) {
       a.webConfig().then((cfg) => { if (cfg.phoneSignup && !a.state.phoneSignupOff) row.hidden = false; }).catch(() => {});
     }

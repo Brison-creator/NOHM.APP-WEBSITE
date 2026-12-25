@@ -48,6 +48,12 @@
   -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
 }
 .menu-btn:hover { background: #e6e7e9; }
+/* A thumb's reach (44px) around the logo and the Menu button, and footer
+   links 40px tall on phones: the same look, a bigger target. */
+.bar > a:first-child { padding: 15px 12px 15px 20px; margin: 0 -12px 0 -20px; }
+.menu-btn { position: relative; }
+.menu-btn::after { content: ""; position: absolute; inset: -6px -8px; }
+@media (max-width: 735px) { footer > a { padding: 12px 0; margin: -4px 0; } }
 /* Clear over a photo: white wordmark and a frosted Menu button. */
 .bar.clear a { color: #fff; }
 .bar.clear .menu-btn { color: #fff; background: rgba(255, 255, 255, 0.16); }

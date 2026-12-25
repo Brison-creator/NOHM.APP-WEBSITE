@@ -51,6 +51,13 @@
 .lp-segs li.done { background: #171a20; }
 .lp-segs li.now { background: #356ca3; }
 
+/* Over the first question: the ad they tapped, small, so the question stays the screen's title. */
+.lp-ad { margin: -6px 0 18px; }
+.lp-ad p { margin: 0; }
+.lp-ad .lp-ad-line { font: var(--weight-ui-strong) 16px/1.35 var(--font-text); color: #171a20; }
+.lp-ad .lp-ad-free { margin-top: 3px; font: var(--weight-ui) 14px/1.4 var(--font-text); color: #393c41; }
+.lp-ad .lp-ad-note { margin-top: 3px; font-size: 12px; line-height: 1.4; color: #6e6e73; }
+
 /* The two tap questions before the account: one tile an answer, a thumb
    tall, the whole row the target. */
 .lp-tiles { display: grid; gap: 10px; margin: 22px 0 0; }
@@ -177,3 +184,5 @@ body[data-join="landlord"] .b-tab { height: 44px; }
 .b-files .b-inline { flex: none; min-height: 44px; }
 .b-pledge-oath { margin: 22px 0 16px; padding: 14px 16px; border-left: 3px solid #171a20; background: #f4f4f4; font-size: 15.5px; line-height: 1.5; color: #171a20; }
 .b-pledge-date { margin: 12px 0 0; font-size: 15px; color: #171a20; }
+/* The setup skipped: back into it, under the done screen's first line. */
+.lp-body > .b-btn { margin-top: 18px; }
