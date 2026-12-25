@@ -453,8 +453,8 @@
   function hoRequest() {
     var d = S.draft, t = trade(d.trade), h = '<div class="d-pad">';
     h += '<button class="d-back" data-act="go" data-view="home">← Back</button>';
-    h += '<h1 class="d-h1">' + t.name + '</h1><p class="d-sub">Tell your pro what’s wrong. A few words is enough.</p>';
-    h += '<label class="d-field"><span>What’s going on?</span><textarea id="d-issue" maxlength="300">' + esc(d.issue) + '</textarea></label>';
+    h += '<h1 class="d-h1">' + t.name + '</h1><p class="d-sub">Pick what’s wrong and how soon.</p>';
+    h += '<h2 class="d-h2">What’s wrong?</h2><button type="button" class="d-choice on" aria-pressed="true"><b>' + esc(d.issue) + '</b></button>';
     h += '<h2 class="d-h2">How soon?</h2>';
     [['STANDARD', 'Standard', (P.standardLeadHours || 48) + ' hours or more after you book. No NOHM fee.'],
       ['EXPRESS', 'Express · ' + money(fee('express')), 'A pro today. Goes straight to the closest pro.'],
@@ -761,12 +761,12 @@
     chat: function (el) { go('chat', el.dataset.id); },
     card: function (el) { S.card = el.dataset.v; },
     trade: function (el) { S.draft = { trade: el.dataset.trade, issue: trade(el.dataset.trade).issue, tier: 'STANDARD', window: 'Morning (8–11 AM)' }; go('request'); },
-    tier: function (el) { S.draft.issue = val('d-issue') || S.draft.issue; S.draft.tier = el.dataset.v; },
-    window: function (el) { S.draft.issue = val('d-issue') || S.draft.issue; S.draft.window = el.dataset.v; },
+    tier: function (el) { S.draft.tier = el.dataset.v; },
+    window: function (el) { S.draft.window = el.dataset.v; },
     submit: function () {
       var d = S.draft;
       if (d.tier === 'EXPRESS') {
-        var j = newJob({ trade: d.trade, issue: val('d-issue'), tier: 'EXPRESS' });
+        var j = newJob({ trade: d.trade, issue: d.issue, tier: 'EXPRESS' });
         j.status = 'OFFERED'; j.pro = 0; j.offerEnds = now() + EXPRESS_SECONDS * 1000;
         S.proOnShift = true; S.pro = 0;
         notify('pro', 'Express offer', 'A ' + trade(j.trade).name.toLowerCase() + ' job nearby. You have ' + EXPRESS_SECONDS + ' seconds to take it.');
@@ -776,7 +776,7 @@
         notify('homeowner', 'We didn’t book that', 'Your card didn’t go through, so no pro was booked. Update your card and try again.');
         go('inbox');
       } else {
-        var k = newJob({ trade: d.trade, issue: val('d-issue'), tier: d.tier, window: d.window });
+        var k = newJob({ trade: d.trade, issue: d.issue, tier: d.tier, window: d.window });
         go('job', k.id);
       }
       S.draft = null;

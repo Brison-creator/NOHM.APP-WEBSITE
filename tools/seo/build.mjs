@@ -429,7 +429,7 @@ function servicePage(s) {
     section(`What ${s.who} can handle.`, specs(issues)),
     section('Pick your speed.', SPEEDS),
     section('Three steps. Done.', steps([
-      ['Tell NOHM what’s wrong.', `Pick ${s.label === 'HVAC' ? 'HVAC' : s.label.toLowerCase()}, add a photo and a few words.`],
+      ['Tell NOHM what’s wrong.', `Pick ${s.label === 'HVAC' ? 'HVAC' : s.label.toLowerCase()} and the problem. You can add photos and a few words for your pro.`],
       ['A local pro accepts.', 'See who’s coming and track them on the way.'],
       ['Handled and saved.', 'Pay in the app, and the work is saved to your home’s record.'],
     ])),
