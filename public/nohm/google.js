@@ -42,10 +42,10 @@ function loadGis() {
   return gisLoad;
 }
 
-/** Render Google's button into `host`; `onToken(idToken)` fires on success. */
+/** Render Google's button into `host`; `onToken(idToken)` fires on success, `onClick()` when it's tapped. */
 let initialized = false;
 let tokenHandler = null; // the latest mount's handler; GIS initializes once
-export async function mountGoogleButton({ host, clientId, onToken }) {
+export async function mountGoogleButton({ host, clientId, onToken, onClick }) {
   await loadGis();
   tokenHandler = onToken;
   if (!initialized) window.google.accounts.id.initialize({
@@ -55,5 +55,5 @@ export async function mountGoogleButton({ host, clientId, onToken }) {
     auto_select: false,
   });
   initialized = true;
-  window.google.accounts.id.renderButton(host, { theme: 'outline', size: 'large', width: host.clientWidth || 320, text: 'continue_with', shape: 'rectangular' });
+  window.google.accounts.id.renderButton(host, { theme: 'outline', size: 'large', width: host.clientWidth || 320, text: 'continue_with', shape: 'rectangular', ...(onClick ? { click_listener: onClick } : {}) });
 }

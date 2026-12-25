@@ -196,8 +196,9 @@ test('each step is counted in the site’s logs, with where they came from and n
   assert.deepEqual(COUNTED_STEPS, ['rental_added', 'rent_set', 'details_set', 'offer_seen', 'offer_started', 'done']);
   assert.equal(stepPing('rent_set', 'fb-landlords'), '/join/landlord/?step=rent_set&src=fb-landlords');
   assert.equal(stepPing('payoff', 'web'), null);
+  assert.equal(stepPing('done', 'fb-landlords', '7104-back-direct'), '/join/landlord/?step=done&src=fb-landlords&utm_content=7104-back-direct');
   const ui = read('join/ui/landlord-screens.js');
-  assert.match(ui, /fetch\(url, \{ method: 'HEAD', cache: 'no-store' \}\)/);
+  assert.match(ui, /fetch\(url, \{ method: 'HEAD', cache: 'no-store', keepalive: true \}\)/);
   for (const s of COUNTED_STEPS) assert.match(ui, new RegExp(`countStep\\('${s}'\\)`), s);
 });
 

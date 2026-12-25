@@ -9,7 +9,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  landlordSource, QUESTIONS, cleanAnswers, answersFrom, searchWithAnswers, entryStep, answerPing, signupPing,
+  landlordSource, adTag, stepPing, startPing, QUESTIONS, cleanAnswers, answersFrom, searchWithAnswers, entryStep, answerPing, signupPing,
   ACCOUNT_STEPS, SETUP_STEPS, stepCount, countWords, adLine, DEFAULT_AD_LINE, planPriceWords, FOUNDING_CUTOFF,
 } from '../../public/join/lib/landlord.js';
 import { inAppBrowser, chromeLink } from '../../public/nohm/google.js';
@@ -55,7 +55,7 @@ test('the page runs the join app as a landlord, kept out of search and frames', 
 test('the done screen (after the setup) sends them to their phone’s store through /get, and counts nothing personal', () => {
   const ui = read('join/ui/landlord-screens.js');
   assert.match(ui, /href: `\/get\/\?to=\$\{store\}&from=\$\{from\}`/);
-  assert.match(ui, /fetch\(signupPing\(landlordSource\(search, tags\), readAnswers\(\)\), \{ method: 'HEAD'/);
+  assert.match(ui, /count\(\(src, ad\) => signupPing\(src, readAnswers\(\), ad\), search\);/);
 });
 
 // Owner, 2026-12-22 ("just do it like they do ... we need to get some people
@@ -158,12 +158,29 @@ test('the answers are counted, never tied to a person: a HEAD with the tile’s 
   assert.match(ui, /sessionStorage\.setItem\(ANSWERS_KEY, JSON\.stringify\(answers\)\)/);
   assert.doesNotMatch(ui, /localStorage\.setItem\(ANSWERS_KEY/);
   assert.doesNotMatch(ui + read('nohm/api.js'), /heardFrom|answers: readAnswers|qr:|qp:/);
-  assert.match(ui, /fetch\(url, \{ method: 'HEAD', cache: 'no-store' \}\)/);
+  assert.match(ui, /fetch\(url, \{ method: 'HEAD', cache: 'no-store', keepalive: true \}\)/);
   // Each tile is a button that answers and moves on: no typing on these screens.
   const q = ui.slice(ui.indexOf('export function questionScreen'), ui.indexOf('// ── Loading where the landlord is'));
   assert.match(q, /h\('button\.lp-tile'/);
   assert.doesNotMatch(q, /h\('input|h\('textarea|h\('select/);
   assert.match(q, /onClick: \(\) => \{ keepAnswer\(key, o\.v\); a\.go\(next\); \}/);
+});
+
+test('every count says which ad sent it: the address’s utm_content, else the one the tab kept, and only a plain name', () => {
+  assert.equal(adTag('?utm_source=facebook&utm_content=stressful-direct&qr=1', 'utm_content=other'), 'stressful-direct');
+  assert.equal(adTag('?from=lp-hero', 'utm_source=facebook&utm_content=repair-call-direct'), 'repair-call-direct');
+  assert.equal(adTag('', ''), '');
+  for (const bad of ['a@b.co', '(555) 010-0000', 'x'.repeat(61), '<b>']) assert.equal(adTag(`?utm_content=${encodeURIComponent(bad)}`, ''), '', bad);
+  assert.equal(answerPing('rentals', '1', 'fb-landlords', 'x-direct'), '/join/landlord/?step=q_rentals&v=1&src=fb-landlords&utm_content=x-direct');
+  assert.equal(signupPing('fb-landlords', { pay: 'app' }, 'x-direct'), '/join/landlord/?signup=done&src=fb-landlords&qp=app&utm_content=x-direct');
+  assert.equal(stepPing('account_seen', 'web', ''), '/join/landlord/?step=account_seen&src=web');
+  assert.equal(stepPing('setup_skipped', 'web', 'x-direct'), '/join/landlord/?step=setup_skipped&src=web&utm_content=x-direct');
+  assert.equal(startPing('google', 'web', 'x-direct'), '/join/landlord/?step=signup_started&v=google&src=web&utm_content=x-direct');
+  assert.equal(startPing('555-0100', 'web'), null, 'only the method');
+  // The account screen counts for the landlord page only.
+  const app = read('join/app.js');
+  assert.equal(app.match(/onSignupShown/g).length, 1);
+  assert.equal(app.match(/onSignupStart/g).length, 1);
 });
 
 test('the account comes after the questions, free-led with the price beside it; a signed-in landlord skips the questions', () => {
@@ -184,5 +201,5 @@ test('the account comes after the questions, free-led with the price beside it; 
   assert.match(account, /const hc = humanCheck\(a\.webConfig\);/);
   assert.match(account, /hint: SMS_CONSENT/);
   assert.match(account, /By continuing you agree to NOHM’s /);
-  assert.match(account, /h\('a\.b-btn\.sec\.b-google-out', \{ href: chromeLink\(location, tags\) \}, 'Continue with Google'\)/);
+  assert.match(account, /h\('a\.b-btn\.sec\.b-google-out', \{ href: chromeLink\(location, tags\), onClick: startedGoogle \}, 'Continue with Google'\)/);
 });

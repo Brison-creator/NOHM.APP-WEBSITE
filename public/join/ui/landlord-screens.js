@@ -17,7 +17,7 @@ import { trustMarks } from '../../nohm/trust.js';
 import { CARD_UNAVAILABLE } from '../../nohm/web-config.js';
 import { mountCardForm } from '../../book/ui/card.js';
 import {
-  landlordSource, stepPing, ACCOUNT_STEPS, SETUP_STEPS, stepCount, countWords, adLine, planPriceWords, pickRental, landlordStepFor, rentOf,
+  landlordSource, adTag, stepPing, startPing, ACCOUNT_STEPS, SETUP_STEPS, stepCount, countWords, adLine, planPriceWords, pickRental, landlordStepFor, rentOf,
   rentInput, detailsInput, listingBody, ordinal, BEDS, BATHS, bedsWords, bathsWords,
   DESCRIPTION_MIN, DESCRIPTION_MAX, dollars, roughDollars, streetOf, ymdWords, longDate, shortDate,
   offerFor, offerWords, planStartedBy, valueFor, lawHighlights, stateCodeOf,
@@ -62,7 +62,7 @@ export function counter(step, { done = false } = {}) {
 
 /** The setup is optional: every step of it can wait for the app (or the next visit here). */
 function skipSetup(a) {
-  return h('button.b-link', { type: 'button', dataset: { key: 'skip-setup' }, onClick: () => { a.state.ll.skipped = true; a.go('done'); } }, 'Skip for now');
+  return h('button.b-link', { type: 'button', dataset: { key: 'skip-setup' }, onClick: () => { a.state.ll.skipped = true; countOnce('setup_skipped', (src, ad) => stepPing('setup_skipped', src, ad)); a.go('done'); } }, 'Skip for now');
 }
 
 /**
@@ -82,12 +82,39 @@ export function friendly(ex) {
   return ex.message || 'That didn’t go through. Try again.';
 }
 
-/** Counts a step in the site's logs (tools/ads/report.py): where they came from, never who. */
-export function countStep(step) {
+/**
+ * One count in the site's logs (tools/ads/report.py): `make(src, ad)` gives its
+ * address from where they came from and which ad they tapped, never who.
+ */
+function count(make, search = location.search) {
   let tags = '';
   try { tags = sessionStorage.getItem('nohm:utm') || ''; } catch { /* no storage */ }
-  const url = stepPing(step, landlordSource(location.search, tags));
-  if (url) fetch(url, { method: 'HEAD', cache: 'no-store' }).catch(() => {});
+  const url = make(landlordSource(search, tags), adTag(search, tags));
+  if (url) fetch(url, { method: 'HEAD', cache: 'no-store', keepalive: true }).catch(() => {});
+}
+
+/** A count sent once a tab. */
+function countOnce(key, make) {
+  let counted = [];
+  try { counted = JSON.parse(sessionStorage.getItem(COUNTED_KEY) || '[]') || []; } catch { counted = []; }
+  if (counted.includes(key)) return;
+  count(make);
+  try { sessionStorage.setItem(COUNTED_KEY, JSON.stringify([...counted, key])); } catch { /* no storage */ }
+}
+
+/** Counts a step of the setup. */
+export function countStep(step) {
+  count((src, ad) => stepPing(step, src, ad));
+}
+
+/** The account step, shown to someone signing up (not signing in). */
+export function countAccountSeen() {
+  countOnce('account_seen', (src, ad) => stepPing('account_seen', src, ad));
+}
+
+/** A sign-up started: 'phone', 'google' or 'email', each once a tab. */
+export function countSignupStart(method) {
+  countOnce(`start_${method}`, (src, ad) => startPing(method, src, ad));
 }
 
 /**
@@ -96,9 +123,7 @@ export function countStep(step) {
  * tapped before it, never who. The answers have done their job then.
  */
 export function countSignup(search) {
-  let tags = '';
-  try { tags = sessionStorage.getItem('nohm:utm') || ''; } catch { /* no storage */ }
-  fetch(signupPing(landlordSource(search, tags), readAnswers()), { method: 'HEAD', cache: 'no-store' }).catch(() => {});
+  count((src, ad) => signupPing(src, readAnswers(), ad), search);
   try { sessionStorage.removeItem(ANSWERS_KEY); } catch { /* no storage */ }
 }
 
@@ -128,14 +153,7 @@ function keepAnswer(key, value) {
   try { sessionStorage.setItem(ANSWERS_KEY, JSON.stringify(answers)); } catch { /* no storage: the address still has them */ }
   try { history.replaceState(null, '', `${location.pathname}${searchWithAnswers(location.search, answers)}${location.hash}`); } catch { /* fine */ }
   // Counted once a question per tab (a changed answer isn't counted twice).
-  let counted = [];
-  try { counted = JSON.parse(sessionStorage.getItem(COUNTED_KEY) || '[]') || []; } catch { counted = []; }
-  if (counted.includes(key)) return;
-  let tags = '';
-  try { tags = sessionStorage.getItem('nohm:utm') || ''; } catch { /* no storage */ }
-  const url = answerPing(key, value, landlordSource(location.search, tags));
-  if (url) fetch(url, { method: 'HEAD', cache: 'no-store' }).catch(() => {});
-  try { sessionStorage.setItem(COUNTED_KEY, JSON.stringify([...counted, key])); } catch { /* no storage */ }
+  countOnce(key, (src, ad) => answerPing(key, value, src, ad));
 }
 
 /** Over the first question: the ad they tapped, that signing up is free, and rent collection's price beside it. */

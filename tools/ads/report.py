@@ -14,6 +14,9 @@ badge they tapped (the badges go through /get?to=...) and who reached the sign-u
 On the landlord page it also says how far down people got (each part of the
 page, from public/go/landlords/track.js), which questions they opened, how long
 they stayed, and how the hero test's two headlines are doing.
+On the landlord sign-up page it says, for each ad (utm_content), how many people
+came, how far they got (questions, account step, sign-up started, account made,
+setup) and where most of them stopped.
 No addresses or other identifiers are printed: visitors are counted, never named.
 
 Needs the AWS CLI with amplify:GenerateAccessLogs on the NOHM.APP-WEBSITE app.
@@ -25,10 +28,14 @@ import csv
 import datetime as dt
 import io
 import json
+import re
 import subprocess
 import sys
+import threading
+import time
 import urllib.parse as up
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from zoneinfo import ZoneInfo
 
 APP_ID = 'd2wr7hulekko6k'
@@ -94,24 +101,50 @@ TEST_MIN_ACTIONS = 8
 BOT_WORDS = ('bot', 'crawler', 'spider', 'facebookexternalhit', 'meta-external', 'headless', 'curl', 'python', 'preview', 'scan')
 UA_KEY = 'cs\\(User-Agent)'
 REF_KEY = 'cs\\(Referer)'
+FETCH_AT_ONCE = 8
+START_GAP = 1.5  # seconds between two requests for a log file (fetch_rows)
 
 
 def fetch_rows(start, end):
-    # One day at a time: the logs come a day's worth per request.
-    rows, t = [], start
+    # A day a request (Amplify refuses much longer ones). Each takes Amplify
+    # 10 to 20 seconds to make, so a long range asks for several at once.
+    spans, t = [], start
     while t < end:
-        rows += fetch_span(t, min(t + dt.timedelta(days=1), end))
+        spans.append((t, min(t + dt.timedelta(days=1), end)))
         t += dt.timedelta(days=1)
-    return rows
+    lock, last = threading.Lock(), [0.0]
+
+    def ask(span):
+        # Amplify names each file by the second it was asked for: two asked in
+        # the same second are one file, with one day's rows for both. So they
+        # are asked for START_GAP apart, and a shared name is asked for again.
+        with lock:
+            time.sleep(max(0, last[0] + START_GAP - time.monotonic()))
+            last[0] = time.monotonic()
+        return log_url(*span)
+
+    with ThreadPoolExecutor(FETCH_AT_ONCE) as pool:
+        urls = list(pool.map(ask, spans))
+        names = collections.Counter(u.split('?')[0] for u in urls)
+        for i, span in enumerate(spans):
+            if names[urls[i].split('?')[0]] > 1:
+                urls[i] = ask(span)
+        days = list(pool.map(read_log, urls))
+    # The files hold whole hours, past both ends of what was asked: only the
+    # span's own rows, or the hour where two days meet is counted twice.
+    return [r for (a, b), rows in zip(spans, days) for r in rows if a <= when(r) < b]
 
 
-def fetch_span(start, end):
+def log_url(start, end):
     out = subprocess.run(
         ['aws', 'amplify', 'generate-access-logs', '--app-id', APP_ID, '--domain-name', DOMAIN,
          '--start-time', str(int(start.timestamp())), '--end-time', str(int(end.timestamp())),
          '--region', REGION, '--output', 'json'],
         check=True, capture_output=True, text=True)
-    url = json.loads(out.stdout)['logUrl']
+    return json.loads(out.stdout)['logUrl']
+
+
+def read_log(url):
     with urllib.request.urlopen(url, timeout=120) as r:
         text = r.read().decode('utf-8', 'replace')
     return list(csv.DictReader(io.StringIO(text)))
@@ -127,8 +160,11 @@ def agent(r):
 
 def query(r):
     # The logs escape '=' as '\=' (seen\=hero&v\=b): the backslashes go first.
-    q = up.unquote(r.get('cs-uri-query', '') or '').replace('\\', '').replace('&amp;', '&')
-    return dict(up.parse_qsl(q))
+    return parse_query(r.get('cs-uri-query', ''))
+
+
+def parse_query(s):
+    return dict(up.parse_qsl(up.unquote(s or '').replace('\\', '').replace('&amp;', '&')))
 
 
 def page_of(stem):
@@ -202,6 +238,123 @@ def source(q, ua, ref):
     return 'direct'
 
 
+def robot_agent(ua):
+    return any(w in ua.lower() for w in BOT_WORDS)
+
+
+def ad_tag(q):
+    """The ad's name in a query (utm_content), only when it is a plain link name (public/join/lib/landlord.js adTag)."""
+    ad = q.get('utm_content', '')
+    return ad if re.fullmatch(r'[A-Za-z0-9_.-]{1,60}', ad) else ''
+
+
+def ad_of(r):
+    """The ad a request belongs to: its own tag, else the tag in the address of the page it came from."""
+    return ad_tag(query(r)) or ad_tag(parse_query(up.unquote(r.get(REF_KEY, '') or '').partition('?')[2]))
+
+
+def marks_of(r):
+    """What one count (a HEAD to the sign-up page) says the visitor did."""
+    q = query(r)
+    step, v = q.get('step'), q.get('v')
+    if step in QUESTION_STEPS:
+        return {step} if v in QUESTION_STEPS[step][2] else set()
+    if step == 'signup_started':
+        return {'start_' + v} if v in SIGNUP_METHODS else set()
+    if step in ('account_seen', 'setup_skipped', 'done'):
+        return {step}
+    return {'signup'} if q.get('signup') == 'done' else set()
+
+
+def signup_by_ad(by_visitor):
+    """The sign-up page, ad by ad: how many people came and how far they got. Counts only.
+
+    A count carries its ad's tag since the page's 2026-12-25 change; before it,
+    the ad is the one in the address of the visitor's own visit. Someone who
+    came from two ads is one person under each. A count whose visit isn't here
+    (the phone changed networks, or the visit was before these hours) still
+    counts under its ad, without adding a person.
+    """
+    ads = collections.defaultdict(list)
+    for (_, ua), reqs in by_visitor.items():
+        if robot_agent(ua):
+            continue
+        mine = [r for r in reqs if page_of(r['cs-uri-stem']) == '/join/landlord']
+        docs = [r for r in mine if is_doc(r) and r['sc-status'] in ('200', '304')]
+        counts = [r for r in mine if r.get('cs-method') == 'HEAD']
+        if not docs and not counts:
+            continue
+        person = False
+        if docs:
+            t0 = when(docs[0])
+            person = any(not is_doc(r) and t0 <= when(r) <= t0 + dt.timedelta(seconds=60) for r in reqs)
+        # No tag of its own: the ad last seen, else the first one seen after.
+        ad = next((x for x in map(ad_of, mine) if x), '')
+        people, marks = set(), collections.defaultdict(set)
+        for r in mine:
+            ad = ad_of(r) or ad
+            if r.get('cs-method') == 'HEAD':
+                marks[ad] |= marks_of(r)
+            elif person and is_doc(r) and r['sc-status'] in ('200', '304'):
+                people.add(ad)
+        for k in people | {k for k, m in marks.items() if m}:
+            ads[k].append((k in people, marks[k]))
+
+    out = []
+    for ad, units in ads.items():
+        n = lambda *names: sum(1 for _, m in units if m & set(names))
+        starts = {k: n('start_' + k) for k in SIGNUP_METHODS}
+        start_marks = {'start_' + k for k in SIGNUP_METHODS}
+        # The second question's tap opens the account step, so visits from
+        # before 'account_seen' was counted are known by it. A new account went
+        # through both too, unless its earlier counts are under another visit.
+        reached = lambda p, m: m & {'account_seen', 'q_pay'} or p and m & (start_marks | {'signup'})
+        row = {
+            'ad': ad, 'people': sum(1 for p, _ in units if p),
+            'answered_1': n('q_rentals'), 'answered_2': n('q_pay'), 'account_step': sum(1 for p, m in units if reached(p, m)),
+            'started': sum(1 for p, m in units if m & start_marks or p and 'signup' in m), 'started_by': starts,
+            'accounts': n('signup'),
+            'skipped_setup': sum(1 for _, m in units if 'setup_skipped' in m and 'done' not in m),
+            'finished_setup': n('done'),
+            # Got to the account step on the page from before it counted
+            # sign-ups started and "Skip for now".
+            'before_start_counts': sum(1 for p, m in units if reached(p, m) and not m & (start_marks | {'account_seen'})),
+        }
+        row['stopped'] = where_stopped(row)
+        out.append(row)
+    return sorted(out, key=lambda x: (not x['ad'], -x['people'], x['ad']))
+
+
+def where_stopped(row):
+    """The step that lost the most people, {'step', 'lost'}, or None when none did."""
+    steps = [('people', 'the first question (how many rentals)'), ('answered_1', 'the second question (how tenants pay)'),
+             ('answered_2', 'getting to the account step'), ('account_step', 'the account step, before starting a sign-up'),
+             ('started', 'the sign-up itself, started but not finished'), ('accounts', 'the setup after the account'), ('finished_setup', '')]
+    if row['before_start_counts']:  # starting wasn't counted for all of them: don't guess which side
+        steps[3:5] = [('account_step', 'the account step, before an account was made')]
+    drops = [(row[a] - row[b], words) for (a, words), (b, _) in zip(steps, steps[1:])]
+    lost, words = max(drops, key=lambda d: d[0])
+    return {'step': words, 'lost': lost} if lost > 0 else None
+
+
+def by_ad_lines(rows):
+    if not rows:
+        return []
+    lines = ['  By ad:']
+    for x in rows:
+        by = ', '.join(f'{SIGNUP_METHODS[k]} {n}' for k, n in x['started_by'].items() if n)
+        old = x['before_start_counts']
+        started = f"started a sign-up {x['started']}" + (f' ({by})' if by else '') + (f' [not counted yet for {old}]' if old else '')
+        lines.append(f"    {x['ad'] or '(no ad tag)'}: people {x['people']}, answered question 1 {x['answered_1']}, answered question 2 {x['answered_2']}, "
+                     f"reached the account step {x['account_step']}, {started}, accounts created {x['accounts']}, "
+                     f"skipped setup {x['skipped_setup']}, finished setup {x['finished_setup']}")
+        s = x['stopped']
+        lines.append('      Where they stopped: ' + (f"{s['step']} ({s['lost']} left there)" if s else 'no step lost anyone'))
+    if any(x['before_start_counts'] for x in rows):
+        lines.append('    "Not counted yet": visits from before the page counted sign-ups started and "Skip for now".')
+    return lines
+
+
 def build(rows):
     by_visitor = collections.defaultdict(list)
     for r in rows:
@@ -209,7 +362,7 @@ def build(rows):
     for reqs in by_visitor.values():
         reqs.sort(key=when)
 
-    report = {}
+    report = {'signup_by_ad': signup_by_ad(by_visitor)}
     for path, name in PAGES.items():
         visits = []
         for key, reqs in by_visitor.items():
@@ -221,7 +374,7 @@ def build(rows):
             t0 = when(first)
             after = [r for r in reqs if t0 <= when(r) <= t0 + dt.timedelta(minutes=45)]
             assets = [r for r in after if not is_doc(r) and when(r) <= t0 + dt.timedelta(seconds=60)]
-            robot = any(w in ua.lower() for w in BOT_WORDS) or not assets
+            robot = robot_agent(ua) or not assets
             stems = ' '.join(r['cs-uri-stem'] for r in after)
             taps = collections.Counter()
             for r in after:
@@ -319,6 +472,8 @@ QUESTION_STEPS = {
     'q_rentals': ('qr', 'how many rentals', ('1', '2-4', '5-10', '10plus', 'none')),
     'q_pay': ('qp', 'how tenants pay now', ('cash', 'zelle', 'app', 'none')),
 }
+# The ways to start a sign-up (public/join/lib/landlord.js SIGNUP_METHODS).
+SIGNUP_METHODS = {'phone': 'phone', 'google': 'Google', 'email': 'email'}
 ANSWER_WORDS = {
     'q_rentals': {'1': '1', '2-4': '2–4', '5-10': '5–10', '10plus': 'more than 10', 'none': 'none yet'},
     'q_pay': {'cash': 'cash or check', 'zelle': 'Zelle, Venmo or Cash App', 'app': 'another app', 'none': 'no tenant yet'},
@@ -340,7 +495,7 @@ def summarize(report, label):
     leads = report.get('leads') or collections.Counter()
     signups = report.get('signups') or collections.Counter()
     for path, visits in report.items():
-        if path in ('leads', 'signups', 'setup', 'answers', 'signup_answers'):
+        if path not in PAGES:
             continue
         people = [v for v in visits if not v['robot']]
         robots = len(visits) - len(people)
@@ -403,6 +558,7 @@ def summarize(report, label):
             setup = report.get('setup') or collections.Counter()
             if setup:
                 lines.append('  Web setup: ' + ', '.join(f'{SETUP_WORDS[k]} {setup[k]}' for k in SETUP_STEPS))
+            lines += by_ad_lines(report.get('signup_by_ad'))
         if path.startswith('/pro'):
             lines.append(f"  Sent the pro form (went on to sign-up): {sum(1 for v in people if v['applied'])}")
         went = collections.Counter(p for v in people for p in v['other'] if not p.startswith('/join'))
@@ -447,7 +603,8 @@ def as_json(report, label):
     """The counts only: what the morning task reads to decide the hero test."""
     out = {'label': label, 'leads': dict(report['leads']), 'signups': dict(report['signups']), 'setup': {k: report.get('setup', collections.Counter())[k] for k in SETUP_STEPS},
            'answers': {step: dict(c) for step, c in (report.get('answers') or {}).items()},
-           'signup_answers': {step: dict(c) for step, c in (report.get('signup_answers') or {}).items()}, 'pages': {}}
+           'signup_answers': {step: dict(c) for step, c in (report.get('signup_answers') or {}).items()},
+           'signup_by_ad': report.get('signup_by_ad') or [], 'pages': {}}
     for path in PAGES:
         people = [v for v in report[path] if not v['robot']]
         out['pages'][path] = {'people': len(people), 'robots': len(report[path]) - len(people),

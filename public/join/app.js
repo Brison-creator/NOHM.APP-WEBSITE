@@ -76,6 +76,9 @@ const COPY = {
     signupNote: `Rent collection is optional: ${planPriceWords(window.NOHM_PRICING, new Date())}/mo, first month free.`,
     signinSub: 'Sign in to pick up where you left off.',
     above: () => landlord.counter('account'),
+    // Counted for the ad report, never who (ui/landlord-screens.js).
+    onSignupShown: () => landlord.countAccountSeen(),
+    onSignupStart: (method) => landlord.countSignupStart(method),
   },
 };
 

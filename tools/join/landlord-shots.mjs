@@ -297,7 +297,7 @@ try {
   assert.deepEqual(enroll, { changes: [{ propertyId: 'r-104', plan: 'FINANCIAL' }], expectedMonthlyTotalCents: 799, agreed: true, termsVersion: 'rental-plans-2026-12-15' });
   assert.ok(m390.w.calls.some((c) => c.p.startsWith('/stripe/customer/setup-intent?for=rentals')), 'the rental card');
   const steps = m390.w.heads.filter((u) => u.includes('step=')).map((u) => new URL(u).searchParams.get('step'));
-  assert.deepEqual([...new Set(steps)], ['q_rentals', 'q_pay', 'rental_added', 'rent_set', 'details_set', 'offer_seen', 'offer_started', 'done']);
+  assert.deepEqual([...new Set(steps)], ['q_rentals', 'q_pay', 'account_seen', 'signup_started', 'rental_added', 'rent_set', 'details_set', 'offer_seen', 'offer_started', 'done']);
   // The two answers: counted once each with what was tapped, and again on the new account; never sent to the server.
   const heads = m390.w.heads.map((u) => new URL(u).search);
   assert.deepEqual(heads.filter((q) => q.includes('step=q_')), ['?step=q_rentals&v=2-4&src=web', '?step=q_pay&v=zelle&src=web']);

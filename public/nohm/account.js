@@ -125,7 +125,8 @@ function footer(a) {
  * @param opts { role: 'HOMEOWNER'|'CONTRACTOR'|'TENANT', signupTitle, signupSub, signinSub }
  *   and, for a host that wants them (/join/landlord): `above()`, an element
  *   shown over the header while signing up (its step counter), and
- *   `signupNote`, a small line under the sign-up header.
+ *   `signupNote`, a small line under the sign-up header. `onSignupShown()` and
+ *   `onSignupStart('phone'|'google'|'email')` let it count those (never who).
  */
 export function accountScreen(a, opts = {}) {
   const role = opts.role || 'HOMEOWNER';
@@ -134,6 +135,7 @@ export function accountScreen(a, opts = {}) {
   const pre = opts.prefill || {};
   let mode = a.state.accountMode || (opts.prefill ? 'signup-phone' : 'signup');
   const err = h('p.b-err', { role: 'alert' });
+  const started = (method) => { if (opts.onSignupStart) opts.onSignupStart(method); };
   // The spam checks' decoy (nohm/form-traps.js): one for the screen, put
   // at the end of whichever form sends a code or a password sign-in, its
   // clock restarted each time draw() shows a new step.
@@ -169,6 +171,9 @@ export function accountScreen(a, opts = {}) {
   // (signing up there, the phone comes first: phoneSignupButton says it under its button).
   const googleBlocked = Boolean(inAppBrowser(navigator.userAgent)) && !/Android/i.test(navigator.userAgent);
   function googleRow() {
+    // Google's button under "Sign in" is not a sign-up started.
+    const signingUpHere = mode === 'signup';
+    const startedGoogle = () => { if (signingUpHere) started('google'); };
     const inApp = inAppBrowser(navigator.userAgent);
     if (googleBlocked && mode === 'signup' && !a.state.phoneSignupOff) return null;
     if (inApp) {
@@ -177,7 +182,7 @@ export function accountScreen(a, opts = {}) {
         let tags = '';
         try { tags = sessionStorage.getItem('nohm:utm') || ''; } catch { /* no storage */ }
         return h('div.b-googlerow', [
-          h('a.b-btn.sec.b-google-out', { href: chromeLink(location, tags) }, 'Continue with Google'),
+          h('a.b-btn.sec.b-google-out', { href: chromeLink(location, tags), onClick: startedGoogle }, 'Continue with Google'),
           h('p.b-small', `Opens in Chrome: Google doesn’t sign in inside the ${app} app.`),
           h('p.b-or', 'or'),
         ]);
@@ -190,7 +195,7 @@ export function accountScreen(a, opts = {}) {
     a.webConfig()
       .then((cfg) => {
         if (!cfg.googleClientId) return off();
-        return mountGoogleButton({ host, clientId: cfg.googleClientId, onToken: (idToken) => a.run(() => a.account.google(idToken), err) });
+        return mountGoogleButton({ host, clientId: cfg.googleClientId, onClick: startedGoogle, onToken: (idToken) => a.run(() => a.account.google(idToken), err) });
       })
       .catch(off);
     return row;
@@ -230,7 +235,10 @@ export function accountScreen(a, opts = {}) {
         hc.reset();
       }
     };
-    return h('form.b-form', { onSubmit: submit, novalidate: true }, [h('div.b-two', [f.firstName.el, f.lastName.el]), f.email.el, f.phone.el, f.password.el, hc.el, btn, legalLine(), trap.el]);
+    const form = h('form.b-form', { onSubmit: submit, novalidate: true }, [h('div.b-two', [f.firstName.el, f.lastName.el]), f.email.el, f.phone.el, f.password.el, hc.el, btn, legalLine(), trap.el]);
+    // Email is this screen's own form: started at the first thing typed in it.
+    form.addEventListener('input', () => started('email'), { once: true });
+    return form;
   }
 
   // Phone sign-up: name and phone (email optional), a code, the account.
@@ -285,7 +293,7 @@ export function accountScreen(a, opts = {}) {
   // before /config/web (it 404s that too), nor after a send-otp 404.
   function phoneSignupButton() {
     const row = h('div.b-phonesignup', { hidden: true }, [
-      button('Sign up with your phone', { kind: googleBlocked ? 'main' : 'sec', key: 'phone-signup', onClick: () => { mode = 'signup-phone'; draw(); } }),
+      button('Sign up with your phone', { kind: googleBlocked ? 'main' : 'sec', key: 'phone-signup', onClick: () => { started('phone'); mode = 'signup-phone'; draw(); } }),
       googleBlocked ? h('p.b-small.b-google-off', `Google doesn’t sign in inside the ${inAppBrowser(navigator.userAgent) === 'instagram' ? 'Instagram' : 'Facebook'} app. To use it, tap ••• and “Open in browser”.`) : null,
       h('p.b-or', 'or with email'),
     ]);
@@ -408,6 +416,7 @@ export function accountScreen(a, opts = {}) {
     // A referred pro's welcome stands in for the plain header on the
     // first sign-up screens; "Sign in" and the later steps keep the head.
     const signingIn = mode.startsWith('signin');
+    if (!signingIn && opts.onSignupShown) opts.onSignupShown();
     const header = opts.welcome && (mode === 'signup' || mode === 'signup-phone') ? welcomeBlock(opts.welcome) : head(title, sub, signingIn ? null : opts.signupNote);
     append(wrap, [opts.above && !signingIn ? opts.above() : null, header, mode === 'signup' || mode === 'signup-phone' || mode === 'signin' ? tabs() : null, ...body, err, footer(a), trustMarks({ webConfig: a.webConfig })]);
   }

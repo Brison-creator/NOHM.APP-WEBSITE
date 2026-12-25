@@ -23,15 +23,39 @@ export function landlordSource(search, tags) {
 }
 
 /**
+ * The ad's name for the counts (utm_content: the address's own, else the tab's
+ * tags, which /menu.js keeps while the steps change), so each count says which
+ * ad sent it. Only a plain link name; anything else is left out.
+ */
+export function adTag(search, tags) {
+  const ad = new URLSearchParams(search || '').get('utm_content') || new URLSearchParams(tags || '').get('utm_content') || '';
+  return /^[A-Za-z0-9_.-]{1,60}$/.test(ad) ? ad : '';
+}
+
+const adPart = (ad) => (ad ? `&utm_content=${encodeURIComponent(ad)}` : '');
+
+/**
  * The steps the site's logs count (HEAD /join/landlord/?step=…), in order,
  * so the ad report shows where landlords stop. Counts only, never who.
  */
 export const COUNTED_STEPS = ['rental_added', 'rent_set', 'details_set', 'offer_seen', 'offer_started', 'done'];
 
+/** Counted too: the account step shown (signing up, not in), and "Skip for now" on the setup. */
+export const OTHER_COUNTED_STEPS = ['account_seen', 'setup_skipped'];
+
+/** The ways to sign up that are counted when someone starts one. */
+export const SIGNUP_METHODS = ['phone', 'google', 'email'];
+
 /** The HEAD ping's address for a step, or null for a step that isn't counted. */
-export function stepPing(step, src) {
-  if (!COUNTED_STEPS.includes(step)) return null;
-  return `/join/landlord/?step=${encodeURIComponent(step)}&src=${encodeURIComponent(src || 'web')}`;
+export function stepPing(step, src, ad) {
+  if (!COUNTED_STEPS.includes(step) && !OTHER_COUNTED_STEPS.includes(step)) return null;
+  return `/join/landlord/?step=${encodeURIComponent(step)}&src=${encodeURIComponent(src || 'web')}${adPart(ad)}`;
+}
+
+/** The HEAD ping for a sign-up started, by method (never what was typed), or null. */
+export function startPing(method, src, ad) {
+  if (!SIGNUP_METHODS.includes(method)) return null;
+  return `/join/landlord/?step=signup_started&v=${method}&src=${encodeURIComponent(src || 'web')}${adPart(ad)}`;
 }
 
 // ── The two questions before the account ────────────────────────────
@@ -109,18 +133,18 @@ export function entryStep(answers) {
 }
 
 /** The HEAD ping for an answer (`?step=q_rentals&v=2-4&src=web`), or null for one the tiles don't offer. */
-export function answerPing(key, value, src) {
+export function answerPing(key, value, src, ad) {
   const q = questionOf(key);
   if (!q || !allowed(q, value)) return null;
-  return `/join/landlord/?step=${q.ping}&v=${encodeURIComponent(value)}&src=${encodeURIComponent(src || 'web')}`;
+  return `/join/landlord/?step=${q.ping}&v=${encodeURIComponent(value)}&src=${encodeURIComponent(src || 'web')}${adPart(ad)}`;
 }
 
 /** The new-account ping, with the two answers when there are any (counts, never who). */
-export function signupPing(src, answers) {
+export function signupPing(src, answers, ad) {
   const clean = cleanAnswers(answers);
   let url = `/join/landlord/?signup=done&src=${encodeURIComponent(src || 'web')}`;
   for (const q of QUESTIONS) if (clean[q.key]) url += `&${q.param}=${encodeURIComponent(clean[q.key])}`;
-  return url;
+  return url + adPart(ad);
 }
 
 // ── The steps ───────────────────────────────────────────────────────

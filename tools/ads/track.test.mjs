@@ -120,6 +120,73 @@ print('ok')
   assert.equal(execFileSync('python3', ['-c', py], { encoding: 'utf8' }).trim(), 'ok');
 });
 
+test('report.py: the sign-up page ad by ad, as counts, and where each ad’s people stopped', () => {
+  const py = `
+import importlib.util, json, datetime as dt, threading
+spec = importlib.util.spec_from_file_location('report', 'tools/ads/report.py')
+r = importlib.util.module_from_spec(spec); spec.loader.exec_module(r)
+J = '/join/landlord/'
+def hit(who, t, q='', m='HEAD', stem=J, ua='iPhone', ref='-'):
+    return {'cs-uri-stem': stem, 'cs-uri-query': q.replace('=', '\\\\='), 'cs-method': m, 'c-ip': who, r.UA_KEY: ua, r.REF_KEY: ref, 'sc-status': '200', 'date': '2026-12-26', 'time': t}
+def visit(who, ad='', t='15:00:00', ref='-', **k):
+    return [hit(who, t, 'utm_source=facebook&utm_content=' + ad if ad else '', 'GET', ref=ref, **k), hit(who, t[:-1] + '1', m='GET', stem='/join/join.css', **k)]
+A, B = 'aaa-direct', 'bbb-direct'
+rows = []
+# aaa: four people. One goes all the way, one skips the setup, one stops at the account step, one answers nothing.
+tag = '&src=fb-landlords&utm_content=' + A
+start = ['step=q_rentals&v=1', 'step=q_pay&v=cash', 'step=account_seen']
+for who, steps in {'a1': start + ['step=signup_started&v=phone', 'signup=done&qr=1&qp=cash', 'step=rental_added', 'step=setup_skipped', 'step=done'],
+                   'a2': start + ['step=signup_started&v=google', 'step=signup_started&v=email', 'signup=done', 'step=setup_skipped'], 'a3': start, 'a4': []}.items():
+    rows += visit(who, A) + [hit(who, '15:0%d:00' % (i + 1), s + tag) for i, s in enumerate(steps)]
+# bbb: the page from before its counts carried the ad: known by the visit's own address, or the page before it.
+rows += visit('b1', B) + [hit('b1', '15:01:00', 'step=q_rentals&v=2-4&src=fb-landlords'), hit('b1', '15:02:00', 'step=q_pay&v=zelle&src=fb-landlords')]
+rows += visit('b2', ref='https://nohm.app/go/landlords/?utm_source=facebook&utm_content=' + B)
+# A phone that changed networks: its account counts under the ad, without a person more.
+rows += [hit('b9', '15:09:00', 'signup=done&src=fb-landlords&utm_content=' + B)]
+# No tag, a tag that isn't a plain name, a robot, a visit that loaded nothing, an answer the tiles don't offer.
+rows += visit('c1') + [hit('c1', '15:03:00', 'step=q_rentals&v=bob&src=web')] + visit('c2', 'x@example.com') + visit('d1', A, ua='facebookexternalhit/1.1') + [hit('d1', '15:01:00', start[0] + tag, ua='facebookexternalhit/1.1')] + visit('d2', A)[:1]
+rep = r.build(rows)
+got = {x['ad']: x for x in rep['signup_by_ad']}
+assert [x['ad'] for x in rep['signup_by_ad']] == [A, B, ''], rep['signup_by_ad']
+keys = ('people', 'answered_1', 'answered_2', 'account_step', 'started', 'accounts', 'skipped_setup', 'finished_setup')
+assert [got[A][k] for k in keys] == [4, 3, 3, 3, 2, 2, 1, 1], got[A]
+assert got[A]['started_by'] == {'phone': 1, 'google': 1, 'email': 1} and got[A]['before_start_counts'] == 0
+assert [got[B][k] for k in keys] == [2, 1, 1, 1, 0, 1, 0, 0], got[B]
+assert got[B]['before_start_counts'] == 1
+assert [got[''][k] for k in keys] == [2, 0, 0, 0, 0, 0, 0, 0] and got['']['stopped'] == {'step': 'the first question (how many rentals)', 'lost': 2}, got['']
+assert sum(x['people'] for x in rep['signup_by_ad']) == sum(1 for v in rep['/join/landlord'] if not v['robot'])
+base = dict(answered_1=9, answered_2=9, account_step=9, started=2, accounts=2, finished_setup=2, people=10, before_start_counts=0)
+assert r.where_stopped(base) == {'step': 'the account step, before starting a sign-up', 'lost': 7}
+assert r.where_stopped({**base, 'before_start_counts': 7})['step'] == 'the account step, before an account was made'
+text = r.summarize(rep, 'x')
+assert '    aaa-direct: people 4, answered question 1 3, answered question 2 3, reached the account step 3, started a sign-up 2 (phone 1, Google 1, email 1), accounts created 2, skipped setup 1, finished setup 1' in text, text
+assert '(no ad tag): people 2' in text and 'Where they stopped: the first question' in text and 'started a sign-up 0 [not counted yet for 1]' in text
+out = json.dumps(r.as_json(rep, 'x'))
+assert json.loads(out)['signup_by_ad'][0]['accounts'] == 2
+for private in ('a1', 'b9', 'example.com', 'iPhone'):
+    assert private not in out and (private == 'iPhone' or private not in text), private
+
+# Several days at once: each file's own rows, the shared hour once, and two files with one name asked for again.
+D = dt.datetime(2026, 12, 1, tzinfo=dt.timezone.utc)
+r.START_GAP = 0
+asked, lock = [], threading.Lock()
+def log_url(a, b):
+    with lock:
+        asked.append(a)
+        same = len(asked) <= 3 and a.day in (1, 2)
+    return 'https://x/' + ('same' if same else str(a.day)) + '?day=' + str(a.day)
+def read_log(u):
+    assert '/same' not in u, 'a shared file is never read'
+    d = D.replace(day=int(u.split('=')[1]))
+    return [{'date': str(x.date()), 'time': str(x.time())} for x in (d + dt.timedelta(hours=h) for h in range(25))]
+r.log_url, r.read_log = log_url, read_log
+rows = r.fetch_rows(D, D + dt.timedelta(days=2, hours=12))
+assert [r.when(x) for x in rows] == [D + dt.timedelta(hours=h) for h in range(60)], len(rows)
+print('ok')
+`;
+  assert.equal(execFileSync('python3', ['-c', py], { encoding: 'utf8' }).trim(), 'ok');
+});
+
 test('nohm.app/start, the handout card’s page: four sign-ups, all marked as from the card, kept out of search', () => {
   const start = readFileSync(new URL('../../public/start/index.html', import.meta.url), 'utf8');
   for (const href of ['/join/landlord/?from=card', '/get/?from=card-home', '/pro/?from=card', '/join/renter/?from=card', '/get/?to=ios&amp;from=card', '/get/?to=android&amp;from=card']) {
