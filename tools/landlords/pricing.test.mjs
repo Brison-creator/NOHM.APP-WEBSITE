@@ -248,7 +248,8 @@ test('the home page and /landlords: the blue button says "Join today", the found
     // Like the ad page, the opening carries no big price: the price is in the line under the button and in the plan card below (owner, 2026-12-22: "just do it like they do").
     assert.doesNotMatch(top, /class="plan-price"/, name);
     assert.match(top, new RegExp(`<a href="#cost">See what&rsquo;s free and what&rsquo;s in the ${P} plan</a>`), name);
-    assert.match(top, /<p class="kicker">Free landlord app<\/p>/, name);
+    // No "Free landlord app" line over the headline (owner, 2026-12-25: "Not free landlord app").
+    assert.doesNotMatch(top, /Free landlord app/, name);
     assert.equal([...top.matchAll(/class="top-start__btn"/g)].length, 1, `${name}: one blue button`);
   }
   // The handout card's page: the same button, with the price in its own line.
