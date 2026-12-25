@@ -273,7 +273,8 @@ test('wherever a landlord page says "free" about signing up, the same page says 
       assert.match(near, /data-rental="plan">\$7\.99</, `${f}: a "Sign up free" with no price beside it`);
     }
   }
-  assert.ok(said >= 5, 'the ad page, the old one, /landlords, the home page and the card page');
+  // /landlords and the home page stopped leading with free on 2026-12-25 (the owner took "Sign up free" and "Free landlord app" off them).
+  assert.ok(said >= 3, 'the ad page, the old one and the card page');
   // The sign-up itself (/join/landlord): its head, and the account screen's own words.
   const join = await read('join/landlord/index.html');
   assert.match(join, /<title>Landlords: sign up free \| NOHM<\/title>/);
