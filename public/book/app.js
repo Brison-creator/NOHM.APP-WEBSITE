@@ -15,6 +15,7 @@ import { createWebConfig } from '../nohm/web-config.js';
 import { STEPS, emptyDraft, restoreDraft, persistableDraft, nextStep, prevStep, stepProblem, tradeForSlug, jobBody, nowDispatchBody, bookingErrorAction, homeZones, homeTimeZone, standardLeadHours } from './lib/flow.js';
 import { randomId, zoneShortName, browserTimeZone } from '../nohm/format.js';
 import { uploadEach } from './lib/photos.js';
+import { createAppleSwitch, takeAppleReturn, finishApple } from '../nohm/apple.js';
 import { h, clear } from '../nohm/dom.js';
 import * as screens from './ui/screens.js';
 import { clearPending, accountStoppedScreen } from '../nohm/account.js';
@@ -47,6 +48,7 @@ const a = {
   session,
   /** The server's public settings (Stripe key, Google client), asked once when a screen needs them. */
   webConfig: createWebConfig(api),
+  appleOn: createAppleSwitch(api),
   draft: emptyDraft(),
   // zones: each of the person's homes and its time zone, from the server (lib/flow.js homeZones).
   state: { trades: [], pricing: null, user: null, properties: null, property: null, zones: {}, hasCard: false, card: null, job: null, wrongRole: false },
@@ -368,6 +370,8 @@ window.addEventListener('popstate', (e) => {
 
 async function boot() {
   root.append(h('p.b-loading', 'Loading…'));
+  // Back from Apple (nohm/apple.js), out of the address before anything else.
+  const back = takeAppleReturn({ loc: location, hist: history, store: window.sessionStorage });
   try {
     const [trades, pricing] = await Promise.all([api.trades(), api.pricing()]);
     a.state.trades = Array.isArray(trades) ? trades : [];
@@ -395,7 +399,7 @@ async function boot() {
   } else if (slug && !t) {
     a.toast(`${slug.replace(/-/g, ' ')} isn’t bookable online yet. Pick one of these.`);
   }
-  if (session.signedIn) {
+  if ((back && (await finishApple(a, back))) || session.signedIn) {
     try { await loadAccount(); } catch { session.clear(); }
   }
   if (a.draft.trade && a.draft.trade.id && !a.state.trades.some((x) => x.id === a.draft.trade.id)) a.draft = emptyDraft();
