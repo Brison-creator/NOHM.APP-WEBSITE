@@ -38,7 +38,7 @@ export function adTag(search, tags) {
 // account. Everyone else: the questions first, as before.
 
 /** The ads (utm_content) whose visitors get the one-screen start. */
-export const AD_START_ADS = ['7104-back-direct', '1147-autopilot-direct', 'manager-fee-direct'];
+export const AD_START_ADS = ['7104-back-direct', '1147-autopilot-direct', 'manager-fee-direct', 'founder-ask-direct'];
 
 /** Which start this visit gets: 'ad-start' or 'questions-first' (the counts' `variant`). */
 export function startVariant(search, tags) {
@@ -217,6 +217,8 @@ const AD_LINES = {
   'take-back-10-direct': MANAGER_LINE,
   'repair-call-direct': { line: 'Tired of the 11 PM repair call?' },
   'stressful-direct': { line: 'Own the property. Get your life back.' },
+  // The founder's own ask (owner, 2026-12-26: "We can use that on everything that's a good ad").
+  'founder-ask-direct': { line: 'Try it for a week. Tell me what’s wrong with it.', note: 'From the founder: sign up, and I’ll help you set it up myself.' },
 };
 export const DEFAULT_AD_LINE = { line: 'The free app for landlords who run it themselves.' };
 
