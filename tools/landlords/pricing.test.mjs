@@ -209,7 +209,7 @@ test('"What does it cost?": the plan, the free month, cancel any time, and the u
 const FREE_LED = /sign up free|free landlord app|free to add your rentals|create your free account/i;
 const HERO_NOTE = `Free to add your rentals, take applications, message tenants and track repairs\\. Rent collection is ${P}/mo, first month free\\.`;
 const TOP_NOTE = `Free to add your rentals\\. Rent collection ${P}/mo, first month free\\.`;
-const HOME_NOTE = '<b class="top-start__club">NOHM Landlord Founders Club</b>A limited number of founding memberships are available for a select few\\. You will be eligible for exclusive invites to Formula 1 events, concerts and NOHM events\\.';
+const HOME_NOTE = `<b class="top-start__club">NOHM Landlord Founders Club</b>Try NOHM for a week\\. If you like how it works, we&rsquo;ll make you a Founding Landlord: your first year of the ${P}/mo plan on us, and the badge\\. For the first 50 landlords\\. Founding Landlords are also eligible for exclusive invites to Formula 1 events, concerts and NOHM events\\.`;
 
 test('the ad pages: the button says "Sign up free", and the sign-up tags stay', () => {
   for (const from of ['lp-hero', 'lp-final', 'lp-ps']) {
