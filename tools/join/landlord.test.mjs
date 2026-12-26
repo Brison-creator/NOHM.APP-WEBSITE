@@ -101,7 +101,7 @@ test('the first screen opens with the line of the ad they tapped', () => {
   for (const ad of ['manager-fee-direct', 'take-back-10-direct']) assert.deepEqual(line(ad), { line: 'Why give a manager 10%?', note: 'Example: a manager at 10% of $1,500 rent is $150 a month. Payment fees apply.' });
   assert.deepEqual(line('repair-call-direct'), { line: 'Tired of the 11 PM repair call?' });
   assert.deepEqual(line('stressful-direct'), { line: 'Own the property. Get your life back.' });
-  assert.deepEqual(line('founder-ask-direct'), { line: 'Try it for a week. Tell me what’s wrong with it.', note: 'A note from the founder. Keep what you use now and run NOHM next to it.' });
+  assert.deepEqual(line('founder-ask-direct'), { line: 'We need your help. Try it for a week and tell us what’s wrong with it.', note: 'We’re a startup company in Arkansas. Keep what you use now and run NOHM next to it.' });
   // No ad, or one the list doesn't know (never its own text on the page): the plain line.
   assert.equal(DEFAULT_AD_LINE.line, 'The free app for landlords who run it themselves.');
   for (const s of ['', '?utm_content=', '?utm_content=%3Cb%3Ehi', '?utm_content=constructor']) assert.equal(adLine(s, '', pricing, now), DEFAULT_AD_LINE, s);
