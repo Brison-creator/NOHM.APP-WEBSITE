@@ -31,6 +31,8 @@ export function createApi(http, session, { signupRef } = {}) {
     pricing: () => http.get('/config/pricing', { auth: false }),
     /** { stripePublishableKey, googleClientId, turnstileSiteKey }: the server's public settings for the site. */
     webConfig: () => http.get('/config/web', { auth: false }),
+    /** The server's switches; the site reads webAppleSignIn (nohm/apple.js). */
+    features: () => http.get('/config/features', { auth: false }),
 
     // ── Account ─────────────────────────────────────────────────
     auth: {
@@ -64,6 +66,11 @@ export function createApi(http, session, { signupRef } = {}) {
       googleSignin: (idToken, role = 'HOMEOWNER') => http.post('/auth/google/signin', { idToken, role, ...dev() }, { auth: false }),
       socialSignupSendOtp: (phone, human, trap) => http.post('/auth/social-signup/send-otp', { phone, ...(human ? { humanToken: human } : {}), ...formTrapField(trap) }, { auth: false }),
       googleSignupWithPhone: (idToken, phone, code, role = 'HOMEOWNER') => http.post('/auth/google/signup-with-phone', { idToken, phone, code, role, ...dev() }, { auth: false }),
+      // Apple on the web (nohm/apple.js): Apple's address; the return from it traded for a session
+      // (or needs_signup, as Google's); a new person's account with their phone's code.
+      appleStart: ({ returnTo, challenge }) => http.post('/auth/apple/web/start', { returnTo, challenge }, { auth: false }),
+      appleFinish: (handoff, verifier) => http.post('/auth/apple/web/finish', { handoff, verifier, ...dev() }, { auth: false }),
+      appleSignupWithPhone: (signupToken, phone, code, role = 'HOMEOWNER') => http.post('/auth/apple/web/signup-with-phone', { signupToken, phone, code, role, ...dev() }, { auth: false }),
       me: () => http.get('/auth/me'),
       logout: () => http.post('/auth/logout'),
       /** Adds a side (TENANT: the app's "Moving into a rental?") to this account: POST /me/profiles/:cap. */

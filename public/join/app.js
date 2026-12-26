@@ -21,6 +21,7 @@ import { createSession } from '../nohm/session.js';
 import { createHttp } from '../nohm/http.js';
 import { createApi, apiBaseFor } from '../nohm/api.js';
 import { createWebConfig } from '../nohm/web-config.js';
+import { createAppleSwitch, takeAppleReturn, finishApple } from '../nohm/apple.js';
 import { h, clear, button } from '../nohm/dom.js';
 import { accountScreen, clearPending, signingUp, accountStoppedScreen } from '../nohm/account.js';
 import { proStepFor, proWalk, payLaterFrom } from './lib/pro-flow.js';
@@ -89,6 +90,7 @@ const a = {
   api,
   session,
   webConfig: createWebConfig(api),
+  appleOn: createAppleSwitch(api),
   state: { user: null, trades: [], dashboard: null, myProperty: null, invite: null, prefill },
   step: 'account',
   history: [],
@@ -322,9 +324,13 @@ function render() {
 
 async function boot() {
   root.append(h('p.b-loading', 'Loading…'));
+  // Back from Apple (nohm/apple.js), out of the address before anything else.
+  const back = takeAppleReturn({ loc: location, hist: history, store: window.sessionStorage });
+  a.appleOn(); // asked early, so the button is there when the account screen is
   try {
     if (MODE === 'pro') a.state.trades = (await api.trades()).filter((t) => t.isActive !== false);
-    if (session.signedIn) {
+    const signedIn = (back && (await finishApple(a, back))) || session.signedIn;
+    if (signedIn) {
       try { await loadAccount(); } catch { session.clear(); }
     }
   } catch (ex) {
@@ -333,9 +339,11 @@ async function boot() {
     return;
   }
   // A landlord not signed in starts on the questions (the first one not
-  // answered in this tab); signed in, they are skipped.
+  // answered in this tab); signed in, they are skipped. Back from Apple is
+  // the account screen, where they left.
   a.step = a.state.user ? firstStep() : MODE === 'landlord' ? landlord.entryStepNow() : 'account';
   if (MODE === 'landlord' && !a.state.user) landlord.countFirstSeen();
+  if (back && !a.state.user) a.step = 'account';
   render();
 }
 

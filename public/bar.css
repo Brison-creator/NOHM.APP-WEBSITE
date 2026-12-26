@@ -45,7 +45,8 @@
   color: inherit; opacity: .72; white-space: nowrap;
 }
 .bar:has(.role) > a:first-child::after { display: none; }
-@media (max-width: 359px) { .bar > a:first-child::after { font-size: 10.5px; margin-left: 8px; padding-left: 8px; } }
+/* The narrowest phones have no room for it beside the Menu button. */
+@media (max-width: 359px) { .bar > a:first-child::after { display: none; } }
 .bar { justify-content: space-between; }
 
 /* Menu button on the right of the bar, and the full-screen menu it opens

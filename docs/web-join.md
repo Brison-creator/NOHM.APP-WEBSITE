@@ -35,6 +35,14 @@ Stripe's return and refresh pages (`/stripe/return`, `/stripe/refresh`) are stat
 
 An account of the wrong kind (a homeowner on `/join`, a pro on `/join/renter`) is told so and offered sign-out; a role can be added to an existing account in the app.
 
+## Continue with Apple (2026-12-25)
+
+On the shared account screen, so on `/join`, `/join/renter`, `/join/landlord` and `/book`, on both tabs. Shown only while the server's `GET /config/features` says `webAppleSignIn` (its `WEB_APPLE_SIGNIN_ENABLED`, off by default). First on an iPhone, iPad or Mac; right after Google elsewhere. It is there inside Facebook's and Instagram's browsers too, where Google can't sign in: the whole page goes to Apple and back, no popup.
+
+`public/nohm/apple.js`: the tap keeps a random value in the tab and sends its SHA-256 (`POST /auth/apple/web/start`); the server's callback returns to the same page and query (the ad's tags and `?qr=&qp=` with it) with `#apple=<handoff>`, which the page removes at once and trades with the random value (`/finish`). Then as Google: signed in, or a new person's phone and code (`/signup-with-phone`) and the same new-account count. A handoff this tab didn't start is never sent. A cancel at Apple says nothing. The button follows Apple's guidelines (black, white logo, "Continue with Apple"): keep it so. The server's side: `docs/architecture/auth.md`, "Sign in with Apple on the web", in the backend repo.
+
+Tests: `tools/join/apple.test.mjs`; `SHOTS=/tmp/shots node tools/join/apple-e2e.mjs` (a browser, everything mocked).
+
 ## Files
 
 ```
@@ -47,7 +55,7 @@ public/join/
   ui/pro-screens.js               profile, documents, payouts, agreement, review, status
   ui/renter-screens.js            invite, confirm, done
 public/nohm/                      shared by /book and /join (moved out of /book in this change)
-  http.js, session.js, api.js, dom.js, format.js, google.js, signup.js, account.js
+  http.js, session.js, api.js, dom.js, format.js, google.js, apple.js, signup.js, account.js
 tools/join/
   flow.test.mjs                   7 tests on the rules and bodies
   pledge.test.mjs                 the safety pledge: the step only while the server has it on, the form's rules, exactly the server's fields, none of its words kept here
@@ -65,7 +73,7 @@ Owner, 2026-12-21: do what ZipRecruiter does on the web: the whole setup first, 
 |---|---|---|
 | 1 Question | "How many rentals do you have?" Five tiles (1 / 2–4 / 5–10 / More than 10 / None yet); a tap answers and moves on. "Already have an account? Sign in" goes straight to sign-in. | none: a HEAD to `/join/landlord/?step=q_rentals&v=1\|2-4\|5-10\|10plus\|none&src=…` |
 | 2 Question | "How do your tenants pay rent now?" Four tiles (Cash or check / Zelle, Venmo or Cash App / Another app / I don't have a tenant yet), and Back. | none: a HEAD to `/join/landlord/?step=q_pay&v=cash\|zelle\|app\|none&src=…` |
-| 3 Account | "Create your free account": "Free to add your rentals. No card needed to sign up." and "Rent collection is optional: $7.99/mo, first month free." (the price from `/pricing.js`). Google first, then a phone, then email (inside Facebook's or Instagram's browser on an iPhone, where Google can't sign in, the phone first; the shared account screen: Turnstile, the agreements, the texting consent, Google from Facebook's browser), as `PROPERTY_MANAGER`. An account without the Rentals side is offered it (`POST /me/profiles/PROPERTY_MANAGER`). | auth routes, `GET /auth/me`; a HEAD to `/join/landlord/?signup=done&src=…&qr=…&qp=…` |
+| 3 Account | "Create your free account": "Free to add your rentals. No card needed to sign up." and "Rent collection is optional: $7.99/mo, first month free." (the price from `/pricing.js`). Apple (once on; first on an iPhone, iPad or Mac, else after Google), Google, then a phone, then email (inside Facebook's or Instagram's browser on an iPhone, where Google can't sign in, the phone first; the shared account screen: Turnstile, the agreements, the texting consent, Google from Facebook's browser), as `PROPERTY_MANAGER`. An account without the Rentals side is offered it (`POST /me/profiles/PROPERTY_MANAGER`). | auth routes, `GET /auth/me`; a HEAD to `/join/landlord/?signup=done&src=…&qr=…&qp=…` |
 | Setup 1 Rental | "Add your rental. Free, takes 30 seconds." The address with the server's autocomplete, unit optional. An address already on NOHM under someone else, or the landlord's own home, is sent to the app (claim, or rent out your home). | `GET /places/autocomplete`, `GET /places/details`, `POST /properties/check-type`, `POST /properties/shell`, `POST /properties/:id/confirm` (`SINGLE`; with a unit `MULTI` with that one unit), `GET /properties` |
 | Setup 2 Rent | Amount, due day (1–28), the day it's available (all required). | `PUT /rentals/:id/planned-rent` (and the open listing's rent and date when one exists) |
 | Setup 3 Details | Beds, baths, square feet (optional), a description (30–1,000 characters, with an example and a counter), photos (optional, one request each). Saved as the app's draft listing; nothing is published. | `POST /rentals/listings/property/:id`, `POST /rentals/listings/:id/photos` |

@@ -1,14 +1,15 @@
 // The account step shared by /book, /join and /join/renter: sign up
 // with a phone (name + phone → text code, email optional, no password)
 // or with email (email, phone, password → text code), sign in (password, with the
-// new-browser code; or a phone code), optional Google. The host app
+// new-browser code; or a phone code), optional Google and Apple. The host app
 // passes `a` with: api, config, webConfig(), state, run(), account.signedIn(res),
-// account.google(idToken), canGoBack(), back(), and `role` + `copy`.
+// account.google(idToken), appleOn() (nohm/apple.js), canGoBack(), back(), and `role` + `copy`.
 
 import { h, append, field, button, clear } from './dom.js';
 import { signupProblems, signupBody, phoneSignupProblems, phoneSignupStart, phoneSignupBody } from './signup.js';
 import { prettyPhone, toE164US } from './format.js';
 import { mountGoogleButton, inAppBrowser, chromeLink } from './google.js';
+import { appleRow, isAppleDevice } from './apple.js';
 import { GOOGLE_UNAVAILABLE } from './web-config.js';
 import { isAccountStop } from './http.js';
 import { humanCheck, TICK_FIRST } from './human.js';
@@ -28,7 +29,7 @@ export const SMS_CONSENT =
 
 /**
  * Forget any sign-in or sign-up in progress (the codes asked for, the
- * Google token waiting for a phone). Shared by /book and /join.
+ * Google or Apple sign-in waiting for a phone). Shared by /book and /join.
  */
 export function clearPending(state) {
   state.accountMode = null;
@@ -36,11 +37,12 @@ export function clearPending(state) {
   state.pendingPhoneSignup = null;
   state.pendingLogin = null;
   state.pendingGoogle = null;
+  delete state.pendingApple;
 }
 
 /** Whether a sign-up (not a sign-in) is what's being finished. */
 export function signingUp(state) {
-  return Boolean(state.pendingSignup || state.pendingPhoneSignup || (state.pendingGoogle && state.pendingGoogle.phone));
+  return Boolean(state.pendingSignup || state.pendingPhoneSignup || (state.pendingGoogle && state.pendingGoogle.phone) || (state.pendingApple && state.pendingApple.phone));
 }
 
 /** Said when the server turns out not to have phone sign-up (a 404). */
@@ -160,6 +162,7 @@ export function accountScreen(a, opts = {}) {
     a.state.pendingSignup = null;
     a.state.pendingPhoneSignup = null;
     a.state.pendingGoogle = null;
+    a.state.pendingApple = null;
   }
 
   function tabs() {
@@ -206,6 +209,30 @@ export function accountScreen(a, opts = {}) {
       })
       .catch(off);
     return row;
+  }
+
+  // Apple: first on an iPhone, iPad or Mac, above the phone and Google;
+  // elsewhere right after Google. It works inside Facebook's and
+  // Instagram's browsers too. Not there until the server says it's on.
+  function withApple(body) {
+    const row = appleRow(a, { mode });
+    if (isAppleDevice(navigator.userAgent)) body.unshift(row);
+    else body.splice(1, 0, row);
+  }
+
+  // Google or Apple said who they are; a new account still needs a phone.
+  function socialPhoneForm(provider, pending, next) {
+    const phone = field({ label: 'Mobile number', name: 'phone', type: 'tel', autocomplete: 'tel', inputmode: 'tel', hint: SMS_CONSENT });
+    const btn = button('Text me a code', { key: 'gphone' });
+    const hc = humanCheck(a.webConfig);
+    btn.addEventListener('click', () => {
+      const e164 = toE164US(phone.value);
+      if (!e164) return phone.setError('A US mobile number');
+      if (!humanReady(hc)) return;
+      a.run(async () => { try { await a.api.auth.socialSignupSendOtp(e164, hc.token(), trap.fields()); } finally { hc.reset(); } pending.phone = e164; mode = next; draw(); }, err);
+    });
+    const first = (pending.firstName || '').trim();
+    return h('form.b-form', { onSubmit: (e) => e.preventDefault() }, [h('p.b-line', `Hi${first ? ` ${first}` : ''}, ${provider} checked out.`), phone.el, hc.el, btn, trap.el]);
   }
 
   function signupForm() {
@@ -484,22 +511,18 @@ export function accountScreen(a, opts = {}) {
     else if (mode === 'signup-phone-code') body.push(codeForm({ phone: a.state.pendingPhoneSignup.phone, back: 'signup-phone', onCode: async (code) => a.account.signedIn(await a.api.auth.phoneSignupVerify(a.state.pendingPhoneSignup, code)), onResend: (human) => a.api.auth.phoneSignupSendOtp(phoneSignupStart(a.state.pendingPhoneSignup, role), human, trap.fields()) }));
     else if (mode === 'quick-code') body.push(codeForm({ phone: a.state.pendingPhoneSignup.phone, back: 'quick', names: true, verify: 'Create my account', change: 'Change my number', onCode: async (code, name) => a.account.signedIn(await a.api.auth.phoneSignupVerify(phoneSignupBody({ ...name, phone: a.state.pendingPhoneSignup.phone }, role), code)), onResend: (human) => a.api.auth.phoneSignupSendOtp(a.state.pendingPhoneSignup, human, trap.fields()) }));
     else if (mode === 'signup-code') body.push(codeForm({ phone: a.state.pendingSignup.phone, onCode: async (code) => a.account.signedIn(await a.api.auth.emailSignupVerify(a.state.pendingSignup, code)), onResend: (human) => a.api.auth.emailSignupSendOtp(a.state.pendingSignup, human, trap.fields()) }));
-    else if (mode === 'google-phone') {
-      const phone = field({ label: 'Mobile number', name: 'phone', type: 'tel', autocomplete: 'tel', inputmode: 'tel', hint: SMS_CONSENT });
-      const btn = button('Text me a code', { key: 'gphone' });
-      const hc = humanCheck(a.webConfig);
-      btn.addEventListener('click', () => {
-        const e164 = toE164US(phone.value);
-        if (!e164) return phone.setError('A US mobile number');
-        if (!humanReady(hc)) return;
-        a.run(async () => { try { await a.api.auth.socialSignupSendOtp(e164, hc.token(), trap.fields()); } finally { hc.reset(); } a.state.pendingGoogle.phone = e164; mode = 'google-code'; draw(); }, err);
-      });
-      body.push(h('form.b-form', { onSubmit: (e) => e.preventDefault() }, [h('p.b-line', `Hi ${a.state.pendingGoogle.firstName || ''}, Google checked out.`), phone.el, hc.el, btn, trap.el]));
-    } else if (mode === 'google-code') body.push(codeForm({ phone: a.state.pendingGoogle.phone, onCode: async (code) => a.account.signedIn(await a.api.auth.googleSignupWithPhone(a.state.pendingGoogle.idToken, a.state.pendingGoogle.phone, code, role)), onResend: (human) => a.api.auth.socialSignupSendOtp(a.state.pendingGoogle.phone, human, trap.fields()) }));
+    else if (mode === 'google-phone') body.push(socialPhoneForm('Google', a.state.pendingGoogle, 'google-code'));
+    else if (mode === 'google-code') body.push(codeForm({ phone: a.state.pendingGoogle.phone, onCode: async (code) => a.account.signedIn(await a.api.auth.googleSignupWithPhone(a.state.pendingGoogle.idToken, a.state.pendingGoogle.phone, code, role)), onResend: (human) => a.api.auth.socialSignupSendOtp(a.state.pendingGoogle.phone, human, trap.fields()) }));
+    else if (mode === 'apple-phone') body.push(socialPhoneForm('Apple', a.state.pendingApple, 'apple-code'));
+    else if (mode === 'apple-code') body.push(codeForm({ phone: a.state.pendingApple.phone, back: 'apple-phone', onCode: async (code) => a.account.signedIn(await a.api.auth.appleSignupWithPhone(a.state.pendingApple.signupToken, a.state.pendingApple.phone, code, role)), onResend: (human) => a.api.auth.socialSignupSendOtp(a.state.pendingApple.phone, human, trap.fields()) }));
     else if (mode === 'signin') body.push(googleRow(), signinForm());
     else if (mode === 'signin-code') body.push(h('p.b-line', a.state.pendingLogin.emailedTo ? `New browser. We emailed a code to ${a.state.pendingLogin.emailedTo}.` : `New browser. We texted a code to ${a.state.pendingLogin.maskedPhone || 'your phone'}.`), codeForm({ phone: a.state.pendingLogin.maskedPhone || '', onCode: async (code) => a.account.signedIn(await a.api.auth.loginVerifyDeviceOtp(a.state.pendingLogin.email, code)) }));
     else if (mode === 'signin-phone') body.push(phoneSigninForm());
     else if (mode === 'signin-phone-code') body.push(codeForm({ phone: a.state.pendingLogin.phone, onCode: async (code) => a.account.signedIn(await a.api.auth.loginVerifyOtp(a.state.pendingLogin.phone, code)), onResend: (human) => a.api.auth.loginSendOtp(a.state.pendingLogin.phone, human, trap.fields()) }));
+    if (mode === 'signup' || mode === 'signin') withApple(body);
+    // Why a sign-in at Apple didn't finish: said once, above the buttons.
+    const back = a.state.accountError;
+    a.state.accountError = null;
     // A referred pro's welcome stands in for the plain header on the
     // first sign-up screens; "Sign in" and the later steps keep the head.
     const signingIn = mode.startsWith('signin');
@@ -507,7 +530,7 @@ export function accountScreen(a, opts = {}) {
     const header = opts.welcome && (mode === 'signup' || mode === 'signup-phone') ? welcomeBlock(opts.welcome) : mode === 'quick-code' ? head('Check your texts.', 'Enter the code and your name to finish.') : head(title, sub, signingIn ? null : opts.signupNote);
     // The one-screen start's other ways in lead back to it (a code screen has its own way back).
     const backToStart = quick && !a.state.phoneSignupOff && !mode.endsWith('code') ? h('div.b-foot', [button('Back', { kind: 'sec', key: 'quick-back', onClick: () => move('quick') })]) : null;
-    append(wrap, [opts.above && !signingIn ? opts.above() : null, header, mode === 'signup' || mode === 'signup-phone' || mode === 'signin' ? tabs() : null, ...body, err, backToStart || footer(a), trustMarks({ webConfig: a.webConfig })]);
+    append(wrap, [opts.above && !signingIn ? opts.above() : null, header, mode === 'signup' || mode === 'signup-phone' || mode === 'signin' ? tabs() : null, back ? h('p.b-err.b-back', { role: 'alert' }, back) : null, ...body, err, backToStart || footer(a), trustMarks({ webConfig: a.webConfig })]);
   }
   draw();
   return wrap;
