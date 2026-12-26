@@ -33,6 +33,19 @@
   -webkit-mask: url(/img/nohm-mark.svg) center / 100% 100% no-repeat;
           mask: url(/img/nohm-mark.svg) center / 100% 100% no-repeat;
 }
+/* What NOHM is, beside the logo on every page (owner, 2026-12-26: "on the
+   header of the website put property and home management"; then "something that won't scare away pros and homeowners"). Drawn here so
+   all pages get it at once; pages whose bar names a role (.role) keep that
+   instead. */
+.bar > a:first-child::after {
+  content: "Homes, rentals and local pros";
+  align-self: center; margin-left: 10px; padding-left: 10px;
+  border-left: 1px solid currentColor;
+  font: var(--weight-ui) 12px/1.15 var(--font-text); letter-spacing: 0;
+  color: inherit; opacity: .72; white-space: nowrap;
+}
+.bar:has(.role) > a:first-child::after { display: none; }
+@media (max-width: 359px) { .bar > a:first-child::after { font-size: 10.5px; margin-left: 8px; padding-left: 8px; } }
 .bar { justify-content: space-between; }
 
 /* Menu button on the right of the bar, and the full-screen menu it opens
