@@ -218,7 +218,7 @@ const AD_LINES = {
   'repair-call-direct': { line: 'Tired of the 11 PM repair call?' },
   'stressful-direct': { line: 'Own the property. Get your life back.' },
   // The founder's own ask (owner, 2026-12-26: "We can use that on everything that's a good ad").
-  'founder-ask-direct': { line: 'Try it for a week. Tell me what’s wrong with it.', note: 'From the founder: sign up, and I’ll reach out personally.' },
+  'founder-ask-direct': { line: 'Try it for a week. Tell me what’s wrong with it.', note: 'A note from the founder. Keep what you use now and run NOHM next to it.' },
 };
 export const DEFAULT_AD_LINE = { line: 'The free app for landlords who run it themselves.' };
 
