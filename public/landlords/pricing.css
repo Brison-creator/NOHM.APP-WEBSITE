@@ -20,18 +20,18 @@
   background: #fff;
 }
 
-.fee--plan .price b + .per {
+.fee .price b + .per {
   margin-left: -6px;
   font-size: 22px;
   font-weight: var(--weight-heading);
   color: #393c41;
 }
 
-.fee--plan .price s {
+.fee .price s {
   font-size: 22px;
 }
 
-.fee--plan .until {
+.fee .until {
   margin: 0 0 12px;
   color: #356CA3;
   font-size: 16px;

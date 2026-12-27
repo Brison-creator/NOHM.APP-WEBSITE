@@ -2,8 +2,9 @@
 // pricing, no discount, no struck-through "regular" price (owner,
 // 2026-10-29: "make now permantly 60 for 60 no discounts now its confusing
 // and also express is 30 now standard is 48 hours out no sooner no matter
-// what"). Keep these in step with the NOHM admin. The one exception is the
-// landlord plan's founding price (rentals.regular below, owner, 2026-12-15).
+// what"). Keep these in step with the NOHM admin. The two exceptions are the
+// landlord plan's founding price (rentals.regular below, owner, 2026-12-15) and
+// NOHM Autopilot's (rentals.autopilotRegular, owner, 2026-12-27).
 //   <span data-fee="express">$30</span>   the fee, in whole dollars
 var NOHM_PRICING = {
   express: 30,             // NOHM Express: a pro today
@@ -36,7 +37,7 @@ var NOHM_PRICING = {
   //   landlord who joins before regularFrom (March 20, 2027, the first day of
   //   spring) keeps plan ($7.99) a month for 24 months from the day they join,
   //   then pays regular ($14.99); anyone joining on or after regularFrom pays
-  //   regular. The one place the site shows a struck-through price, and always
+  //   regular. Shown with the regular price struck through, and always
   //   with the line under it: "Founding price: join before March 20, 2027 and
   //   keep $7.99/mo for 24 months. Then $14.99/mo." No countdown, no "spots
   //   left". On March 20, 2027 the site's plan price becomes 14.99 (set plan to
@@ -48,11 +49,20 @@ var NOHM_PRICING = {
     regular: 14.99,
     regularFrom: '2027-03-20',
     trialDays: 30,
-    // NOHM Autopilot, optional, per rental per month, for everyone (owner,
-    // 2026-10-29: "Wait Nohm autopilot cost still ok"; server
-    // RENTAL_AUTOPILOT_PER_RENTAL_MONTHLY). Its share of a $1,500 rent is
-    // worked out from it (data-rental-share).
-    autopilot: 19.99,
+    // NOHM Autopilot, optional, per rental per month, on top of the plan
+    // (owner, 2026-12-27: "Make Nohm autopilot 10 bucks a month for a limited
+    // time only"): a landlord who turns it on before regularFrom (the plan's
+    // date, March 20, 2027; there is no second date) keeps autopilot ($10) for
+    // 24 months from the day they first turn it on, then pays autopilotRegular
+    // ($19.99); from regularFrom a new Autopilot landlord pays
+    // autopilotRegular. Said "Autopilot: $10/month per rental when you turn it
+    // on before March 20, 2027, kept for 24 months (then $19.99)." On March 20,
+    // 2027 set autopilot to 19.99 and take the dated lines off the pages. Every
+    // page reads it here, not from the server's one-price key
+    // (RENTAL_AUTOPILOT_PER_RENTAL_MONTHLY), which can't say both prices. Its
+    // share of a $1,500 rent is worked out from it (data-rental-share).
+    autopilot: 10,
+    autopilotRegular: 19.99,
     achFee: 7,
     walkthrough: 79,
     // Owner, 2026-10-09: one background check, paid by the applicant
@@ -86,7 +96,7 @@ var NOHM_PRICING = {
     var days = p.rentals[el.getAttribute('data-rental-days')];
     if (typeof days === 'number') el.textContent = String(days);
   });
-  // <span data-rental-share="autopilot" data-share-of="1500">1.3%</span>:
+  // <span data-rental-share="autopilot" data-share-of="1500">0.7%</span>:
   // a rental price as a share of that rent, to one decimal.
   document.querySelectorAll('[data-rental-share]').forEach(function (el) {
     var part = p.rentals[el.getAttribute('data-rental-share')];

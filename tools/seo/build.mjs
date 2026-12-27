@@ -49,9 +49,19 @@ const LOCK = `locked for 24 months when you join before ${FOUNDING_SPAN}`;
 const PLAN_UNTIL = `${PLAN_SPAN}/month, ${LOCK} (then ${REGULAR_SPAN})`;
 // Said right under the price wherever it is shown big.
 const FOUNDING_LINE = `Founding price: join before ${FOUNDING_SPAN} and keep ${PLAN_SPAN}/mo for 24&nbsp;months. Then ${REGULAR_SPAN}/mo.`;
+// NOHM Autopilot (owner, 2026-12-27: "Make Nohm autopilot 10 bucks a month for
+// a limited time only"): $10 a month per rental when turned on before the same
+// date, kept for 24 months, then $19.99. Also from /pricing.js.
+const AUTOPILOT = PRICING_JS.match(/^\s*autopilot:\s*(\d+(?:\.\d+)?)/m)[1];
+const AUTOPILOT_REGULAR = PRICING_JS.match(/^\s*autopilotRegular:\s*(\d+(?:\.\d+)?)/m)[1];
+const AUTOPILOT_SPAN = `<span data-rental="autopilot">$${AUTOPILOT}</span>`;
+const AUTOPILOT_REGULAR_SPAN = `<span data-rental="autopilotRegular">$${AUTOPILOT_REGULAR}</span>`;
+const AUTOPILOT_LINE = `Turn it on before ${FOUNDING_SPAN} and keep ${AUTOPILOT_SPAN}/mo per rental for 24&nbsp;months. Then ${AUTOPILOT_REGULAR_SPAN}/mo.`;
+const AUTOPILOT_SHARE = `<span data-rental-share="autopilot" data-share-of="1500">${Math.round((AUTOPILOT / 1500) * 1000) / 10}%</span>`;
 // The landlord topic pages' lastmod in the sitemap: when their pricing or
 // their words last changed (2026-11-19: tenant screening is "coming soon").
 const LANDLORD_UPDATED = '2026-12-15';
+const AUTOPILOT_UPDATED = '2026-12-27';
 
 // ── The 15 services ───────────────────────────────────────────────
 // slug (as on /services and /book), the server's Trade.name, the /services
@@ -551,13 +561,15 @@ function landlordPage(t) {
   }
   // NOHM Autopilot is optional and priced per rental (owner, 2026-10-29:
   // "Wait Nohm autopilot cost still ok"), set against a property manager's
-  // cut; the price and its share of a $1,500 rent come from /pricing.js.
+  // cut; the price ($10 before March 20, 2027, owner, 2026-12-27), the regular
+  // price and the share of a $1,500 rent come from /pricing.js.
   if (t.price === 'autopilot') {
     parts.push(section('One price per rental.', `      <ul class="plans plans--2">
         <li class="plan plan--lead">
           <p class="name">NOHM Autopilot</p>
-          <p class="price"><span data-rental="autopilot">$19.99</span></p>
-          <p class="per">a month per rental, on the rentals you choose</p>
+          <p class="price">${AUTOPILOT_SPAN}<span class="mo">/mo</span> <s><span class="sr">Regular price </span>${AUTOPILOT_REGULAR_SPAN}</s></p>
+          <p class="per until">${AUTOPILOT_LINE}</p>
+          <p class="per">per rental, on the rentals you choose</p>
           <p>Optional, and it runs the rental for you.</p>
         </li>
         <li class="plan">
@@ -567,7 +579,7 @@ function landlordPage(t) {
           <p>Rent collection and tracking, ledgers, reminders and reports. Your first month is free. Autopilot is on top, on the rentals you choose.</p>
         </li>
       </ul>
-      <p class="pm-line">A property manager takes about 10% of the rent: $150 a month on a $1,500 home. Autopilot is <span data-rental="autopilot">$19.99</span>, about <span data-rental-share="autopilot" data-share-of="1500">1.3%</span>.</p>
+      <p class="pm-line">A property manager takes about 10% of the rent: $150 a month on a $1,500 home. Autopilot is ${AUTOPILOT_SPAN}, about ${AUTOPILOT_SHARE}, for 24 months when you turn it on before ${FOUNDING_SPAN} (then ${AUTOPILOT_REGULAR_SPAN}).</p>
       <p class="fine">No spam. No ads. <a href="/landlords/">What does NOHM cost?</a></p>`));
   }
   parts.push(more('Everything else for landlords.', [...LANDLORD.filter((o) => o !== t).map((o) => [`/landlords/${o.slug}/`, ...LANDLORD_LABEL[o.slug]]), FORMS_LINK]));
@@ -1053,7 +1065,7 @@ export function build() {
   // The sitemap lists every topic page between its markers.
   const sm = path.join(ROOT, 'sitemap.xml');
   const topicUrls = new Set(LANDLORD.map((t) => `/landlords/${t.slug}/`));
-  const lastmod = (u) => (u.startsWith('/landlords/forms/') || u.startsWith('/landlords/guides/') ? FORMS_UPDATED : topicUrls.has(u) ? LANDLORD_UPDATED : '');
+  const lastmod = (u) => (u.startsWith('/landlords/forms/') || u.startsWith('/landlords/guides/') ? FORMS_UPDATED : u === '/landlords/autopilot/' ? AUTOPILOT_UPDATED : topicUrls.has(u) ? LANDLORD_UPDATED : '');
   const urls = [...out.keys()].map((u) => `  <url><loc>${HOST}${u}</loc>${lastmod(u) ? `<lastmod>${lastmod(u)}</lastmod>` : ''}</url>`).join('\n');
   const SM_START = '  <!-- topics: tools/seo/build.mjs -->';
   const SM_END = '  <!-- /topics -->';

@@ -150,7 +150,7 @@ test('"What costs money" repeats the facts on /go/landlords, no price of its own
     'If a tenant&rsquo;s bank payment is returned, the bank&rsquo;s return fee (about $4) is taken from your next payout.',
     'Applying is free for you and for your applicant. Your applicant pays for the background and credit check.',
     'You pay only for repairs and walkthroughs you book, and you see the price first.',
-    'Optional, <span data-price="RENTAL_AUTOPILOT_PER_RENTAL_MONTHLY">$19.99</span> a month per rental. It answers your tenants and handles repairs up to a limit you set.',
+    'Optional. <span data-rental="autopilot">$10</span>/month per rental when you turn it on before <span data-rental-date="regularFrom">March 20, 2027</span>, kept for 24 months (then <span data-rental="autopilotRegular">$19.99</span>). It answers your tenants and handles repairs up to a limit you set.',
     'You don&rsquo;t need one to sign up or to add your first rental. You add it when you add another rental or invite a contractor. It&rsquo;s charged for repairs you approve, work you book, and NOHM Autopilot if you turn it on. If you start your plan on the web, it is also charged for the plan after your free month.',
     'locked for 24 months when you join before <span data-rental-date="regularFrom">March 20, 2027</span> (the founding price), then <span data-rental="regular">$14.99</span> a month, for as many rentals as you add. The first month is free, and you can cancel any time.',
   ]) {

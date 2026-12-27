@@ -61,9 +61,10 @@ test('the old page stays a plain page: the NOHM landlord logo, the facts, no pho
   // The application fee is gone from both (2026-11-19): applying is free, and
   // background checks are not live.
   for (const p of [page, old]) {
-    for (const key of ['ACH_RENT_FEE', 'RENTAL_AUTOPILOT_PER_RENTAL_MONTHLY']) {
-      assert.ok(p.includes(`data-price="${key}"`), key);
-    }
+    assert.ok(p.includes('data-price="ACH_RENT_FEE"'), 'ACH_RENT_FEE');
+    // Autopilot's two prices ($10, then $19.99; owner, 2026-12-27) come from /pricing.js: the live list has one price for it.
+    for (const key of ['autopilot', 'autopilotRegular']) assert.ok(p.includes(`data-rental="${key}"`), key);
+    assert.ok(!p.includes('RENTAL_AUTOPILOT_PER_RENTAL_MONTHLY'), 'not the live list for Autopilot');
     assert.ok(!p.includes('RENTAL_APPLICATION_FEE'), 'no application fee');
     assert.match(p, /<script src="\/for\/live\.js" defer><\/script>/);
     assert.match(p, /<script src="\/pricing\.js"><\/script>/);

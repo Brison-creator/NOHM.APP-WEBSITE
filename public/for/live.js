@@ -10,8 +10,9 @@
 //                                             a pro's job; threeQuotesFeeRate)
 //   <span data-price-share="KEY" data-share-of="150000">1.3%</span>
 //                                             the key's price as a share of that many
-//                                             cents, to one decimal (Autopilot
-//                                             against a $1,500 rent)
+//                                             cents, to one decimal. (Autopilot is not read
+//                                             from here: its price and regular price are in
+//                                             /pricing.js, owner, 2026-12-27.)
 //   <x data-feature-on="name" hidden>         shown once GET /config/features says name: true
 //   <x data-feature-off="name">               hidden once it says true
 (function () {
