@@ -166,7 +166,7 @@ const AD_LINES = {
   'repair-call-direct': { line: 'Tired of the 11 PM repair call?' },
   'stressful-direct': { line: 'Own the property. Get your life back.' },
   // The founder's own ask (owner, 2026-12-26: "We can use that on everything that's a good ad").
-  'founder-ask-direct': { line: 'We need your help. Try it for a week and tell us what’s wrong with it.', note: 'We’re a startup company in Arkansas. Keep what you use now and run NOHM next to it.' },
+  'founder-ask-direct': { line: 'We need your help. Try it for a month and tell us what’s wrong with it.', note: 'We’re a startup company in Arkansas. Keep what you use now and run NOHM next to it.' },
 };
 export const DEFAULT_AD_LINE = { line: 'Own the property. Get your life back.' };
 

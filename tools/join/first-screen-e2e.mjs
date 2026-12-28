@@ -104,7 +104,7 @@ try {
   // ── The same first screen for everyone, under their own ad's line ──
   await reset();
   for (const [search, line, scene] of [['', /Own the property\. Get your life back\./, '.lp-start-pic'], ['&from=lp-hero&qr=1&qp=cash', /Own the property\./, '.lp-start-pic'], ['&start=phone', /Own the property\./, '.lp-start-pic'],
-    ['&utm_source=facebook&utm_content=founder-ask-direct', /We need your help\. Try it for a week and tell us what’s wrong with it\..*We’re a startup company in Arkansas\./s, '.lp-start-pic'], [AD, /4 rentals\. \$7,104 a year back.*Payment fees apply\./s, '.lp-chat'],
+    ['&utm_source=facebook&utm_content=founder-ask-direct', /We need your help\. Try it for a month and tell us what’s wrong with it\..*We’re a startup company in Arkansas\./s, '.lp-start-pic'], [AD, /4 rentals\. \$7,104 a year back.*Payment fees apply\./s, '.lp-chat'],
     ['&utm_source=facebook&utm_content=1147-autopilot-direct', /11:47 PM\..*Autopilot is a paid plan\./s, '.lp-chat'], ['&utm_source=facebook&utm_content=manager-fee-direct', /Why give a manager 10%\?/, '.lp-chat'], ['&utm_source=facebook&utm_content=repair-call-direct', /Tired of the 11 PM repair call\?/, '.lp-start-pic']]) {
     const { ctx, page } = await open(search);
     await start(page);
