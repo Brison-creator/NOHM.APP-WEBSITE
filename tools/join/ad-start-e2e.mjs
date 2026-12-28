@@ -188,7 +188,7 @@ try {
     await page.waitForTimeout(400); // the screen's fade-in
     await page.fill('#f-phone', taken);
     await page.click('[data-key=quick-send]');
-    await page.waitForFunction(() => /already has an account/.test(document.querySelector('main').textContent));
+    await page.waitForFunction(() => /already has a NOHM account/.test(document.querySelector('main').textContent));
     assert.equal(await page.evaluate(() => window.scrollY), 0, 'the page stays where it was');
     await snap(page, 'number-has-account-390');
     await page.click('[data-key=have-account]');

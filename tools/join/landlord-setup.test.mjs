@@ -8,7 +8,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  landlordStepFor, pickRental, rentInput, detailsInput, centsOf, ymdOf, listingBody, rentOf,
+  landlordStepFor, photosFailedWords, pickRental, rentInput, detailsInput, centsOf, ymdOf, listingBody, rentOf,
   trialEndsAt, longDate, shortDate, chicagoDay, firstRentMonth, foundingOpen, FOUNDING_CUTOFF, TRIAL_DAYS,
   offerFor, offerWords, planStartedBy, valueFor, lawHighlights, stateCodeOf, stepPing, COUNTED_STEPS,
   stepCount, dollars, roughDollars, streetOf, ordinal, DESCRIPTION_MIN,
@@ -31,7 +31,26 @@ test('a returning landlord lands on the first step not done, from what the serve
   assert.equal(landlordStepFor({ rental, planned, listing, offerAnswered: 'later' }), 'done');
   assert.equal(landlordStepFor({ rental, planned, listing, planStarted: true }), 'done', 'a plan already on: nothing to offer');
   // The rent set in the app (GET /properties carries plannedRentCents) counts too.
-  assert.equal(landlordStepFor({ rental: { ...rental, plannedRentCents: 120000 } }), 'details');
+  assert.equal(landlordStepFor({ rental: { ...rental, plannedRentCents: 120000, plannedRentStartsOn: '2027-01-01' } }), 'details');
+});
+
+test('a rent set in the app with no start day: the rent step asks for it (the server starts no listing without one)', () => {
+  const noDay = { ...planned, startsOn: null };
+  assert.equal(landlordStepFor({ rental, planned: noDay }), 'rent');
+  assert.equal(landlordStepFor({ rental: { ...rental, plannedRentCents: 120000, plannedRentStartsOn: null } }), 'rent');
+  // A listing already open has its own date.
+  assert.equal(landlordStepFor({ rental, planned: noDay, listing: { ...listing, baths: null } }), 'details');
+  assert.equal(landlordStepFor({ rental, planned: noDay, listing }), 'offer');
+});
+
+test('photos that didn’t upload are said with the reason', () => {
+  assert.equal(photosFailedWords([]), null);
+  assert.equal(photosFailedWords([{ name: 'IMG_1.jpg', message: 'That photo is too small for listing sites. Use one at least 415 × 330 pixels.' }]),
+    'IMG_1.jpg didn’t upload. That photo is too small for listing sites. Use one at least 415 × 330 pixels. Your details are saved; you can add photos in the app.');
+  assert.equal(photosFailedWords([{ name: 'a', message: 'Only JPG, PNG and WebP photos are allowed' }, { name: 'b', message: 'Only JPG, PNG and WebP photos are allowed' }]),
+    '2 photos didn’t upload. Only JPG, PNG and WebP photos are allowed. Your details are saved; you can add photos in the app.');
+  // Made small enough, and a JPEG, before they go: the server takes no HEIC and nothing over 10 MB.
+  assert.match(read('join/ui/landlord-screens.js'), /addListingPhoto\(ll\.listing\.id, await preparePhoto\(f\)\)/);
 });
 
 test('the rental the setup is about: this browser’s, else the newest confirmed one', () => {

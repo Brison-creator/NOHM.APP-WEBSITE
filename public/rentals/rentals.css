@@ -3,6 +3,8 @@
    text, near-black headings, NOHM blue for the one action in a group,
    4px corners, type from /type.css tokens only. */
 
+/* Without it the browser’s own 8px sits around the bar and the page, and a 360px phone scrolls sideways. */
+body { margin: 0; }
 .r-main { max-width: 1240px; margin: 0 auto; padding: 0 24px 64px; color: #393c41; font: var(--weight-body) 16px/1.5 var(--font-text); }
 .r-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 

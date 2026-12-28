@@ -53,6 +53,18 @@ Tests: `tools/join/apple.test.mjs`; `SHOTS=/tmp/shots node tools/join/apple-e2e.
 
 On `/join`, `/join/renter`, `/join/landlord` and `/book`. Tests: `tools/join/social.test.mjs`, and the last section of `tools/join/rescue-e2e.mjs`.
 
+## When the server can't answer, and numbers that already have an account (2026-12-28)
+
+Found by running the page against the real server; a stub answers too kindly.
+
+- **A server that is down or restarting never signs anyone out.** `nohm/http.js` `serverTrouble` (offline, 408, 429, 5xx): the session stays, on the page's own reads and on `/auth/refresh`; `/join/landlord` says "NOHM is taking a moment. Everything you saved is kept." with Try again. Only an answer about the person (401, 403) signs out.
+- **Nothing waits forever.** Every call gives up after 30 seconds (uploads 5 minutes) with "NOHM is taking too long to answer." "Internal server error" and a gateway's HTML page are never shown.
+- **The "I'm human" box that didn't come** because `/config/web` failed is asked for again after the send the server refused.
+- **409 `PHONE_HAS_ACCOUNT`** (phone, email, Google and Apple sign-up): "This number already has a NOHM account." with "Text me a code to sign in", the number filled in. The server's own words say "your email and password", which a phone sign-up never had. "Account not found" when signing in by text offers "Create a new account".
+- **A rent set in the app with no start day** is still the rent step: the server starts no listing without a date.
+- **Listing photos** are made JPEGs of up to 2048 px first (`book/lib/photos.js`): the server takes JPG, PNG and WebP up to 10 MB. The ones refused are named with the reason on the next screen.
+- **An account that has proven neither its phone nor its email** (the app's landlord quick sign-up) is refused by `POST /rentals/listings/…` and `POST /rentals/plans` (backend `common/unproven-account/allow-list.ts`). The web never has one signed in: every web sign-up proves a phone, and the only web sign-in open to one is the emailed code, which proves the email. A web sign-up without a phone code would need those routes, or a phone step before the details.
+
 ## Files
 
 ```

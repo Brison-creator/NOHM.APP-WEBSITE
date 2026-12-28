@@ -42,6 +42,7 @@ export function clearPending(state) {
   delete state.pendingApple;
   // The address carried between the sign-in screens: never left for the next person here.
   delete state.signinEmail;
+  delete state.signinPhone;
   delete state.codeAsks;
 }
 
@@ -156,6 +157,20 @@ export function accountScreen(a, opts = {}) {
   // at the end of whichever form sends a code or a password sign-in, its
   // clock restarted each time draw() shows a new step.
   const trap = formTrap();
+
+  // A number that already has an account (409 PHONE_HAS_ACCOUNT). Many of those
+  // accounts have no email and no password, so the way in is a code to the
+  // number itself, as in the app: never "sign in with your email and password".
+  function phoneTaken(ex, e164) {
+    if (!ex || ex.code !== 'PHONE_HAS_ACCOUNT') return false;
+    err.textContent = 'This number already has a NOHM account.';
+    err.append(h('button.b-err-link', { type: 'button', dataset: { key: 'text-to-sign-in' }, onClick: () => {
+      forgetSignup();
+      a.state.signinPhone = e164;
+      show('signin-phone');
+    } }, 'Text me a code to sign in'));
+    return true;
+  }
 
   // The box must be ticked before anything is sent (when the server asks).
   const humanReady = (hc) => !hc || hc.ready(err);
@@ -284,7 +299,13 @@ export function accountScreen(a, opts = {}) {
       const e164 = toE164US(phone.value);
       if (!e164) return wrong(phone, 'A US mobile number');
       if (!humanReady(hc)) return;
-      a.run(async () => { try { await a.api.auth.socialSignupSendOtp(e164, hc.token(), trap.fields()); } finally { hc.reset(); } codeAsked(a.state, e164); pending.phone = e164; mode = next; draw(); }, err);
+      a.run(async () => {
+        try { await a.api.auth.socialSignupSendOtp(e164, hc.token(), trap.fields()); } catch (ex) { if (phoneTaken(ex, e164)) return; throw ex; } finally { hc.reset(); }
+        codeAsked(a.state, e164);
+        pending.phone = e164;
+        mode = next;
+        draw();
+      }, err);
     });
     const first = (pending.firstName || '').trim();
     return h('form.b-form', { onSubmit: (e) => e.preventDefault() }, [h('p.b-line', `Hi${first ? ` ${first}` : ''}, ${provider} checked out.`), phone.el, hc.el, err, btn, trap.el]);
@@ -318,7 +339,7 @@ export function accountScreen(a, opts = {}) {
         draw();
       } catch (ex) {
         if (badEmail(ex)) { err.textContent = ''; wrong(f.email, ex.message); }
-        else err.textContent = ex.status === 409 ? 'That email or phone already has a NOHM account. Sign in instead.' : ex.message;
+        else if (!phoneTaken(ex, body.phone)) err.textContent = ex.status === 409 ? 'That email or phone already has a NOHM account. Sign in instead.' : ex.message;
       } finally {
         btn.busy(false);
         hc.reset();
@@ -369,7 +390,7 @@ export function accountScreen(a, opts = {}) {
           return;
         }
         if (badEmail(ex)) { err.textContent = ''; wrong(f.email, ex.message); }
-        else err.textContent = ex.message;
+        else if (!phoneTaken(ex, body.phone)) err.textContent = ex.message;
       } finally {
         btn.busy(false);
         hc.reset();
@@ -414,7 +435,7 @@ export function accountScreen(a, opts = {}) {
           err.textContent = PHONE_SIGNUP_UNAVAILABLE;
           return;
         }
-        err.textContent = ex.message;
+        if (!phoneTaken(ex, e164)) err.textContent = ex.message;
       } finally {
         btn.busy(false);
         hc.reset();
@@ -474,7 +495,14 @@ export function accountScreen(a, opts = {}) {
     offer();
     const resend = () => {
       if (!humanReady(hc)) return;
-      a.run(async () => { try { await onResend(hc ? hc.token() : undefined); } finally { if (hc) hc.reset(); } codeAsked(a.state, to); offer(); }, err, resent);
+      a.run(async () => {
+        try { await onResend(hc ? hc.token() : undefined); } finally { if (hc) hc.reset(); }
+        // The last code and what was said about it are over ("Too many failed attempts…").
+        code.setError('');
+        code.input.value = '';
+        codeAsked(a.state, to);
+        offer();
+      }, err, resent);
     };
     const btn = button(verify, { key: 'verify', submit: true });
     const submit = async (e) => {
@@ -640,7 +668,7 @@ export function accountScreen(a, opts = {}) {
   }
 
   function phoneSigninForm() {
-    const phone = field({ label: 'Mobile number', name: 'phone', type: 'tel', autocomplete: 'tel', inputmode: 'tel', hint: SMS_CONSENT });
+    const phone = field({ label: 'Mobile number', name: 'phone', type: 'tel', value: a.state.signinPhone ? prettyPhone(a.state.signinPhone) : '', autocomplete: 'tel', inputmode: 'tel', hint: SMS_CONSENT });
     const btn = button('Text me a code', { key: 'phone', submit: true });
     const hc = humanCheck(a.webConfig);
     const submit = async (e) => {
@@ -656,7 +684,12 @@ export function accountScreen(a, opts = {}) {
         codeAsked(a.state, e164);
         mode = 'signin-phone-code';
         draw();
-      } catch (ex) { err.textContent = ex.message; } finally { btn.busy(false); hc.reset(); }
+      } catch (ex) {
+        // The server's "Account not found": said as the Google one is (nohm/social.js), with the way on.
+        const none = ex.status === 401 && ex.message === 'Account not found';
+        err.textContent = none ? 'There’s no NOHM account with this number yet. If you signed up another way, use that.' : ex.message;
+        if (none) err.append(h('button.b-err-link', { type: 'button', dataset: { key: 'no-account' }, onClick: () => { if (quick) move('quick'); else show('signup'); } }, 'Create a new account'));
+      } finally { btn.busy(false); hc.reset(); }
     };
     return h('form.b-form', { onSubmit: submit, novalidate: true }, [phone.el, hc.el, err, btn, h('div', [h('button.b-link', { type: 'button', onClick: () => { mode = 'signin-email'; draw(); } }, 'Email me a code instead'), h('button.b-link', { type: 'button', onClick: () => { mode = 'signin'; draw(); } }, 'Use my password instead')]), trap.el]);
   }

@@ -161,3 +161,10 @@ test('structured data (JSON-LD) parses and names schema.org', () => {
     }
   }
 });
+
+test('the bar fits a 360px phone: its line steps aside for the Menu button, and no page keeps the browser’s 8px margin', () => {
+  const css = fs.readFileSync(path.join(ROOT, 'bar.css'), 'utf8');
+  const w = Number(/@media \(max-width: (\d+)px\) \{ \.bar > a:first-child::after \{ display: none; \} \}/.exec(css)[1]);
+  assert.ok(w >= 367, `the line and the Menu button need 367px; hidden up to ${w}`);
+  assert.match(fs.readFileSync(path.join(ROOT, 'rentals/rentals.css'), 'utf8'), /^body \{ margin: 0; \}$/m);
+});

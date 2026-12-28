@@ -107,7 +107,8 @@
 .lp-start + .b-form .b-hint { margin-top: 5px; font-size: 11.5px; line-height: 1.35; }
 .lp-start + .b-form .b-btn { min-height: 54px; font-size: 17px; }
 .lp-start-human { min-height: 65px; }
-.lp-start-human.none { display: none; }
+/* No box, unless one came after all (nohm/human.js reset). */
+.lp-start-human.none:has(> .b-human[hidden]) { display: none; }
 .lp-start-human .b-human { margin: 0; }
 .lp-start-ways { margin: 10px 0 0; text-align: center; font-size: 15px; color: #393c41; }
 .lp-start-ways p { margin: 0; }

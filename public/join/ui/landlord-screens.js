@@ -16,9 +16,10 @@ import { prettyPhone } from '../../nohm/format.js';
 import { trustMarks } from '../../nohm/trust.js';
 import { CARD_UNAVAILABLE } from '../../nohm/web-config.js';
 import { mountCardForm } from '../../book/ui/card.js';
+import { preparePhoto, uploadEach } from '../../book/lib/photos.js';
 import {
   landlordSource, adTag, stepPing, startPing, ACCOUNT_STEPS, SETUP_STEPS, stepCount, countWords, adLine, planPriceWords, pickRental, landlordStepFor, rentOf,
-  rentInput, detailsInput, listingBody, ordinal, BEDS, BATHS, bedsWords, bathsWords,
+  rentInput, detailsInput, listingBody, photosFailedWords, ordinal, BEDS, BATHS, bedsWords, bathsWords,
   DESCRIPTION_MIN, DESCRIPTION_MAX, dollars, roughDollars, streetOf, ymdWords, longDate, shortDate,
   offerFor, offerWords, planStartedBy, valueFor, lawHighlights, stateCodeOf,
   startVariant, questionAfter, QUESTIONS, backExample, managerExample, answersFrom, searchWithAnswers, entryStep, answerPing, signupPing,
@@ -77,7 +78,7 @@ function screen(step, content, cta) {
 /** The words for a failed call: the server's own, or a calm retry line. Never a dead end. */
 export function friendly(ex) {
   if (!ex) return 'Something went wrong. Try again.';
-  if (ex.status === 0) return 'Can’t reach NOHM right now. Check your connection and try again.';
+  if (ex.status === 0) return ex.message || 'Can’t reach NOHM right now. Check your connection and try again.';
   if (ex.status >= 500 || ex.status === 429) return 'NOHM didn’t answer just now. What you saved is kept. Try again in a moment.';
   return ex.message || 'That didn’t go through. Try again.';
 }
@@ -747,17 +748,15 @@ export function detailsScreen(a) {
       ll.listing = saved && saved.id ? saved : { ...l, ...r.body };
       countStep('details_set');
       // The photos, one at a time; one that fails is said, the rest still go.
-      let failed = 0;
-      for (let i = 0; i < files.length; i += 1) {
-        go.busy(true, `Adding photo ${i + 1} of ${files.length}…`);
-        try {
-          const withPhoto = await a.api.rentals.addListingPhoto(ll.listing.id, files[i]);
-          if (withPhoto && withPhoto.id) ll.listing = withPhoto;
-        } catch {
-          failed += 1;
-        }
-      }
-      if (failed) a.toast(`${failed === files.length ? 'The photos' : `${failed} photo${failed === 1 ? '' : 's'}`} didn’t upload. Your details are saved; add photos in the app.`);
+      // Each is made a JPEG of a sensible size first, as /book does: the server
+      // takes JPG, PNG and WebP up to 10 MB, and a phone's own can be neither.
+      let n = 0;
+      ll.photosFailed = photosFailedWords(await uploadEach(files, async (f) => {
+        n += 1;
+        go.busy(true, `Adding photo ${n} of ${files.length}…`);
+        const withPhoto = await a.api.rentals.addListingPhoto(ll.listing.id, await preparePhoto(f));
+        if (withPhoto && withPhoto.id) ll.listing = withPhoto;
+      }));
       a.go('payoff');
     } catch (ex) {
       go.busy(false);
@@ -823,6 +822,7 @@ export function payoffScreen(a) {
     h('h1.b-h1', `${streetOf(p)} is in.`),
     h('p.b-sub', 'Here’s what NOHM already knows about it.'),
     h('div.lp-summary', [icon('check', 'lp-ic lp-ic-ok'), h('div', [h('b', streetOf(p)), ...facts.map((f) => h('span', f))])]),
+    ll.photosFailed ? h('p.b-err', { role: 'alert', dataset: { key: 'photos-failed' } }, ll.photosFailed) : null,
     loading,
     value,
     law,

@@ -40,6 +40,7 @@ const ACCOUNT_MESSAGES = {
 };
 const SIGNUP_ROLES = ['HOMEOWNER', 'PROPERTY_MANAGER', 'TENANT', 'CONTRACTOR'];
 const TAKEN_PHONE = '+15125550100';
+const NO_ACCOUNT_PHONE = '+15125550111';
 const USER = { id: 'u1', firstName: 'Ava', lastName: 'Ng', email: 'ava@example.com', phone: '+15125550123', role: 'HOMEOWNER' };
 const world = { properties: [], jobs: {}, hasCard: process.env.STUB_HAS_CARD !== 'false', seq: 1041, offers: {}, role: 'HOMEOWNER', pro: freshPro(), stripeDone: false, tenant: { linked: false }, otpSent: {}, webConfig: 'ok', phoneOtp: {}, proInvites: freshProInvites() };
 function freshPro() {
@@ -274,7 +275,7 @@ function api(method, url, body, req) {
   if (p === '/auth/phone-signup/send-otp') {
     if (!/^\+1[2-9]\d{2}[2-9]\d{6}$/.test(body.phone)) return [400, { message: ['phone must be a valid phone number'] }];
     if (!SIGNUP_ROLES.includes(body.role)) return [400, { message: ['role must be a signup account type'] }];
-    if (body.phone === TAKEN_PHONE) return [409, { message: 'This phone number already has an account. Please sign in with your email and password.' }];
+    if (body.phone === TAKEN_PHONE) return [409, { statusCode: 409, code: 'PHONE_HAS_ACCOUNT', message: 'This phone number already has an account. Please sign in with your email and password.' }];
     world.phoneOtp[body.phone] = true;
     return [200, { message: 'OTP sent successfully' }];
   }
@@ -292,6 +293,8 @@ function api(method, url, body, req) {
   // A right password on an account with no phone (landlord quick sign-up), and one texted a new-browser code.
   if (p === '/auth/login/email-password' && body.password === 'password1' && body.email === 'nophone@example.com') return [400, { code: 'NO_PHONE_USE_EMAIL_CODE', message: 'This account has no phone number. Sign in with a code to your email instead.' }];
   if (p === '/auth/login/email-password' && body.password === 'password1' && body.email === 'newbrowser@example.com') return [200, { status: 'otp_required', maskedPhone: '+1***0123' }];
+  // No account on the number: auth-login.service.ts sendLoginOtp says so.
+  if (p === '/auth/login/send-otp' && body.phone === NO_ACCOUNT_PHONE) return [401, { statusCode: 401, message: 'Account not found', error: 'Unauthorized' }];
   if (p === '/auth/login/send-otp') return [200, { message: 'OTP sent successfully' }];
   if (p === '/auth/login/verify-otp') return body.code === '123456' ? [200, { accessToken: 'acc-1', refreshToken: 'ref-1', user: USER }] : [401, { message: 'Invalid or expired code' }];
   // The emailed sign-in code (auth.controller.ts login/email/*): one answer for every address; a landlord with a phone is then texted a code.
