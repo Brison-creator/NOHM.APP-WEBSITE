@@ -158,6 +158,22 @@ fs.writeFileSync(tmp, Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJA
   await page.click('[data-key=submit]');
   await page.waitForFunction(() => document.body.textContent.includes('Under review'));
   await snap(page, 'pro-status');
+  // Both photos in: nothing more is asked for, and the rest can still be added.
+  assert.equal(await page.locator('[data-photos=needed]').count(), 0);
+  // Under review without them: asked for, and added from here.
+  const noPhotos = async (route) => {
+    const res = await route.fetch();
+    const body = await res.json();
+    if (body.checklist) Object.assign(body.checklist, { headshot: false, driversLicense: false });
+    await route.fulfill({ response: res, json: body });
+  };
+  await page.route('**/contractors/dashboard*', noPhotos);
+  await page.reload();
+  assert.match(await page.textContent('[data-photos=needed]'), /your headshot and your driver’s license/);
+  await snap(page, 'pro-status-photos-needed');
+  await page.click('[data-key=docs]');
+  await page.waitForFunction(() => document.body.textContent.includes('Your documents'));
+  await page.unroute('**/contractors/dashboard*', noPhotos);
 
   // A reload lands on status, from the server's dashboard, not from anything saved here.
   await page.reload();

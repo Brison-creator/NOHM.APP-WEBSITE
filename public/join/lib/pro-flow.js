@@ -224,7 +224,7 @@ export function statusCopy(dash) {
   if (dash && dash.dispatchEligible) return { title: "You're live on NOHM.", line: 'Go on shift in the app to start getting jobs.' };
   switch (st) {
     case 'PENDING_DOC_REVIEW':
-      return { title: 'Under review.', line: 'NOHM is checking your profile and documents. The app and this page show the result.' };
+      return { title: 'Under review.', line: 'NOHM is looking over your application. The app and this page show the result.' };
     case 'PENDING_BG_CHECK':
       return { title: 'Almost there.', line: 'Your identity check is in progress. The app shows it the moment it clears.' };
     case 'ACTION_REQUIRED':

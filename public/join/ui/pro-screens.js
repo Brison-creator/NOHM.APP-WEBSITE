@@ -186,7 +186,7 @@ export function documentsScreen(a) {
     list,
     err,
     h('p.b-small', 'JPEG, PNG, HEIC or PDF, up to 10 MB. Reviewed by NOHM, never shown to homeowners (except the headshot).'),
-    foot(a, () => a.go('payouts'), { label: missing.length ? 'Continue, upload later' : 'Continue' }),
+    foot(a, () => a.go(['DRAFT', 'ACTION_REQUIRED', undefined].includes(dash.applicationStatus) ? 'payouts' : 'status'), { label: missing.length ? 'Continue, upload later' : 'Continue' }),
   ]);
 }
 
@@ -479,7 +479,8 @@ export function statusScreen(a) {
   const p = dash.profile || {};
   const missingDocs = docsMissing(dash.checklist, dash.tradeLicenseRequired);
   const rejected = (dash.documents || []).filter((d) => d.reviewStatus === 'REJECTED');
-  const canUpload = dash.applicationStatus !== 'PENDING_DOC_REVIEW' && dash.applicationStatus !== 'PENDING_BG_CHECK';
+  // Open while under review too, as on the server and in the app (2026-12-28).
+  const needed = missingDocs.filter((t) => DOC_TYPES[t].required);
   // Nothing missing, but an optional trade license can still be added.
   const canAddLicense = tradeLicenseIsOptional(dash) && !(dash.documents || []).some((d) => d.docType === 'TRADE_LICENSE');
   return h('section.b-screen', [
@@ -487,8 +488,9 @@ export function statusScreen(a) {
     h('div.b-card', [h('b', p.businessName || ''), h('p', `${dash.contractorId || ''}${dash.trades && dash.trades.length ? ' · ' + dash.trades.map((t) => t.label).join(', ') : ''}`), p.baseZip ? h('p.b-small', `${p.baseZip} · ${p.serviceRadius} miles`) : null]),
     rejected.length ? h('div.b-card.alert', [h('b', 'Needs a new upload'), ...rejected.map((d) => h('p', `${DOC_TYPES[d.docType] ? DOC_TYPES[d.docType].label : d.docType}${d.rejectionNotes ? `: ${d.rejectionNotes}` : ''}`))]) : null,
     pledgeNote(a),
-    canUpload && (missingDocs.length || rejected.length) ? button('Upload documents', { kind: 'sec', onClick: () => a.go('documents'), key: 'docs' })
-      : canUpload && canAddLicense ? button('Add a trade license (optional)', { kind: 'sec', onClick: () => a.go('documents'), key: 'docs' }) : null,
+    needed.length && dash.applicationStatus !== 'REJECTED' ? h('div.b-card.alert', { dataset: { photos: 'needed' } }, [h('b', `Still needed: ${needed.map((t) => (t === 'HEADSHOT' ? 'your headshot' : 'your driver’s license')).join(' and ')}`), h('p', 'You can’t be sent a job until we’ve checked them. It takes about a minute.')]) : null,
+    missingDocs.length || rejected.length ? button(needed.length ? 'Add them now' : 'Upload documents', { kind: needed.length ? undefined : 'sec', onClick: () => a.go('documents'), key: 'docs' })
+      : canAddLicense ? button('Add a trade license (optional)', { kind: 'sec', onClick: () => a.go('documents'), key: 'docs' }) : null,
     dash.applicationStatus === 'ACTION_REQUIRED' ? button('Finish the steps', { kind: 'sec', onClick: () => a.go('profile') }) : null,
     h('div.b-card.blue', [h('b', 'Jobs come through the app.'), h('p', 'Go on shift, take offers, write estimates, get paid. Install it now so you’re ready the day you’re approved.'), h('a.b-btn', { href: a.storeUrl() }, 'Get the NOHM app')]),
     h('p.b-small', ['Signed in as ', h('b', a.state.user ? a.state.user.email || prettyPhone(a.state.user.phone) : ''), ' · ', h('button.b-inline', { type: 'button', onClick: () => a.signOut() }, 'Sign out')]),
