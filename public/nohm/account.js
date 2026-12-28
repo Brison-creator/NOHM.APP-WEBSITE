@@ -280,10 +280,13 @@ export function accountScreen(a, opts = {}) {
   // Apple: first on an iPhone, iPad or Mac, above the phone and Google;
   // elsewhere right after Google. It works inside Facebook's and
   // Instagram's browsers too. Not there until the server says it's on.
-  function withApple(body) {
+  // [googleFirst]: the landlord's first screen, where Google makes the account
+  // in one tap and Apple still asks a new person for a phone and a code; Apple
+  // stays on top where Google can't open (Facebook's browser on an iPhone).
+  function withApple(body, { googleFirst = false } = {}) {
     const signingIn = mode.startsWith('signin');
     const row = appleRow(a, { mode: signingIn ? 'signin' : 'signup', onClick: mode === 'signup' || mode === 'start' ? () => started('apple') : null });
-    if (isAppleDevice(navigator.userAgent)) body.unshift(row);
+    if (isAppleDevice(navigator.userAgent) && !(googleFirst && !googleBlocked)) body.unshift(row);
     else body.splice(1, 0, row);
   }
 
@@ -788,7 +791,7 @@ export function accountScreen(a, opts = {}) {
         });
       }
       const social = [googleRow()].filter(Boolean);
-      withApple(social);
+      withApple(social, { googleFirst: true });
       append(wrap, [quick.intro(), backLine, h('div.lp-start-social', social), startForm(), startWays(), quick.fine(), legalLine(), trustMarks({ webConfig: a.webConfig })]);
       return;
     }

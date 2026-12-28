@@ -120,7 +120,7 @@ try {
   console.log('✓ One first screen for every ad and for none: what NOHM is, the app, the founder, the price; two fields and a tick');
 
   // ── Above the fold ──
-  for (const [w, h, ua, first] of [[390, 664, IPHONE, '[data-key=apple]'], [390, 664, FB_IPHONE, '[data-key=apple]'], [360, 640, ANDROID, '.fake-google'], [360, 640, FB_ANDROID, 'a.b-google-out'], [320, 568, IPHONE, '[data-key=apple]'], [375, 560, FB_IPHONE, '[data-key=apple]']]) {
+  for (const [w, h, ua, first] of [[390, 664, IPHONE, '.fake-google'], [390, 664, FB_IPHONE, '[data-key=apple]'], [360, 640, ANDROID, '.fake-google'], [360, 640, FB_ANDROID, 'a.b-google-out'], [320, 568, IPHONE, '.fake-google'], [375, 560, FB_IPHONE, '[data-key=apple]']]) {
     for (const search of ['', '&utm_source=facebook&utm_content=founder-ask-direct', AD, '&utm_source=facebook&utm_content=1147-autopilot-direct']) {
       const { ctx, page } = await open(search, { w, h, ua });
       await start(page);
