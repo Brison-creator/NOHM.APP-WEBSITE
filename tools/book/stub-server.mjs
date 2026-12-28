@@ -176,6 +176,10 @@ const DEVICE = ['deviceId', 'deviceName', 'deviceType', 'appVersion'];
 const BODIES = {
   'POST /auth/login/email-password': { required: ['email', 'password', 'deviceId'], optional: [...DEVICE, 'deviceSecret'] },
   'POST /auth/login/verify-device-otp': { required: ['email', 'code', 'deviceId'], optional: [...DEVICE, 'trustDevice'] },
+  'POST /auth/login/send-otp': { required: ['phone'] },
+  'POST /auth/login/verify-otp': { required: ['phone', 'code', 'deviceId'], optional: DEVICE },
+  'POST /auth/login/email/send-code': { required: ['email'] },
+  'POST /auth/login/email/verify-code': { required: ['email', 'code', 'deviceId'], optional: [...DEVICE, 'deviceSecret'] },
   'POST /auth/email-signup/send-otp': { required: ['firstName', 'lastName', 'email', 'phone', 'password', 'role'] },
   'POST /auth/email-signup/verify-otp': { required: ['phone', 'code', 'firstName', 'lastName', 'email', 'password', 'role', ...DEVICE] },
   'POST /auth/phone-signup/send-otp': { required: ['phone', 'role'] },
@@ -285,6 +289,19 @@ function api(method, url, body, req) {
     world.user = { ...USER, firstName: body.firstName, lastName: body.lastName, email: body.email || null, phone: body.phone, role: world.role };
     return [200, { accessToken: 'acc-1', refreshToken: 'ref-1', user: world.user }];
   }
+  // A right password on an account with no phone (landlord quick sign-up), and one texted a new-browser code.
+  if (p === '/auth/login/email-password' && body.password === 'password1' && body.email === 'nophone@example.com') return [400, { code: 'NO_PHONE_USE_EMAIL_CODE', message: 'This account has no phone number. Sign in with a code to your email instead.' }];
+  if (p === '/auth/login/email-password' && body.password === 'password1' && body.email === 'newbrowser@example.com') return [200, { status: 'otp_required', maskedPhone: '+1***0123' }];
+  if (p === '/auth/login/send-otp') return [200, { message: 'OTP sent successfully' }];
+  if (p === '/auth/login/verify-otp') return body.code === '123456' ? [200, { accessToken: 'acc-1', refreshToken: 'ref-1', user: USER }] : [401, { message: 'Invalid or expired code' }];
+  // The emailed sign-in code (auth.controller.ts login/email/*): one answer for every address; a landlord with a phone is then texted a code.
+  if (p === '/auth/login/email/send-code') return [200, { message: 'If this email has a NOHM account, we sent it a sign-in code.' }];
+  if (p === '/auth/login/email/verify-code') {
+    if (body.code !== '123456') return [401, { message: 'Invalid or expired code' }];
+    if (body.email === 'newbrowser@example.com') return [200, { status: 'otp_required', maskedPhone: '+1***0123' }];
+    return [200, { status: 'authenticated', accessToken: 'acc-1', refreshToken: 'ref-1', user: USER, deviceSecret: 'secret-secret-secret' }];
+  }
+  if (p === '/auth/login/verify-device-otp') return body.code === '123456' ? [200, { accessToken: 'acc-1', refreshToken: 'ref-1', user: USER }] : [401, { message: 'Invalid or expired code' }];
   if (p === '/auth/login/email-password') return body.password === 'password1' ? [200, { status: 'authenticated', accessToken: 'acc-1', refreshToken: 'ref-1', user: USER }] : [401, { message: 'Invalid credentials' }];
   // The accounts batch's codes: a paused/blocked/deleted account is refused at refresh with 403 ACCOUNT_*.
   if (p === '/auth/refresh') {

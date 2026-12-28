@@ -20,9 +20,13 @@
 // it the server uses the person's primary role, so an account with both
 // a home and rentals could file a landlord's new rental as a home.
 
+/** Said for the server's own "ThrottlerException: Too Many Requests" (its sign-in limits are counted over 15 minutes). */
+export const TOO_MANY = 'Too many tries from here. Wait about 15 minutes, then try again.';
+
 export class ApiError extends Error {
   constructor(status, body, fallback) {
-    const message = (body && typeof body.message === 'string' && body.message) || (Array.isArray(body && body.message) ? body.message.join(' ') : null) || fallback || `Request failed (${status})`;
+    const limited = status === 429 && !(body && typeof body.message === 'string' && !/^ThrottlerException/.test(body.message));
+    const message = (limited && TOO_MANY) || (body && typeof body.message === 'string' && body.message) || (Array.isArray(body && body.message) ? body.message.join(' ') : null) || fallback || `Request failed (${status})`;
     super(message);
     this.name = 'ApiError';
     this.status = status;

@@ -7,7 +7,7 @@
 // server (GET /listings/public/:slug). Elements and textContent only.
 
 import { h, clear } from '../../nohm/dom.js';
-import { humanCheck, TICK_FIRST } from '../../nohm/human.js';
+import { humanCheck } from '../../nohm/human.js';
 import { addFormTrap } from '../../nohm/form-traps.js';
 import {
   APPLY_TEXT_NOTE, availableLine, CONTACT_FOR_DETAILS, contactBody, contactError, contactOutcome, contactProblems, costRows, defaultMessage, factsLine,
@@ -291,10 +291,7 @@ function contactForm(l, api, webConfig) {
     formErr.textContent = '';
     const first = Object.keys(problems)[0];
     if (first) return f[first].focus();
-    if (human.needed() && !human.token()) {
-      formErr.textContent = TICK_FIRST;
-      return;
-    }
+    if (!human.ready(formErr)) return;
     send.disabled = true;
     send.textContent = 'Sending…';
     try {
