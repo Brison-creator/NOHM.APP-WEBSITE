@@ -209,6 +209,9 @@ try {
     assert.doesNotMatch(await page.textContent('main'), /Still no code/, 'another address starts over');
     await page.click('text=Send a new code');
     await page.waitForSelector('.b-still .fake-google');
+    // Never "sent": the address may have no account.
+    await page.waitForSelector('text=Check your email again.');
+    assert.equal(await page.locator('text=Sent another code.').count(), 0);
     text = await page.textContent('.b-still');
     assert.match(text, /Still no code\?.*Continue with Google.*Continue with Apple.*Use a different email.*Text me a code instead.*Get help/s);
     // The address itself is checked in rescue.test.mjs.
@@ -216,6 +219,12 @@ try {
     assert.equal(await seen(page, '.b-still-t'), true, 'its title is on the screen');
     await shot(page, 'email-code-second');
     if (shots) await page.screenshot({ path: path.join(shots, 'email-code-second-full.png'), fullPage: true });
+    // The server's limit, in plain words and in view.
+    await page.route('**/auth/login/email/send-code', (r) => (r.request().method() === 'OPTIONS' ? r.continue() : r.fulfill({ status: 429, json: { statusCode: 429, message: 'ThrottlerException: Too Many Requests' }, headers: { 'Access-Control-Allow-Origin': '*' } })));
+    await page.click('text=Send a new code');
+    await page.waitForFunction(() => /Too many tries from here\. Wait about 15 minutes/.test(document.querySelector('main').textContent));
+    assert.equal(await seen(page, 'p.b-err:not(:empty)'), true);
+    await shot(page, 'email-code-limit');
     // A wrong code is said at the code; the right one signs in.
     await page.fill('#f-code', '111111');
     await page.click('[data-key=verify]');

@@ -22,7 +22,7 @@ test('obvious misspellings of the big providers are caught', () => {
 
 test('real addresses are left alone', () => {
   for (const d of ['gmail.com', 'yahoo.com', 'hotmail.com', 'outlook.com', 'icloud.com', 'aol.com', 'msn.com', 'mail.com', 'email.com', 'ymail.com', 'gmx.com', 'googlemail.com', 'rocketmail.com',
-    'yahoo.co.uk', 'yahoo.ca', 'yahoo.fr', 'hotmail.fr', 'hotmail.co.uk', 'outlook.es', 'me.com', 'mac.com', 'live.com', 'sol.com', 'all.com', 'cloud.com', 'proton.me', 'comcast.net', 'att.net', 'smithrentals.com', 'company.co', 'mail.gmail.com']) {
+    'yahoo.co.uk', 'yahoo.ca', 'yahoo.fr', 'hotmail.fr', 'hotmail.co.uk', 'outlook.es', 'me.com', 'mac.com', 'live.com', 'sol.com', 'all.com', 'cloud.com', 'proton.me', 'comcast.net', 'att.net', 'smithrentals.com', 'company.co', 'mail.gmail.com', 'constructor.com', 'constructor.co']) {
     assert.equal(emailTypo(`pat@${d}`), null, d);
   }
   for (const s of ['', null, undefined, 'pat', 'pat@', '@gmial.com', 'pat@@gmial.com', 'a b@gmial.com']) assert.equal(emailTypo(s), null, String(s));
@@ -38,6 +38,24 @@ test('the other ways in come with the second code to the same place', () => {
   codeAsked(state, 'pat@example.com');
   assert.equal(stillNoCode(state, 'pat@example.com'), true);
   assert.equal(stillNoCode(state, '+15015550123'), false);
+});
+
+test('the address carried between the sign-in screens goes with the sign-in, never to the next person', async () => {
+  const { clearPending } = await import('../../public/nohm/account.js');
+  const state = { signinEmail: 'pat@example.com', user: 'kept' };
+  codeAsked(state, 'pat@example.com');
+  clearPending(state);
+  assert.equal('signinEmail' in state, false);
+  assert.equal('codeAsks' in state, false);
+  assert.equal(state.user, 'kept');
+});
+
+test('too many codes asked for: plain words, not the server\'s own', async () => {
+  const { ApiError, TOO_MANY } = await import('../../public/nohm/http.js');
+  assert.equal(new ApiError(429, { statusCode: 429, message: 'ThrottlerException: Too Many Requests' }).message, TOO_MANY);
+  assert.equal(new ApiError(429, null).message, TOO_MANY);
+  assert.equal(new ApiError(429, { message: 'Too many codes today. Try again tomorrow.' }).message, 'Too many codes today. Try again tomorrow.');
+  assert.equal(new ApiError(400, { message: 'ThrottlerException' }).message, 'ThrottlerException');
 });
 
 test('Get help writes to NOHM with its subject', () => {

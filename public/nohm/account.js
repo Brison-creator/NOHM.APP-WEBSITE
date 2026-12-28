@@ -39,6 +39,9 @@ export function clearPending(state) {
   state.pendingLogin = null;
   state.pendingGoogle = null;
   delete state.pendingApple;
+  // The address carried between the sign-in screens: never left for the next person here.
+  delete state.signinEmail;
+  delete state.codeAsks;
 }
 
 /** Whether a sign-up (not a sign-in) is what's being finished. */
@@ -442,8 +445,8 @@ export function accountScreen(a, opts = {}) {
   // `names`: the name is asked here, under the code, and given to onCode with it.
   // `emailed`: the code went to an email. `to` (the phone, unless given) is what
   // the codes are counted against, `box` whether a new one takes the "I'm human"
-  // box, and `ways` the other ways in after the second.
-  function codeForm({ phone, to = phone, emailed = false, box = true, onCode, onResend, ways = ['google'], back = 'signup', names = false, verify = 'Verify', change = 'Change my details' }) {
+  // box, `resent` what's said after it, and `ways` the other ways in after the second.
+  function codeForm({ phone, to = phone, emailed = false, box = true, resent = 'Sent another code.', onCode, onResend, ways = ['google'], back = 'signup', names = false, verify = 'Verify', change = 'Change my details' }) {
     const who = names ? {
       firstName: field({ label: 'First name', name: 'firstName', autocomplete: 'given-name', maxlength: 60 }),
       lastName: field({ label: 'Last name', name: 'lastName', autocomplete: 'family-name', maxlength: 60 }),
@@ -456,7 +459,7 @@ export function accountScreen(a, opts = {}) {
     offer();
     const resend = () => {
       if (!humanReady(hc)) return;
-      a.run(async () => { try { await onResend(hc ? hc.token() : undefined); } finally { if (hc) hc.reset(); } codeAsked(a.state, to); offer(); }, err, 'Sent another code.');
+      a.run(async () => { try { await onResend(hc ? hc.token() : undefined); } finally { if (hc) hc.reset(); } codeAsked(a.state, to); offer(); }, err, resent);
     };
     const btn = button(verify, { key: 'verify', submit: true });
     const submit = async (e) => {
@@ -573,7 +576,8 @@ export function accountScreen(a, opts = {}) {
     return [
       notThere(['If ', h('b', email), ' has a NOHM account, we just emailed it a code.'], 'signin-email'),
       codeForm({
-        to: email, emailed: true, box: false, back: 'signin', change: 'Use my password instead',
+        // "Sent" would be untrue for an address with no account, a mistyped one say.
+        to: email, emailed: true, box: false, resent: 'Check your email again.', back: 'signin', change: 'Use my password instead',
         ways: ['google', 'other-email', 'text'],
         onCode: async (code) => {
           const res = await a.api.auth.loginEmailVerifyCode(email, code);

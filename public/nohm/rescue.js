@@ -12,7 +12,7 @@ export const HELP_MAIL = 'mailto:admin@nohm.app?subject=I%20can\'t%20sign%20in';
 // real): only their endings are looked at.
 const PROVIDERS = ['gmail', 'yahoo', 'hotmail', 'outlook', 'icloud'];
 const SHORT = ['aol', 'msn'];
-const COMMON = { icould: 'icloud' };
+const COMMON = new Map([['icould', 'icloud']]); // a Map: "constructor.com" is a real company, and a word every object knows
 const COM_SLIPS = ['co', 'cm', 'om', 'con', 'cmo', 'ocm', 'cim', 'vom', 'xom', 'comm', 'coom', 'cpm', 'cok', 'clm'];
 
 /** One letter missing, extra, wrong, or two swapped; never the first letter alone (ymail.com, email.com and mail.com are real). */
@@ -37,7 +37,7 @@ export function emailTypo(address) {
   const name = dot < 0 ? domain.replace(/com$/, '') : domain.slice(0, dot);
   const end = dot < 0 ? 'com' : domain.slice(dot + 1);
   if (end !== 'com' && !COM_SLIPS.includes(end)) return null;
-  const meant = SHORT.includes(name) ? name : COMMON[name] || PROVIDERS.find((p) => oneSlip(name, p));
+  const meant = SHORT.includes(name) ? name : COMMON.get(name) || PROVIDERS.find((p) => oneSlip(name, p));
   if (!meant || domain === `${meant}.com`) return null;
   return `${m[1]}@${meant}.com`;
 }
