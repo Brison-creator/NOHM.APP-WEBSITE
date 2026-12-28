@@ -1,8 +1,7 @@
 // /join/landlord without a browser: the rules of the landlord's web setup
 // (owner, 2026-12-21: "the ZipRecruiter playbook": add the rental, its
 // rent and its details on the web, see what NOHM already knows about it,
-// then the free month with its real date; owner, 2026-12-22: two tap
-// questions first and the account form last). Pure: no DOM, no network, so
+// then the free month with its real date). Pure: no DOM, no network, so
 // tools/join tests every rule in Node. The server decides everything that
 // matters (the rental, the rent, the plan, its price and its trial); these
 // only read its answers and say them.
@@ -32,33 +31,22 @@ export function adTag(search, tags) {
   return /^[A-Za-z0-9_.-]{1,60}$/.test(ad) ? ad : '';
 }
 
-// ── The one-screen start (a test, owner, 2026-12-25: "Make one ad the new design.") ──
-// Visitors from these ads, and anyone with ?start=phone, get the ad's line,
-// the app's Home and one phone field first, and the two questions after the
-// account. Everyone else: the questions first, as before.
-
-/** The ads (utm_content) whose visitors get the one-screen start. */
-export const AD_START_ADS = ['7104-back-direct', '1147-autopilot-direct', 'manager-fee-direct', 'founder-ask-direct'];
-
-/** Which start this visit gets: 'ad-start' or 'questions-first' (the counts' `variant`). */
-export function startVariant(search, tags) {
-  if (new URLSearchParams(search || '').get('start') === 'phone') return 'ad-start';
-  return AD_START_ADS.includes(adTag(search, tags)) ? 'ad-start' : 'questions-first';
-}
-
 const adPart = (ad) => (ad ? `&utm_content=${encodeURIComponent(ad)}` : '');
 
 /**
  * The steps the site's logs count (HEAD /join/landlord/?step=…), in order,
  * so the ad report shows where landlords stop. Counts only, never who.
  */
-export const COUNTED_STEPS = ['rental_added', 'rent_set', 'details_set', 'offer_seen', 'offer_started', 'done'];
+export const COUNTED_STEPS = ['rental_added', 'rent_set', 'verify_seen', 'verify_done', 'details_set', 'offer_seen', 'offer_started', 'done'];
 
-/** Counted too: the first screen shown to someone not signed in (either start), the account step shown (signing up, not in), and "Skip for now" on the setup. */
-export const OTHER_COUNTED_STEPS = ['first_seen', 'account_seen', 'setup_skipped'];
+/** Counted too: the first screen shown to someone not signed in, the sign-up on it, "See the app first", and "Skip for now" on the setup. */
+export const OTHER_COUNTED_STEPS = ['first_seen', 'account_seen', 'look_seen', 'setup_skipped'];
+
+/** Every count's `variant`: which first screen the page had (tools/ads/report.py VARIANTS; 'ad-start' and 'questions-first' were the two before it). */
+export const VARIANT = 'first-screen';
 
 /** The ways to sign up that are counted when someone starts one. */
-export const SIGNUP_METHODS = ['phone', 'google', 'email'];
+export const SIGNUP_METHODS = ['phone', 'google', 'apple', 'email'];
 
 /** The HEAD ping's address for a step, or null for a step that isn't counted. */
 export function stepPing(step, src, ad) {
@@ -72,16 +60,16 @@ export function startPing(method, src, ad) {
   return `/join/landlord/?step=signup_started&v=${method}&src=${encodeURIComponent(src || 'web')}${adPart(ad)}`;
 }
 
-// ── The two questions before the account ────────────────────────────
-// Owner, 2026-12-22 ("just do it like they do"): easy taps first, the
-// account form last. The answers are counted (HEAD /join/landlord/?step=
-// q_rentals&v=2-4), never tied to a person: the server has no field for
-// them, so nothing is sent to it.
+// ── The two questions ───────────────────────────────────────────────
+// Owner, 2026-12-22. Asked before the account until 2026-12-28, on the last
+// screen since, where they stand between nobody and an account. The answers
+// are counted (HEAD /join/landlord/?step=q_rentals&v=2-4), never tied to a
+// person: the server has no field for them, so nothing is sent to it.
 
 /** The questions, in order; `v` is what the count carries, `label` what the tile says. */
 export const QUESTIONS = [
   {
-    key: 'rentals', step: 'q-rentals', ping: 'q_rentals', param: 'qr',
+    key: 'rentals', ping: 'q_rentals',
     title: 'How many rentals do you have?',
     options: [
       { v: '1', label: '1' },
@@ -92,7 +80,7 @@ export const QUESTIONS = [
     ],
   },
   {
-    key: 'pay', step: 'q-pay', ping: 'q_pay', param: 'qp',
+    key: 'pay', ping: 'q_pay',
     title: 'How do your tenants pay rent now?',
     options: [
       { v: 'cash', label: 'Cash or check' },
@@ -113,44 +101,15 @@ export function cleanAnswers(raw) {
   return out;
 }
 
-/**
- * The answers so far: what the tab kept (sessionStorage's JSON) and, where
- * it has none, the address's own ?qr= / ?qp= (the page opened again in
- * Chrome from Facebook's browser carries them, so nobody is asked twice).
- */
-export function answersFrom(stored, search) {
-  let kept = {};
-  try { kept = JSON.parse(stored || '{}') || {}; } catch { kept = {}; }
-  const q = new URLSearchParams(search || '');
-  const fromAddress = {};
-  for (const x of QUESTIONS) fromAddress[x.key] = q.get(x.param);
-  return { ...cleanAnswers(fromAddress), ...cleanAnswers(kept) };
+/** The answers this tab has kept (sessionStorage's JSON). */
+export function answersFrom(stored) {
+  try { return cleanAnswers(JSON.parse(stored || '{}')); } catch { return {}; }
 }
 
-/** The address's query with the answers in it (?qr=2-4&qp=zelle), everything else kept. */
-export function searchWithAnswers(search, answers) {
-  const q = new URLSearchParams(search || '');
+/** The first question not answered yet, or null. */
+export function questionLeft(answers) {
   const clean = cleanAnswers(answers);
-  for (const x of QUESTIONS) {
-    if (clean[x.key]) q.set(x.param, clean[x.key]);
-    else q.delete(x.param);
-  }
-  const s = q.toString();
-  return s ? `?${s}` : '';
-}
-
-/** Where someone not signed in starts: the first question not answered, else the account. */
-export function entryStep(answers) {
-  const clean = cleanAnswers(answers);
-  for (const q of QUESTIONS) if (!clean[q.key]) return q.step;
-  return 'account';
-}
-
-/** After the account (the one-screen start): the first question from `from` on not answered yet, or null. */
-export function questionAfter(answers, from = 0) {
-  const clean = cleanAnswers(answers);
-  const q = QUESTIONS.slice(from).find((x) => !clean[x.key]);
-  return q ? q.step : null;
+  return QUESTIONS.find((q) => !clean[q.key]) || null;
 }
 
 /** The HEAD ping for an answer (`?step=q_rentals&v=2-4&src=web`), or null for one the tiles don't offer. */
@@ -160,46 +119,35 @@ export function answerPing(key, value, src, ad) {
   return `/join/landlord/?step=${q.ping}&v=${encodeURIComponent(value)}&src=${encodeURIComponent(src || 'web')}${adPart(ad)}`;
 }
 
-/** The new-account ping, with the two answers when there are any (counts, never who). */
-export function signupPing(src, answers, ad) {
-  const clean = cleanAnswers(answers);
-  let url = `/join/landlord/?signup=done&src=${encodeURIComponent(src || 'web')}`;
-  for (const q of QUESTIONS) if (clean[q.key]) url += `&${q.param}=${encodeURIComponent(clean[q.key])}`;
-  return url + adPart(ad);
+/** The new-account ping (a count, never who). */
+export function signupPing(src, ad) {
+  return `/join/landlord/?signup=done&src=${encodeURIComponent(src || 'web')}${adPart(ad)}`;
 }
 
 // ── The steps ───────────────────────────────────────────────────────
 
-/**
- * Two counts, never one: what stands between a visitor and an account ("Step 1
- * of 3": the two questions and the account), then, once the account exists,
- * the rental's own optional setup ("Set up your rental (optional): 1 of 4").
- * Someone from an ad is never shown the setup's steps before the account.
- */
-export const ACCOUNT_STEPS = ['q-rentals', 'q-pay', 'account'];
+/** The rental's own optional setup, once the account exists. Nobody is shown a count of steps before it. */
 export const SETUP_STEPS = ['address', 'rent', 'details', 'offer'];
 
 /**
- * Where a step is in its own count: { n, of, setup }. 'payoff' belongs to the
- * step it follows, 'checkout' to the offer; null for done.
+ * Where a step is in the setup's count: { n, of }. 'verify' (the phone, just
+ * before the details need it) and 'payoff' belong to the details, 'checkout'
+ * to the offer; null for done.
  */
 export function stepCount(step) {
-  const key = step === 'payoff' ? 'details' : step === 'checkout' ? 'offer' : step;
-  for (const list of [ACCOUNT_STEPS, SETUP_STEPS]) {
-    const i = list.indexOf(key);
-    if (i >= 0) return { n: i + 1, of: list.length, setup: list === SETUP_STEPS };
-  }
-  return null;
+  const key = step === 'payoff' || step === 'verify' ? 'details' : step === 'checkout' ? 'offer' : step;
+  const i = SETUP_STEPS.indexOf(key);
+  return i >= 0 ? { n: i + 1, of: SETUP_STEPS.length } : null;
 }
 
 /** The count's words. */
-export function countWords({ n, of, setup }) {
-  return setup ? `Set up your rental (optional): step ${n} of ${of}` : `Step ${n} of ${of}`;
+export function countWords({ n, of }) {
+  return `Set up your rental (optional): step ${n} of ${of}`;
 }
 
-// ── The ad they tapped, over the first question ─────────────────────
-// Facebook ads open this page directly, so its first line is the ad's own
-// (?utm_content=<ad>); anything else gets the plain one. `note` is the small
+// ── The ad they tapped, the first screen's headline ─────────────────
+// Facebook ads open this page directly, so its headline is the ad's own
+// (?utm_content=<ad>); anything else gets the plain one, the home page's. `note` is the small
 // print a line needs to be true.
 
 /** The $7,104: a manager at 10% of $1,500 on four rentals, less twelve months of the plan at $7.99. */
@@ -220,7 +168,7 @@ const AD_LINES = {
   // The founder's own ask (owner, 2026-12-26: "We can use that on everything that's a good ad").
   'founder-ask-direct': { line: 'We need your help. Try it for a week and tell us what’s wrong with it.', note: 'We’re a startup company in Arkansas. Keep what you use now and run NOHM next to it.' },
 };
-export const DEFAULT_AD_LINE = { line: 'The free app for landlords who run it themselves.' };
+export const DEFAULT_AD_LINE = { line: 'Own the property. Get your life back.' };
 
 /**
  * The line for this visit: { line, note? }. The address's utm_content wins
@@ -289,14 +237,16 @@ export function detailsAreSet(listing) {
  * no rental → address; no rent → rent; no details → details; the offer
  * not answered here and no plan yet → offer; else done. The app may set a
  * rent with no start day, and the server won't start a listing without one:
- * until a listing is open, that is still the rent step.
+ * until a listing is open, that is still the rent step. `unproven`: an
+ * account the server refuses a listing or a plan (it has proven neither a
+ * phone nor its email) is asked for its phone first.
  */
-export function landlordStepFor({ rental, planned, listing, offerAnswered, planStarted } = {}) {
+export function landlordStepFor({ rental, planned, listing, offerAnswered, planStarted, unproven } = {}) {
   if (!isConfirmed(rental)) return 'address';
   const rent = planned || rental;
   if (!rentIsSet(rent) || !(rent.startsOn || rent.plannedRentStartsOn || listing)) return 'rent';
-  if (!detailsAreSet(listing)) return 'details';
-  if (!offerAnswered && !planStarted) return 'offer';
+  if (!detailsAreSet(listing)) return unproven ? 'verify' : 'details';
+  if (!offerAnswered && !planStarted) return unproven ? 'verify' : 'offer';
   return 'done';
 }
 

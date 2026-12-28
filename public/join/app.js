@@ -6,16 +6,15 @@
 // Connect) → agreement → submit → status. The server's dashboard says
 // where a returning pro is; nothing is tracked here.
 // Renter: account → the landlord's invite code → a text code → done.
-// Landlord (owner, 2026-12-22: easy taps first, the account form last):
-// two tap questions (how many rentals, how rent is paid now) → account
-// (Google first, then a phone, then email) → the rental's address → its
-// rent → its details → what NOHM knows about it → the free month → done,
-// which hands them to the app for the tenant, the bank and rent collection
-// (ui/landlord-screens.js, lib/landlord.js). Each step after the account is
-// saved on the server; a signed-in landlord skips the questions and lands
-// on the first step not done. From the ad being tested (lib/landlord.js
-// AD_START_ADS), or with ?start=phone: one screen first (the ad's line, the
-// app, a phone field), the two questions right after the account.
+// Landlord: one first screen for everyone (what NOHM is, the ad's line, the
+// app, who made it; Google, Apple, or a name and an email; "See the app
+// first") → the rental's address → its rent → the phone, only for an account
+// that has proven neither a phone nor its email (the server refuses it the
+// next step) → its details → what NOHM knows about it → the free month →
+// done, which hands them to the app for the tenant, the bank and rent
+// collection, and asks the two questions (ui/landlord-screens.js,
+// lib/landlord.js). Each step after the account is saved on the server; a
+// signed-in landlord lands on the first step not done.
 
 import { createSession } from '../nohm/session.js';
 import { createHttp, serverTrouble } from '../nohm/http.js';
@@ -79,7 +78,6 @@ const COPY = {
     signupSub: 'Free to add your rentals. No card needed to sign up.',
     signupNote: `Rent collection is optional: ${planPriceWords(window.NOHM_PRICING, new Date())}/mo, first month free.`,
     signinSub: 'Sign in to pick up where you left off.',
-    above: () => landlord.counter('account'),
     // Counted for the ad report, never who (ui/landlord-screens.js).
     onSignupShown: () => landlord.countAccountSeen(),
     onSignupStart: (method) => landlord.countSignupStart(method),
@@ -121,6 +119,10 @@ const a = {
   },
   onLeave(fn) {
     this.leave.push(fn);
+  },
+  /** Whether the server makes a landlord's account from a name and an email, no phone (its landlordQuickSignup); null when it couldn't be asked. */
+  quickSignup() {
+    return api.features().then((f) => Boolean(f && f.landlordQuickSignup === true), (ex) => (ex && ex.status === 404 ? false : null));
   },
   /** Now (a function so tests can hold the clock). */
   now() {
@@ -171,9 +173,9 @@ const a = {
     this.go(firstStep());
   },
   account: {
-    async signedIn(res) {
+    async signedIn(res, { isNew = false } = {}) {
       // A brand-new pro account gets the optional invite-code step first.
-      const signedUp = signingUp(a.state);
+      const signedUp = isNew || signingUp(a.state);
       session.setTokens(res);
       clearPending(a.state);
       if (MODE === 'landlord' && signedUp) landlord.countSignup(location.search);
@@ -189,10 +191,30 @@ const a = {
       const res = await api.auth.googleSignin(idToken, ROLE);
       if (res.status === 'needs_signup') {
         newToNohm(a.state, 'google', { idToken: res.idToken || idToken, firstName: res.firstName, email: res.email });
+        // Signing up as a landlord: Google's word is enough, no phone (signing in is told there's no account first).
+        if (MODE === 'landlord' && a.state.accountMode === 'google-phone' && !a.state.quickOff) return a.account.googleNew();
         render();
         return;
       }
       await a.account.signedIn(res);
+    },
+    /** The landlord's account from Google alone. A server without it (404): the phone and its code, as for everyone else. */
+    async googleNew() {
+      const { idToken } = a.state.pendingGoogle;
+      let res;
+      try {
+        res = await api.auth.googleLandlordSignup(idToken);
+      } catch (ex) {
+        if (ex.status !== 404) {
+          clearPending(a.state);
+          throw ex;
+        }
+        a.state.quickOff = true;
+        a.state.accountMode = 'google-phone';
+        render();
+        return;
+      }
+      await a.account.signedIn(res, { isNew: true });
     },
   },
   /** Signed out by the server because of the account: its message until acknowledged. */
@@ -242,8 +264,6 @@ async function loadAccount() {
 
 function firstStep() {
   if (a.state.wrongRole) return 'wrong-role';
-  // A new account from the one-screen start: its two questions first.
-  if (MODE === 'landlord' && landlord.questionLeft()) return landlord.questionLeft();
   if (MODE === 'landlord') return a.state.needsSide ? 'add-side' : a.state.loadError ? 'retry' : landlord.landlordStep(a);
   return MODE === 'pro' ? proStepFor(a.state.dashboard, a.state.payLater) : renterStepFor(a.state.myProperty);
 }
@@ -316,13 +336,11 @@ function render() {
     return;
   }
   const screens = MODE === 'landlord'
-    ? { 'q-rentals': (app) => landlord.questionScreen(app, 'rentals'), 'q-pay': (app) => landlord.questionScreen(app, 'pay'), account: (app) => accountScreen(app, { role: ROLE, ...COPY.landlord }), 'ad-start': (app) => accountScreen(app, { role: ROLE, ...COPY.landlord, ...landlord.adStart(app) }), 'add-side': landlord.addSideScreen, retry: retryScreen, address: landlord.addressScreen, rent: landlord.rentScreen, details: landlord.detailsScreen, payoff: landlord.payoffScreen, offer: landlord.offerScreen, checkout: landlord.checkoutScreen, done: landlord.doneScreen }
+    ? { account: (app) => accountScreen(app, { role: ROLE, ...COPY.landlord, quick: landlord.firstScreen(app) }), look: landlord.lookScreen, 'add-side': landlord.addSideScreen, retry: retryScreen, address: landlord.addressScreen, rent: landlord.rentScreen, verify: landlord.verifyScreen, details: landlord.detailsScreen, payoff: landlord.payoffScreen, offer: landlord.offerScreen, checkout: landlord.checkoutScreen, done: landlord.doneScreen }
     : MODE === 'pro'
     ? { account: (app) => accountScreen(app, { role: ROLE, ...COPY.pro, prefill: app.state.prefill }), invite: pro.inviteScreen, profile: pro.profileScreen, documents: pro.documentsScreen, payouts: pro.payoutsScreen, agreement: pro.agreementScreen, pledge: pro.pledgeScreen, review: pro.reviewScreen, status: pro.statusScreen, 'wrong-role': wrongRoleScreen }
     : { account: (app) => accountScreen(app, { role: ROLE, ...COPY.renter }), invite: renter.inviteScreen, confirm: renter.confirmScreen, done: renter.doneScreen, 'wrong-role': wrongRoleScreen };
-  // The account step as one screen, for the ad being tested (lib/landlord.js AD_START_ADS).
-  const step = MODE === 'landlord' && a.step === 'account' && landlord.adStartOn() ? 'ad-start' : a.step;
-  root.append((screens[step] || screens.account)(a));
+  root.append((screens[a.step] || screens.account)(a));
   root.dataset.step = a.step;
   window.scrollTo({ top: 0, behavior: 'instant' });
 }
@@ -349,11 +367,8 @@ async function boot() {
     root.append(h('section.b-screen', [h('h1.b-h1', 'NOHM is taking a moment.'), h('p.b-sub', ex.message), h('a.b-btn', { href: location.pathname }, 'Try again')]));
     return;
   }
-  // A landlord not signed in starts on the questions (the first one not
-  // answered in this tab); signed in, they are skipped. Back from Apple is
-  // the account screen, where they left.
   const waiting = Boolean(MODE === 'landlord' && a.state.loadError && !a.state.user);
-  a.step = a.state.user ? firstStep() : MODE === 'landlord' ? landlord.entryStepNow() : 'account';
+  a.step = a.state.user ? firstStep() : 'account';
   if (waiting) a.step = 'retry';
   else if (MODE === 'landlord' && !a.state.user) landlord.countFirstSeen();
   if (back && !a.state.user) a.step = 'account';
@@ -363,5 +378,8 @@ async function boot() {
   }
   render();
 }
+
+// "See the app first" is a page of its own to the phone's Back button.
+if (MODE === 'landlord') window.addEventListener('popstate', () => { if (a.step === 'look') a.go('account'); });
 
 boot();

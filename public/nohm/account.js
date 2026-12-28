@@ -6,7 +6,7 @@
 // account.google(idToken), appleOn() (nohm/apple.js), canGoBack(), back(), and `role` + `copy`.
 
 import { h, append, field, button, clear } from './dom.js';
-import { signupProblems, signupBody, phoneSignupProblems, phoneSignupStart, phoneSignupBody } from './signup.js';
+import { signupProblems, signupBody, fullNameProblem, phoneSignupProblems, phoneSignupStart, phoneSignupBody } from './signup.js';
 import { prettyPhone, toE164US, isEmail } from './format.js';
 import { mountGoogleButton, inAppBrowser, chromeLink } from './google.js';
 import { appleRow, isAppleDevice } from './apple.js';
@@ -43,6 +43,7 @@ export function clearPending(state) {
   // The address carried between the sign-in screens: never left for the next person here.
   delete state.signinEmail;
   delete state.signinPhone;
+  delete state.startTyped;
   delete state.codeAsks;
 }
 
@@ -135,11 +136,14 @@ function footer(a) {
  *   shown over the header while signing up (its step counter), and
  *   `signupNote`, a small line under the sign-up header. `onSignupShown()` and
  *   `onSignupStart('phone'|'google'|'email')` let it count those (never who).
- *   `quick`: the one-screen start (/join/landlord from an ad, ui/landlord-screens.js
- *   adStart): { intro(), past, onLeave(), onReturn() }. The first screen is then the
- *   ad's own words and one phone field; the code goes out for the phone alone and the
- *   name is asked with the code, since the server takes both in one request. Google,
- *   email and signing in are links to the screens below; `past`: start there.
+ *   `quick`: /join/landlord's first screen (ui/landlord-screens.js firstScreen):
+ *   { intro(), fine(), past, onLeave(), onReturn() }. What NOHM is, then Google
+ *   and Apple, then a name and an email: the server's landlord quick sign-up, no phone
+ *   and no code. "Use my cell instead" is one phone field; its code goes out for the
+ *   phone alone and the name is asked with the code, since the server takes both in one
+ *   request. While the server's switch is off (`a.quickSignup()`), the phone field is
+ *   the first screen, and Google and email are links to the screens below; `past`:
+ *   start there.
  */
 export function accountScreen(a, opts = {}) {
   const role = opts.role || 'HOMEOWNER';
@@ -147,7 +151,10 @@ export function accountScreen(a, opts = {}) {
   // From nohm.app/pro: what they typed there, and phone sign-up first.
   const pre = opts.prefill || {};
   const quick = opts.quick || null;
-  let mode = a.state.accountMode || (opts.prefill ? 'signup-phone' : quick && !quick.past && !a.state.phoneSignupOff ? 'quick' : 'signup');
+  // The landlord page's own first screen, and whether the server has the quick sign-up behind it.
+  const quickOn = () => Boolean(quick && !a.state.quickOff);
+  const home = () => (quickOn() ? 'start' : 'quick');
+  let mode = a.state.accountMode || (opts.prefill ? 'signup-phone' : quickOn() ? 'start' : quick && !quick.past && !a.state.phoneSignupOff ? 'quick' : 'signup');
   // One message for the screen, kept right above each form's button and
   // scrolled to when it isn't in view, whoever writes in it.
   const err = h('p.b-err', { role: 'alert' });
@@ -208,7 +215,7 @@ export function accountScreen(a, opts = {}) {
   function tabs() {
     const newOn = mode === 'signup' || mode === 'signup-phone';
     return h('div.b-tabs', { role: 'tablist' }, [
-      h('button.b-tab', { type: 'button', role: 'tab', 'aria-selected': newOn ? 'true' : 'false', class: newOn ? 'on' : '', onClick: () => { mode = 'signup'; draw(); } }, 'New to NOHM'),
+      h('button.b-tab', { type: 'button', role: 'tab', 'aria-selected': newOn ? 'true' : 'false', class: newOn ? 'on' : '', onClick: () => { mode = quickOn() ? 'start' : 'signup'; draw(); } }, 'New to NOHM'),
       h('button.b-tab', { type: 'button', role: 'tab', 'aria-selected': mode === 'signin' ? 'true' : 'false', class: mode === 'signin' ? 'on' : '', onClick: () => { forgetSignup(); mode = 'signin'; draw(); } }, 'Sign in'),
     ]);
   }
@@ -224,10 +231,11 @@ export function accountScreen(a, opts = {}) {
     // Under "Still no code?": not a word where Google can't be used, and nothing lost if it fails.
     const rescue = mode.endsWith('code');
     // Google's button under "Sign in" is not a sign-up started.
-    const signingUpHere = mode === 'signup';
+    const signingUpHere = mode === 'signup' || mode === 'start';
     const startedGoogle = () => { if (signingUpHere) started('google'); };
     const inApp = inAppBrowser(navigator.userAgent);
     if (googleBlocked && mode === 'signup' && !a.state.phoneSignupOff) return null;
+    if (googleBlocked && mode === 'start') return null; // said under the form
     if (inApp) {
       const app = inApp === 'instagram' ? 'Instagram' : 'Facebook';
       if (/Android/i.test(navigator.userAgent)) {
@@ -273,7 +281,8 @@ export function accountScreen(a, opts = {}) {
   // elsewhere right after Google. It works inside Facebook's and
   // Instagram's browsers too. Not there until the server says it's on.
   function withApple(body) {
-    const row = appleRow(a, { mode: mode.startsWith('signin') ? 'signin' : 'signup' });
+    const signingIn = mode.startsWith('signin');
+    const row = appleRow(a, { mode: signingIn ? 'signin' : 'signup', onClick: mode === 'signup' || mode === 'start' ? () => started('apple') : null });
     if (isAppleDevice(navigator.userAgent)) body.unshift(row);
     else body.splice(1, 0, row);
   }
@@ -286,7 +295,12 @@ export function accountScreen(a, opts = {}) {
     return h('div.b-form', [
       google && email ? h('p.b-line', ['You picked ', h('b', email), '.']) : null,
       button('I already have a NOHM account', { key: 'have-account', onClick: () => { forgetSignup(); show('signin'); } }),
-      button('Create a new account', { kind: 'sec', key: 'new-account', onClick: () => { if (google) started('google'); show(google ? 'google-phone' : 'apple-phone'); } }),
+      err,
+      button('Create a new account', { kind: 'sec', key: 'new-account', onClick: () => {
+        if (google) started('google');
+        if (google && quickOn()) return void a.run(() => a.account.googleNew(), err);
+        show(google ? 'google-phone' : 'apple-phone');
+      } }),
     ]);
   }
 
@@ -399,8 +413,64 @@ export function accountScreen(a, opts = {}) {
     return h('form.b-form', { onSubmit: submit, novalidate: true }, [h('div.b-two', [f.firstName.el, f.lastName.el]), f.phone.el, f.email.el, hc.el, err, btn, h('button.b-link', { type: 'button', onClick: () => { mode = 'signup'; draw(); } }, 'Use email and a password instead'), legalLine(), trap.el]);
   }
 
-  // The one-screen start: one phone field, its code, and the links to the
-  // other ways in. The same request, box, decoy and consent as phoneSignupForm.
+  /** An email that already has an account (409 EMAIL_HAS_ACCOUNT): a code to it, as in the app. */
+  function emailTaken(ex, address) {
+    if (!ex || ex.code !== 'EMAIL_HAS_ACCOUNT') return false;
+    err.textContent = 'This email already has a NOHM account.';
+    err.append(h('button.b-err-link', { type: 'button', dataset: { key: 'email-to-sign-in' }, onClick: () => { forgetSignup(); a.state.signinEmail = address; show('signin-email'); } }, 'Email me a code to sign in'));
+    return true;
+  }
+
+  // The landlord page's first screen: a name and an email make the account.
+  // The Terms are ticked, as in the app: the server records it, and only
+  // makes the account with it.
+  function startForm() {
+    const kept = a.state.startTyped || {};
+    const name = field({ label: 'Full name', name: 'fullName', value: kept.fullName || '', autocomplete: 'name', maxlength: 120 });
+    const email = emailField({ label: 'Email', name: 'email', type: 'email', value: kept.email || '', autocomplete: 'email', inputmode: 'email', hint: 'You sign in with a code we email here. No password.' });
+    const tick = h('input', { type: 'checkbox', id: 'f-terms', name: 'terms', checked: Boolean(kept.agreed) });
+    const page = (href, words) => h('a', { href, target: '_blank', rel: 'noopener' }, words);
+    const terms = h('div.lp-start-terms', [tick, h('label', { htmlFor: 'f-terms' }, ['I agree to NOHM’s ', page('/terms', 'Terms'), ' and ', page('/privacy', 'Privacy Policy'), '.'])]);
+    const btn = button('Create my account', { key: 'start-create', submit: true });
+    const hc = humanCheck(a.webConfig);
+    const slot = h('div.lp-start-human', [hc.el]);
+    a.webConfig().then((cfg) => { if (!cfg.turnstileSiteKey) slot.classList.add('none'); }).catch(() => {});
+    const submit = async (e) => {
+      e && e.preventDefault();
+      err.textContent = '';
+      const address = email.value.trim().toLowerCase();
+      if (!allRight({ fullName: name, email }, { ...(fullNameProblem(name.value) ? { fullName: fullNameProblem(name.value) } : {}), ...(isEmail(address) ? {} : { email: 'A real email address' }) })) return;
+      if (!tick.checked) { err.textContent = 'Tick the box to agree to the Terms and Privacy Policy.'; tick.focus(); return; }
+      if (!humanReady(hc)) return;
+      btn.busy(true, 'Creating…');
+      try {
+        await a.account.signedIn(await a.api.auth.landlordSignup({ fullName: name.value.trim(), email: address }, hc.token()), { isNew: true });
+      } catch (ex) {
+        // Switched off on the server since the page asked: the phone, as before it.
+        if (ex.status === 404) { a.state.quickOff = true; move('quick'); return; }
+        if (badEmail(ex)) wrong(email, ex.message);
+        else if (!emailTaken(ex, address)) err.textContent = ex.message;
+      } finally {
+        btn.busy(false);
+        hc.reset();
+      }
+    };
+    const form = h('form.b-form', { onSubmit: submit, novalidate: true }, [name.el, email.el, terms, slot, err, btn]);
+    form.addEventListener('input', () => { started('email'); a.state.startTyped = { fullName: name.value, email: email.value, agreed: tick.checked }; });
+    return form;
+  }
+
+  function startWays() {
+    const way = (key, to, label) => h('button.b-inline', { type: 'button', dataset: { key }, onClick: () => move(to) }, label);
+    return h('div.lp-start-ways', [
+      a.state.phoneSignupOff ? null : h('p', [way('use-cell', 'quick', 'Use my cell instead')]),
+      h('p', ['Already have an account? ', way('have-account', 'signin', 'Sign in')]),
+      googleBlocked ? h('p.b-small.b-google-off', googleHow()) : null,
+    ]);
+  }
+
+  // One phone field, its code, and the links to the other ways in. The same
+  // request, box, decoy and consent as phoneSignupForm.
   function quickForm() {
     const typed = a.state.pendingPhoneSignup; // back from the code, to change the number
     const phone = field({ label: 'Mobile number', name: 'phone', type: 'tel', value: typed ? prettyPhone(typed.phone) : '', autocomplete: 'tel', inputmode: 'tel', hint: SMS_CONSENT });
@@ -411,7 +481,7 @@ export function accountScreen(a, opts = {}) {
     a.webConfig().then((cfg) => {
       if (!cfg.turnstileSiteKey) slot.classList.add('none');
       // A server without phone sign-up: the other ways in.
-      if (!cfg.phoneSignup && mode === 'quick') { a.state.phoneSignupOff = true; mode = 'signup'; draw(); }
+      if (!cfg.phoneSignup && mode === 'quick') { a.state.phoneSignupOff = true; mode = quickOn() ? 'start' : 'signup'; draw(); }
     }).catch(() => {});
     const submit = async (e) => {
       e && e.preventDefault();
@@ -431,7 +501,7 @@ export function accountScreen(a, opts = {}) {
       } catch (ex) {
         if (ex.status === 404) {
           a.state.phoneSignupOff = true;
-          move('signup');
+          move(quickOn() ? 'start' : 'signup');
           err.textContent = PHONE_SIGNUP_UNAVAILABLE;
           return;
         }
@@ -444,10 +514,15 @@ export function accountScreen(a, opts = {}) {
     return h('form.b-form', { onSubmit: submit, novalidate: true }, [phone.el, slot, err, btn, trap.el]);
   }
 
-  /** From the one-screen start to another of these screens (or back), from its top. */
+  /** From the first screen to another of these screens (or back), from its top. */
   function move(to) {
     if (to === 'signup') quick.onLeave();
-    if (to === 'quick') { clearPending(a.state); quick.onReturn(); }
+    if (to === 'quick' || to === 'start') {
+      const typed = a.state.startTyped;
+      clearPending(a.state);
+      if (typed) a.state.startTyped = typed; // back from the cell: what they typed is still there
+      quick.onReturn();
+    }
     mode = to;
     draw();
     window.scrollTo({ top: 0, behavior: 'instant' });
@@ -688,7 +763,7 @@ export function accountScreen(a, opts = {}) {
         // The server's "Account not found": said as the Google one is (nohm/social.js), with the way on.
         const none = ex.status === 401 && ex.message === 'Account not found';
         err.textContent = none ? 'There’s no NOHM account with this number yet. If you signed up another way, use that.' : ex.message;
-        if (none) err.append(h('button.b-err-link', { type: 'button', dataset: { key: 'no-account' }, onClick: () => { if (quick) move('quick'); else show('signup'); } }, 'Create a new account'));
+        if (none) err.append(h('button.b-err-link', { type: 'button', dataset: { key: 'no-account' }, onClick: () => { if (quick) move(home()); else show('signup'); } }, 'Create a new account'));
       } finally { btn.busy(false); hc.reset(); }
     };
     return h('form.b-form', { onSubmit: submit, novalidate: true }, [phone.el, hc.el, err, btn, h('div', [h('button.b-link', { type: 'button', onClick: () => { mode = 'signin-email'; draw(); } }, 'Email me a code instead'), h('button.b-link', { type: 'button', onClick: () => { mode = 'signin'; draw(); } }, 'Use my password instead')]), trap.el]);
@@ -699,6 +774,28 @@ export function accountScreen(a, opts = {}) {
     err.textContent = '';
     trap.restart();
     a.state.accountMode = mode;
+    // Why a sign-in at Apple didn't finish: said once, above the buttons.
+    const back = a.state.accountError;
+    a.state.accountError = null;
+    const backLine = back ? h('p.b-err.b-back', { role: 'alert' }, back) : null;
+    if (mode === 'start') {
+      if (opts.onSignupShown) opts.onSignupShown();
+      if (a.state.quickOff === undefined) {
+        a.quickSignup().then((on) => {
+          if (on === null || a.state.quickOff !== undefined) return; // couldn't ask: the sign-up itself will say
+          a.state.quickOff = !on;
+          if (!on && mode === 'start') { mode = quick.past || a.state.phoneSignupOff ? 'signup' : 'quick'; draw(); }
+        });
+      }
+      const social = [googleRow()].filter(Boolean);
+      withApple(social);
+      append(wrap, [quick.intro(), backLine, h('div.lp-start-social', social), startForm(), startWays(), quick.fine(), legalLine(), trustMarks({ webConfig: a.webConfig })]);
+      return;
+    }
+    if (mode === 'quick' && quickOn()) {
+      append(wrap, [head('Use your cell.', 'We text you a code. That’s your sign-in, no password.'), quickForm(), h('div.b-foot', [button('Back', { kind: 'sec', key: 'quick-back', onClick: () => move('start') })]), legalLine(), trustMarks({ webConfig: a.webConfig })]);
+      return;
+    }
     if (mode === 'quick') {
       if (opts.onSignupShown) opts.onSignupShown();
       append(wrap, [quick.intro(), quickForm(), quickWays(), quick.fine ? quick.fine() : null, legalLine(), trustMarks({ webConfig: a.webConfig })]);
@@ -729,17 +826,14 @@ export function accountScreen(a, opts = {}) {
     else if (mode === 'signin-phone-code') body.push(a.state.pendingLogin.emailedTo ? h('div.b-nocode', [h('p.b-line', ['We emailed a code to ', h('b', a.state.pendingLogin.emailedTo), '.']), h('p.b-line', 'Not there? Check your spam or junk folder.')]) : null, codeForm({ phone: a.state.pendingLogin.phone, emailed: Boolean(a.state.pendingLogin.emailedTo), back: 'signin-phone', change: 'Use a different number', ways: ['google', 'email'], onCode: async (code) => a.account.signedIn(await a.api.auth.loginVerifyOtp(a.state.pendingLogin.phone, code)), onResend: (human) => a.api.auth.loginSendOtp(a.state.pendingLogin.phone, human, trap.fields()) }));
     if (mode === 'signup' || mode === 'signin') withApple(body);
     if (mode === 'signin-email') withApple(body); // beside Google there too
-    // Why a sign-in at Apple didn't finish: said once, above the buttons.
-    const back = a.state.accountError;
-    a.state.accountError = null;
     // A referred pro's welcome stands in for the plain header on the
     // first sign-up screens; "Sign in" and the later steps keep the head.
     const signingIn = mode.startsWith('signin');
     if (!signingIn && opts.onSignupShown) opts.onSignupShown();
     const header = opts.welcome && (mode === 'signup' || mode === 'signup-phone') ? welcomeBlock(opts.welcome) : mode === 'quick-code' ? head('Check your texts.', 'Enter the code and your name to finish.') : head(title, sub, signingIn ? null : opts.signupNote);
-    // The one-screen start's other ways in lead back to it (a code screen has its own way back).
-    const backToStart = quick && !a.state.phoneSignupOff && !mode.endsWith('code') ? h('div.b-foot', [button('Back', { kind: 'sec', key: 'quick-back', onClick: () => move('quick') })]) : null;
-    append(wrap, [opts.above && !signingIn ? opts.above() : null, header, mode === 'signup' || mode === 'signup-phone' || mode === 'signin' ? tabs() : null, back ? h('p.b-err.b-back', { role: 'alert' }, back) : null, ...body, backToStart || footer(a), trustMarks({ webConfig: a.webConfig })]);
+    // The first screen's other ways in lead back to it (a code screen has its own way back).
+    const backToStart = quick && (quickOn() || !a.state.phoneSignupOff) && !mode.endsWith('code') ? h('div.b-foot', [button('Back', { kind: 'sec', key: 'quick-back', onClick: () => move(home()) })]) : null;
+    append(wrap, [opts.above && !signingIn ? opts.above() : null, header, mode === 'signup' || mode === 'signup-phone' || mode === 'signin' ? tabs() : null, backLine, ...body, backToStart || footer(a), trustMarks({ webConfig: a.webConfig })]);
   }
   draw();
   return wrap;

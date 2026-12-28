@@ -58,9 +58,37 @@
 .lp-ad .lp-ad-free { margin-top: 3px; font: var(--weight-ui) 14px/1.4 var(--font-text); color: #393c41; }
 .lp-ad .lp-ad-note { margin-top: 3px; font-size: 12px; line-height: 1.4; color: #6e6e73; }
 
-/* The one-screen start (ui/landlord-screens.js adStart): the ad's line, the
-   top of the app's Home, one phone field and its button, all above the fold
-   at 390x664 (Facebook's browser on an iPhone) with the "I'm human" box in. */
+/* /join/landlord's first screen (ui/landlord-screens.js firstScreen): what NOHM
+   is, the ad's line, the top of the app's Home, the price, and Google's and
+   Apple's buttons above the fold at 390x664 (Facebook's browser on an iPhone);
+   the name and email, the founder and the small print under them. The phone
+   first (a server without the quick sign-up) fits there too, box and all. */
+.bar .role { margin: 0 auto 0 8px; font: var(--weight-ui-strong) 15px/1 var(--font-text); color: #171a20; }
+.lp-start .lp-start-tag { margin: 0 0 3px; font: var(--weight-ui-strong) 12px/1.3 var(--font-text); letter-spacing: .08em; text-transform: uppercase; color: #356ca3; }
+.lp-start .lp-start-what { margin-top: 6px; font-size: 15px; line-height: 1.35; color: #393c41; text-wrap: balance; }
+.lp-start .lp-start-look { display: inline-flex; align-items: center; gap: 2px; min-height: 44px; font-size: 15px; }
+.lp-start .lp-start-look .lp-tile-go { width: 15px; height: 15px; stroke: currentColor; }
+.lp-start .lp-who + .lp-start-free { margin-top: 0; }
+.lp-start-social .b-or { margin-bottom: 4px; }
+.lp-start-terms { display: flex; align-items: flex-start; font-size: 14px; line-height: 1.4; color: #393c41; }
+.lp-start-terms input { flex: none; width: 22px; height: 22px; margin: 11px 10px 11px 0; accent-color: #356ca3; }
+.lp-start-terms label { padding: 12px 0; cursor: pointer; }
+.lp-start-terms a { color: #356ca3; font-weight: var(--weight-ui); }
+.lp-who { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 0 auto 8px; text-align: left; font-size: 13px; line-height: 1.35; color: #393c41; }
+.lp-who p { max-width: 270px; }
+.lp-who img { display: block; width: 38px; height: 38px; border-radius: 50%; object-fit: cover; }
+.lp-who b { color: #171a20; }
+.lp-look { margin: 26px 0 0; }
+.lp-look h2 { margin: 0; font: var(--weight-heading) 20px/1.25 var(--font-display); letter-spacing: var(--tracking-title); color: #171a20; }
+.lp-look p { margin: 4px 0 12px; font-size: 16px; line-height: 1.45; color: #393c41; }
+.lp-look img { display: block; width: 100%; max-width: 360px; height: auto; margin: 0 auto; border-radius: 22px; box-shadow: 0 8px 26px rgba(23,26,32,.16); }
+.lp-look-back { margin: -8px 0 6px; }
+.lp-cta .lp-start-note { margin: 8px 0 0; text-align: center; }
+.lp-cta-in .b-btn + .b-btn { margin-top: 10px; }
+.lp-inapp { margin: 22px 0 0; }
+.lp-ask { margin: 24px 0 0; }
+.lp-ask .lp-tiles { margin-top: 12px; gap: 8px; }
+.lp-ask .lp-tile { min-height: 48px; padding: 10px 14px; font-size: 16px; }
 .lp-start { margin: -10px 0 12px; text-align: center; }
 .lp-start .b-h1 { margin: 0; font-size: clamp(21px, 6.4vw, 32px); line-height: 1.14; text-wrap: balance; }
 /* The screenshot cropped to the blue card at the top of the app's Home: 594x349 of its
@@ -143,8 +171,8 @@
   .lp-start + .b-form .b-btn { min-height: 50px; }
 }
 
-/* The two tap questions before the account: one tile an answer, a thumb
-   tall, the whole row the target. */
+/* The two tap questions (the last screen): one tile an answer, a thumb tall,
+   the whole row the target. */
 .lp-tiles { display: grid; gap: 10px; margin: 22px 0 0; }
 .lp-tile { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 60px; padding: 14px 16px; border: 1.5px solid #d0d1d2; border-radius: 12px; background: #fff; text-align: left; cursor: pointer; font: var(--weight-ui-strong) 17px/1.3 var(--font-text); color: #171a20; -webkit-tap-highlight-color: transparent; }
 .lp-tile:focus-visible { border-color: #356ca3; outline: none; }

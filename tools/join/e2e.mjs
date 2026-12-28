@@ -430,115 +430,45 @@ fs.writeFileSync(tmp, Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJA
   await ctx.close();
 }
 
-// ── Landlord (the ad page's "Sign up free", owner 2026-12-22): two tap questions → the account
-//    (Google first, then a phone, then email) → the rental's address ──
-// The setup after it is run against mocked answers in tools/join/landlord-shots.mjs
-// and against a real local server in tools/join/landlord-server-e2e.mjs.
+// ── Landlord: the first screen, the account from a name and an email, the rental, and the phone
+//    just before the details (the first step the server refuses without it) ──
+// The first screen itself is tools/join/first-screen-e2e.mjs; the setup is run against mocked
+// answers in landlord-shots.mjs and against a real local server in landlord-server-e2e.mjs.
 {
   await reset();
   const { ctx, page } = await fresh();
-  const heads = [];
-  page.on('request', (r) => { if (r.method() === 'HEAD') heads.push(r.url()); });
   await page.goto(`${BASE}/join/landlord/${api}&from=lp-hero`);
-  // Screen 1: no form, five tiles.
-  await page.waitForSelector('[data-ll-step=q-rentals]');
-  assert.match(await page.textContent('main'), /Step 1 of 3.*How many rentals do you have\?/s);
-  assert.deepEqual(await page.locator('.lp-tile').allTextContents(), ['1', '2–4', '5–10', 'More than 10', 'None yet']);
-  assert.equal(await page.locator('main input, main select, main textarea').count(), 0, 'no form before the questions are answered');
-  await snap(page, 'landlord-q-rentals');
-  await page.click('[data-answer="2-4"]');
-  // Screen 2: four tiles, and Back to the first.
-  await page.waitForSelector('[data-ll-step=q-pay]');
-  assert.match(await page.textContent('main'), /Step 2 of 3.*How do your tenants pay rent now\?/s);
-  assert.deepEqual(await page.locator('.lp-tile').allTextContents(), ['Cash or check', 'Zelle, Venmo or Cash App', 'Another app', 'I don’t have a tenant yet']);
-  await page.click('[data-key=q-back]');
-  await page.waitForSelector('[data-ll-step=q-rentals]');
-  assert.equal(await page.getAttribute('[data-answer="2-4"]', 'aria-pressed'), 'true', 'the answer given is marked');
-  await page.click('[data-answer="5-10"]');
-  await page.waitForSelector('[data-ll-step=q-pay]');
-  await snap(page, 'landlord-q-pay');
-  await page.click('[data-answer=zelle]');
-  // Screen 3: the account, Google first, then a phone, then email.
-  await page.waitForSelector('[data-key=phone-signup]');
-  const text = await page.textContent('main');
-  assert.match(text, /Step 3 of 3.*Create your free account.*Free to add your rentals\. No card needed to sign up\..*Rent collection is optional: \$7\.99\/mo, first month free\./s);
-  const order = await page.evaluate(() => ['.b-googlerow', '[data-key=phone-signup]', '#f-email'].map((q) => document.querySelector(q).getBoundingClientRect().top));
-  assert.ok(order[0] < order[1] && order[1] < order[2], `Google, then the phone, then email: ${order}`);
-  assert.match(text, /By continuing you agree to NOHM’s Terms and Privacy Policy/);
-  assert.match(text, /By entering your number, you agree to get account texts from NOHM/);
-  await snap(page, 'landlord-account');
-  // The answers are in the address (for Chrome from Facebook's browser) and survive a reload: straight back to the account.
-  assert.match(page.url(), /[?&]from=lp-hero&qr=5-10&qp=zelle$/);
-  await page.reload();
-  await page.waitForSelector('[data-key=phone-signup]');
-  assert.equal(await page.locator('[data-ll-step=q-rentals]').count(), 0, 'not asked twice in the same tab');
-  await phoneSignUp(page);
+  await page.waitForSelector('[data-key=start-create]');
+  await page.fill('#f-fullName', 'Pat Lee');
+  await page.fill('#f-email', 'pat@example.com');
+  await page.check('#f-terms');
+  await snap(page, 'landlord-first-screen');
+  await page.click('[data-key=start-create]');
   await page.waitForSelector('[data-ll-step=address]');
-  assert.match(await page.textContent('main'), /Add your rental\. Free, takes 30 seconds\./);
   assert.match(await page.textContent('main'), /Set up your rental \(optional\): step 1 of 4/);
   await snap(page, 'landlord-address');
-  const calls = await log();
-  assert.equal(calls.find((c) => c.path === '/auth/phone-signup/verify-otp').body.role, 'PROPERTY_MANAGER');
-  assert.ok(!JSON.stringify(calls).includes('zelle'), 'the answers are counted on the site, never sent to the server');
-  await page.waitForTimeout(200);
-  const counts = heads.map((u) => new URL(u).search).filter((q) => /step=q_|signup=/.test(q));
-  // Each question is counted once (the first tap), and the new account carries the answers as they ended up.
-  assert.deepEqual(counts, ['?step=q_rentals&v=2-4&src=web&variant=questions-first', '?step=q_pay&v=zelle&src=web&variant=questions-first', '?signup=done&src=web&qr=5-10&qp=zelle&variant=questions-first'], `the counts: ${counts}`);
-  const step = (s) => heads.map((u) => new URL(u).search).filter((q) => q.includes(s));
-  assert.deepEqual(step('account_seen'), ['?step=account_seen&src=web&variant=questions-first'], 'the account step, once a tab');
-  assert.deepEqual(step('signup_started'), ['?step=signup_started&v=phone&src=web&variant=questions-first']);
-  await page.click('[data-key=skip-setup]');
-  await page.waitForTimeout(100);
-  assert.deepEqual(step('setup_skipped'), ['?step=setup_skipped&src=web&variant=questions-first']);
-  // Signed in, a landlord who comes back skips the questions: the first step not done.
+  // Signed in, a landlord who comes back is at the first step not done.
   await page.goto(`${BASE}/join/landlord/${api}&from=lp-hero`);
   await page.waitForSelector('[data-ll-step=address]');
-  assert.equal(await page.locator('[data-ll-step=q-rentals]').count(), 0);
-  console.log('✓ Landlord: two tap questions (counted, Back works) → “Create your free account” (Google, phone, email; step 3 of 3) → phone sign-up as PROPERTY_MANAGER → “Add your rental” (setup, step 1 of 4); signed in, the questions are skipped');
+  console.log('✓ Landlord: a name and an email → “Add your rental” (setup, step 1 of 4), no phone and no code; back later, the same step');
   await ctx.close();
 }
 
-// ── A landlord who already has an account: "Sign in" from the first question, no questions asked ──
+// ── A landlord who already has an account: "Sign in" on the first screen ──
 {
   await reset();
   const { ctx, page } = await fresh();
   await page.goto(`${BASE}/join/landlord/${api}`);
-  await page.waitForSelector('[data-key=have-account]');
   await page.click('[data-key=have-account]');
   await page.waitForSelector('[data-key=signin]');
   const text = await page.textContent('main');
   assert.match(text, /Welcome back/);
   assert.doesNotMatch(text, /Step \d of \d/, 'signing in is not a numbered step');
   await snap(page, 'landlord-sign-in');
-  console.log('✓ Landlord with an account: “Already have an account? Sign in” on the first question goes straight to sign-in');
-  await ctx.close();
-}
-
-// ── Landlord from the Facebook ad on Android: Google opens in Chrome ──
-{
-  await reset();
-  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, userAgent: 'Mozilla/5.0 (Linux; Android 14; SM-S918U) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/130.0 Mobile Safari/537.36 [FB_IAB/FB4A;FBAV/480.0.0.38.109;]' });
-  const page = await ctx.newPage();
-  page.on('pageerror', (e) => { throw new Error(`page error: ${e.message}`); });
-  await page.goto(`${BASE}/join/landlord/${api}&from=lp-hero&utm_source=facebook&utm_campaign=landlords`);
-  await page.waitForSelector('[data-ll-step=q-rentals]');
-  await page.click('[data-answer="1"]');
-  await page.waitForSelector('[data-ll-step=q-pay]');
-  await page.click('[data-answer=cash]');
-  await page.waitForSelector('a.b-google-out');
-  await snap(page, 'landlord-facebook-android');
-  const href = await page.getAttribute('a.b-google-out', 'href');
-  // The link carries the ad's tags and the two answers, so Chrome opens on the account, not the questions again.
-  assert.match(href, /^intent:\/\/localhost:\d+\/join\/landlord\/\?api=.*&from=lp-hero&utm_source=facebook&utm_campaign=landlords&qr=1&qp=cash#Intent;scheme=https;package=com\.android\.chrome;/);
-  assert.match(await page.textContent('main'), /Opens in Chrome: Google doesn’t sign in inside the Facebook app\./);
-  // In Chrome (a new browser, nothing kept): the address's answers land it on the account.
-  const chrome = await fresh();
-  await chrome.page.goto(`${BASE}/join/landlord/${api}&from=lp-hero&utm_source=facebook&utm_campaign=landlords&qr=1&qp=cash`);
-  await chrome.page.waitForSelector('[data-key=signup]');
-  assert.equal(await chrome.page.locator('[data-ll-step=q-rentals]').count(), 0);
-  assert.match(await chrome.page.textContent('main'), /Create your free account/);
-  await chrome.ctx.close();
-  console.log('✓ Landlord in Facebook’s browser on Android: the questions, then “Continue with Google” opens this page in Chrome with the ad’s tags and the answers (not asked twice)');
+  // "New to NOHM" is the first screen again.
+  await page.click('[role=tab]:has-text("New to NOHM")');
+  await page.waitForSelector('[data-key=start-create]');
+  console.log('✓ Landlord with an account: “Already have an account? Sign in” goes straight to sign-in, and back');
   await ctx.close();
 }
 

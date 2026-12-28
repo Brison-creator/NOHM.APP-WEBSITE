@@ -71,6 +71,6 @@ test('every form with the box asks it with ready(), and its message sits between
   }
   const account = read('nohm/account.js');
   assert.doesNotMatch(account, /hc\.el, btn/, 'the message goes between them');
-  assert.equal((account.match(/(hc\.el|slot), err, btn/g) || []).length, 6);
+  assert.equal((account.match(/(hc\.el|slot), err, btn/g) || []).length, 7);
   assert.doesNotMatch(read('nohm/rescue.js') + read('nohm/human.js'), /innerHTML/);
 });

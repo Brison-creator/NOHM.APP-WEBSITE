@@ -25,14 +25,22 @@ export function createApi(http, session, { signupRef } = {}) {
     return r ? { ref: r } : {};
   };
 
+  // The server's switches, asked once a page (Apple's button, the landlord
+  // quick sign-up); a failed call is asked again.
+  let switches = null;
+  const features = () => {
+    if (!switches) switches = http.get('/config/features', { auth: false }).catch((ex) => { switches = null; throw ex; });
+    return switches;
+  };
+
   return {
     // ── Catalog (public) ────────────────────────────────────────
     trades: () => http.get('/trades', { auth: false }),
     pricing: () => http.get('/config/pricing', { auth: false }),
     /** { stripePublishableKey, googleClientId, turnstileSiteKey }: the server's public settings for the site. */
     webConfig: () => http.get('/config/web', { auth: false }),
-    /** The server's switches; the site reads webAppleSignIn (nohm/apple.js). */
-    features: () => http.get('/config/features', { auth: false }),
+    /** The server's switches; the site reads webAppleSignIn (nohm/apple.js) and landlordQuickSignup (/join/landlord). */
+    features,
 
     // ── Account ─────────────────────────────────────────────────
     auth: {
@@ -49,6 +57,18 @@ export function createApi(http, session, { signupRef } = {}) {
       phoneSignupSendOtp: ({ phone, role }, human, trap) => http.post('/auth/phone-signup/send-otp', { phone, role, ...(human ? { humanToken: human } : {}), ...formTrapField(trap) }, { auth: false }),
       /** Step 2: { phone, firstName, lastName, role, email? } plus the code creates the account and signs in. */
       phoneSignupVerify: async (body, code) => http.post('/auth/phone-signup/verify-otp', { ...body, code, ...dev(), ...(await ref()) }, { auth: false }),
+      // Landlord quick sign-up (LandlordSignupController; 404 while the server's switch is off): the account from a
+      // name and an email, or Google's token, with no phone and no code. The email one takes the "I'm human" box and
+      // NOT the decoy (an unknown field is a 400), and only with the Terms ticked. An email typed in proves nothing:
+      // until the phone or the email is proven, the server refuses a listing and a plan (403 VERIFY_PHONE_FIRST).
+      landlordSignup: async ({ fullName, email }, human) => http.post('/auth/landlord-signup', { fullName, email, acceptedTerms: true, ...dev(), ...(human ? { humanToken: human } : {}), ...(await ref()) }, { auth: false }),
+      googleLandlordSignup: async (idToken) => http.post('/auth/google/landlord-signup', { idToken, ...dev(), ...(await ref()) }, { auth: false }),
+      /** Signed in: a code to a phone, then the number is the account's. A wrong code is a 400. */
+      sendPhoneProof: (phoneNumber) => http.post('/auth/send-phone-otp', { phoneNumber }),
+      checkPhoneProof: (phoneNumber, code) => http.post('/auth/verify-phone-otp', { phoneNumber, code }),
+      /** Or a code to the account's own email. */
+      sendEmailProof: () => http.post('/users/me/email/send-code'),
+      checkEmailProof: (code) => http.post('/users/me/email/verify', { code }),
       loginEmailPassword: async (email, password, human, trap) => {
         const deviceSecret = session.deviceSecret(email);
         const res = await http.post('/auth/login/email-password', { email, password, ...dev(), ...(deviceSecret ? { deviceSecret } : {}), ...(human ? { humanToken: human } : {}), ...formTrapField(trap) }, { auth: false });
