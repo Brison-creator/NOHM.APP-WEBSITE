@@ -8,7 +8,7 @@ import { createHttp } from '../nohm/http.js';
 import { createApi, apiBaseFor } from '../nohm/api.js';
 import { createWebConfig } from '../nohm/web-config.js';
 import { h, clear, field, button } from '../nohm/dom.js';
-import { humanCheck, TICK_FIRST } from '../nohm/human.js';
+import { humanCheck } from '../nohm/human.js';
 import { addFormTrap } from '../nohm/form-traps.js';
 import { savePrefill } from '../nohm/pro-prefill.js';
 import { interestProblems, interestBody, interestError, sourceFrom, tradeSlugFrom, tradeFor, tradeCrowd, tradePhoto, tradeHero } from './lib/form.js';
@@ -91,7 +91,7 @@ function form(trades) {
       if (first) f[first].input.focus();
       return;
     }
-    if (hc.needed() && !hc.token()) { err.textContent = TICK_FIRST; return; }
+    if (!hc.ready(err)) return;
     btn.busy(true, 'Sending…');
     try {
       // `formTrap`: the spam checks' decoy and time on screen (nohm/form-traps.js).

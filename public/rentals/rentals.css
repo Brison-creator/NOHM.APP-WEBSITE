@@ -37,6 +37,8 @@
 .r-err { display: block; margin: 6px 0 0; font-size: 13px; font-weight: var(--weight-ui-strong); color: #171a20; }
 .r-err:empty { display: none; }
 .r-err:not(:empty)::before { content: '! '; }
+/* The "I'm human" box when it still needs its tick (nohm/human.js). */
+.b-human.bad { outline: 2px solid #171a20; outline-offset: 3px; border-radius: 4px; }
 .r-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
 .r-pill { position: relative; display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 12px; border: 1px solid #d0d1d2; border-radius: 4px; background: #fff; color: #171a20; font: var(--weight-ui) 14px/1 var(--font-text); cursor: pointer; }
 .r-pill:hover { background: #f4f4f4; }

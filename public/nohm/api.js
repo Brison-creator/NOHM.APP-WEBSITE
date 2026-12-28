@@ -63,6 +63,15 @@ export function createApi(http, session, { signupRef } = {}) {
       },
       loginSendOtp: (phone, human, trap) => http.post('/auth/login/send-otp', { phone, ...(human ? { humanToken: human } : {}), ...formTrapField(trap) }, { auth: false }),
       loginVerifyOtp: (phone, code) => http.post('/auth/login/verify-otp', { phone, code, ...dev() }, { auth: false }),
+      /** A sign-in code by email, no password (the app's "Email me a code"). The same answer whether or not the address has an account. Takes no box token or decoy: the server refuses unknown fields. */
+      loginEmailSendCode: (email) => http.post('/auth/login/email/send-code', { email }, { auth: false }),
+      /** The emailed code: a session, or `otp_required` when a new browser still needs the code texted to the account's phone. */
+      loginEmailVerifyCode: async (email, code) => {
+        const deviceSecret = session.deviceSecret(email);
+        const res = await http.post('/auth/login/email/verify-code', { email, code, ...dev(), ...(deviceSecret ? { deviceSecret } : {}) }, { auth: false });
+        session.saveDeviceSecret(email, res && res.deviceSecret);
+        return res;
+      },
       googleSignin: (idToken, role = 'HOMEOWNER') => http.post('/auth/google/signin', { idToken, role, ...dev() }, { auth: false }),
       socialSignupSendOtp: (phone, human, trap) => http.post('/auth/social-signup/send-otp', { phone, ...(human ? { humanToken: human } : {}), ...formTrapField(trap) }, { auth: false }),
       googleSignupWithPhone: (idToken, phone, code, role = 'HOMEOWNER') => http.post('/auth/google/signup-with-phone', { idToken, phone, code, role, ...dev() }, { auth: false }),
