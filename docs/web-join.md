@@ -43,6 +43,16 @@ On the shared account screen, so on `/join`, `/join/renter`, `/join/landlord` an
 
 Tests: `tools/join/apple.test.mjs`; `SHOTS=/tmp/shots node tools/join/apple-e2e.mjs` (a browser, everything mocked).
 
+## Google or Apple finds no account
+
+`public/nohm/social.js`. A Google or Apple sign-in whose email has no account (`needs_signup`) used to go straight to the phone step of a **new** account, whatever they were doing; a landlord made a second account that way (owner, 2026-12-28).
+
+- **Signing in** (any `signin*` screen, "Still no code?" there too): "One quick thing.", then the app's words, "There's no NOHM account with this Google email yet. If you signed up another way, go back and use that.", with **I already have a NOHM account** (back to Sign in, nothing kept) and **Create a new account** (on to the phone step). Google's own email is shown, since phones hold several; Apple's isn't (it is often a relay address). The words are twins of the app's `role_picker_sheet.dart`.
+- **Signing up** (the form, an ad's first screen, "Still no code?" there): unchanged, one tap to the phone step.
+- Google opened in Chrome from Facebook's browser on Android carries `?signin=1` when they were signing in, so Chrome opens on Sign in and says the same.
+
+On `/join`, `/join/renter`, `/join/landlord` and `/book`. Tests: `tools/join/social.test.mjs`, and the last section of `tools/join/rescue-e2e.mjs`.
+
 ## Files
 
 ```

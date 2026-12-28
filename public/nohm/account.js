@@ -10,6 +10,7 @@ import { signupProblems, signupBody, phoneSignupProblems, phoneSignupStart, phon
 import { prettyPhone, toE164US, isEmail } from './format.js';
 import { mountGoogleButton, inAppBrowser, chromeLink } from './google.js';
 import { appleRow, isAppleDevice } from './apple.js';
+import { noAccountLine } from './social.js';
 import { GOOGLE_UNAVAILABLE } from './web-config.js';
 import { isAccountStop } from './http.js';
 import { humanCheck } from './human.js';
@@ -217,6 +218,8 @@ export function accountScreen(a, opts = {}) {
       if (/Android/i.test(navigator.userAgent)) {
         let tags = '';
         try { tags = sessionStorage.getItem('nohm:utm') || ''; } catch { /* no storage */ }
+        // Still signing in once it's open there (nohm/social.js cameToSignIn).
+        if (mode.startsWith('signin')) tags += '&signin=1';
         return h('div.b-googlerow', [
           h('a.b-btn.sec.b-google-out', { href: chromeLink(location, tags), onClick: startedGoogle }, 'Continue with Google'),
           h('p.b-small', `Opens in Chrome: Google doesn’t sign in inside the ${app} app.`),
@@ -258,6 +261,18 @@ export function accountScreen(a, opts = {}) {
     const row = appleRow(a, { mode: mode.startsWith('signin') ? 'signin' : 'signup' });
     if (isAppleDevice(navigator.userAgent)) body.unshift(row);
     else body.splice(1, 0, row);
+  }
+
+  // Signing in with Google or Apple found no account (nohm/social.js): said
+  // before one is made, with both ways on.
+  function noAccountStep(provider) {
+    const google = provider === 'Google';
+    const { email } = (google ? a.state.pendingGoogle : a.state.pendingApple) || {};
+    return h('div.b-form', [
+      google && email ? h('p.b-line', ['You picked ', h('b', email), '.']) : null,
+      button('I already have a NOHM account', { key: 'have-account', onClick: () => { forgetSignup(); show('signin'); } }),
+      button('Create a new account', { kind: 'sec', key: 'new-account', onClick: () => { if (google) started('google'); show(google ? 'google-phone' : 'apple-phone'); } }),
+    ]);
   }
 
   // Google or Apple said who they are; a new account still needs a phone.
@@ -654,6 +669,11 @@ export function accountScreen(a, opts = {}) {
     if (mode === 'quick') {
       if (opts.onSignupShown) opts.onSignupShown();
       append(wrap, [quick.intro(), quickForm(), quickWays(), quick.fine ? quick.fine() : null, legalLine(), trustMarks({ webConfig: a.webConfig })]);
+      return;
+    }
+    if (mode === 'google-none' || mode === 'apple-none') {
+      const provider = mode === 'google-none' ? 'Google' : 'Apple';
+      append(wrap, [head('One quick thing.', noAccountLine(provider)), noAccountStep(provider), trustMarks({ webConfig: a.webConfig })]);
       return;
     }
     const title = mode.startsWith('signin') ? 'Welcome back' : opts.signupTitle || 'Create your NOHM account';

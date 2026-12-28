@@ -15,6 +15,7 @@
 // Shown only while the server says webAppleSignIn (GET /config/features).
 
 import { h } from './dom.js';
+import { newToNohm } from './social.js';
 
 const KEY = 'nohm.apple';
 const AUTHORIZE = 'https://appleid.apple.com/auth/authorize?';
@@ -84,8 +85,8 @@ export function takeAppleReturn({ loc, hist, store }) {
 /**
  * Finish a return from Apple on the host app `a`: signed in (true: the
  * session is kept, the page goes on as for anyone signed in), or false,
- * with `a.state` set so the account screen asks a new person for their
- * phone, or says what went wrong.
+ * with `a.state` set so the account screen goes on with a new person
+ * (nohm/social.js), or says what went wrong.
  */
 export async function finishApple(a, back) {
   a.state.accountMode = back.mode;
@@ -102,8 +103,7 @@ export async function finishApple(a, back) {
       a.state.accountMode = null;
       return true;
     }
-    a.state.pendingApple = { signupToken: res.signupToken, firstName: res.firstName, email: res.email };
-    a.state.accountMode = 'apple-phone';
+    newToNohm(a.state, 'apple', { signupToken: res.signupToken, firstName: res.firstName, email: res.email });
   } catch (ex) {
     a.state.accountError = ex.message || APPLE_ENDED;
   }

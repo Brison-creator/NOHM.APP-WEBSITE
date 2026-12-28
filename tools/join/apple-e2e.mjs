@@ -154,6 +154,20 @@ console.log('✓ Apple first on an iPhone and in Facebook’s browser there; rig
   console.log('✓ A new landlord in Facebook’s browser: Apple and back, their phone, the rental step; the ad and answers counted');
 }
 {
+  const t = await open(UA.iphone, { finish: { status: 'needs_signup', signupToken: 's', firstName: 'Pat', email: 'x@privaterelay.appleid.com' } });
+  await t.page.goto(BASE + ACCOUNT);
+  await t.page.click('[role=tab]:has-text("Sign in")');
+  await t.page.waitForSelector('[data-key=signin]');
+  await t.page.click('[data-key=apple]');
+  await t.page.waitForSelector('text=There’s no NOHM account with this Apple email yet. If you signed up another way, go back and use that.');
+  assert.doesNotMatch(await t.page.textContent('main'), /privaterelay/);
+  await shot(t.page, 'apple-none');
+  await t.page.click('[data-key=new-account]');
+  await t.page.waitForSelector('text=Hi Pat, Apple checked out.');
+  await t.ctx.close();
+  console.log('✓ Signing in with an Apple email no account has: said first, then a new account only when asked for');
+}
+{
   const t = await open(UA.iphone, { finish: { status: 'authenticated', accessToken: 'A', refreshToken: 'R' } });
   await t.page.goto(BASE + ACCOUNT);
   await t.page.click('[data-key=apple]');
