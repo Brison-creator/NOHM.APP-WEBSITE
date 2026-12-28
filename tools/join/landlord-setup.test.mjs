@@ -34,6 +34,16 @@ test('a returning landlord lands on the first step not done, from what the serve
   assert.equal(landlordStepFor({ rental: { ...rental, plannedRentCents: 120000, plannedRentStartsOn: '2027-01-01' } }), 'details');
 });
 
+test('an account that has proven nothing is asked for its phone before the first step the server refuses it, not sooner', () => {
+  const un = { unproven: true };
+  assert.equal(landlordStepFor({ ...un }), 'address');
+  assert.equal(landlordStepFor({ ...un, rental }), 'rent', 'adding the rental and its rent are allowed');
+  assert.equal(landlordStepFor({ ...un, rental, planned }), 'verify');
+  assert.equal(landlordStepFor({ ...un, rental, planned, listing }), 'verify', 'the plan is refused too');
+  assert.equal(landlordStepFor({ ...un, rental, planned, listing, offerAnswered: 'later' }), 'done');
+  assert.equal(landlordStepFor({ unproven: false, rental, planned }), 'details');
+});
+
 test('a rent set in the app with no start day: the rent step asks for it (the server starts no listing without one)', () => {
   const noDay = { ...planned, startsOn: null };
   assert.equal(landlordStepFor({ rental, planned: noDay }), 'rent');
@@ -207,18 +217,18 @@ test('words and numbers', () => {
   assert.equal(streetOf(rental), '104 Oak St');
   assert.equal(streetOf({ formattedAddress: '9 Elm St, Rogers, AR', unit: 'Apt 2' }), '9 Elm St, Apt 2');
   assert.deepEqual([1, 2, 3, 4, 11, 12, 13, 21, 22, 23, 28].map(ordinal), ['1st', '2nd', '3rd', '4th', '11th', '12th', '13th', '21st', '22nd', '23rd', '28th']);
-  // Each step's number in its own count (3 to the account, then 4 of setup); done is after them.
-  assert.deepEqual(['q-rentals', 'q-pay', 'account', 'address', 'rent', 'details', 'payoff', 'offer', 'checkout', 'done'].map((s) => stepCount(s) && stepCount(s).n), [1, 2, 3, 1, 2, 3, 3, 4, 4, null]);
+  // Each step's number in the setup's count of 4 (none before the account); done is after them.
+  assert.deepEqual(['account', 'address', 'rent', 'verify', 'details', 'payoff', 'offer', 'checkout', 'done'].map((s) => stepCount(s) && stepCount(s).n), [null, 1, 2, 3, 3, 3, 4, 4, null]);
 });
 
 test('each step is counted in the site’s logs, with where they came from and never who', () => {
-  assert.deepEqual(COUNTED_STEPS, ['rental_added', 'rent_set', 'details_set', 'offer_seen', 'offer_started', 'done']);
+  assert.deepEqual(COUNTED_STEPS, ['rental_added', 'rent_set', 'verify_seen', 'verify_done', 'details_set', 'offer_seen', 'offer_started', 'done']);
   assert.equal(stepPing('rent_set', 'fb-landlords'), '/join/landlord/?step=rent_set&src=fb-landlords');
   assert.equal(stepPing('payoff', 'web'), null);
   assert.equal(stepPing('done', 'fb-landlords', '7104-back-direct'), '/join/landlord/?step=done&src=fb-landlords&utm_content=7104-back-direct');
   const ui = read('join/ui/landlord-screens.js');
   assert.match(ui, /fetch\(url, \{ method: 'HEAD', cache: 'no-store', keepalive: true \}\)/);
-  for (const s of COUNTED_STEPS) assert.match(ui, new RegExp(`countStep\\('${s}'\\)`), s);
+  for (const s of COUNTED_STEPS) assert.match(ui, new RegExp(`(countStep\\(|countOnce\\('${s}', .*stepPing\\()'${s}'`), s);
 });
 
 test('the screens: the app’s own routes, no innerHTML, no invented figures, phone-first inputs', () => {

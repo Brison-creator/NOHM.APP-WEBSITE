@@ -185,6 +185,11 @@ const BODIES = {
   'POST /auth/email-signup/verify-otp': { required: ['phone', 'code', 'firstName', 'lastName', 'email', 'password', 'role', ...DEVICE] },
   'POST /auth/phone-signup/send-otp': { required: ['phone', 'role'] },
   'POST /auth/phone-signup/verify-otp': { required: ['phone', 'code', 'firstName', 'lastName', 'role', ...DEVICE], optional: ['email'] },
+  'POST /auth/landlord-signup': { required: ['fullName', 'email', 'acceptedTerms', ...DEVICE], optional: ['ref'] },
+  'POST /auth/google/landlord-signup': { required: ['idToken', ...DEVICE], optional: ['acceptedTerms', 'ref'] },
+  'POST /auth/send-phone-otp': { required: ['phoneNumber'] },
+  'POST /auth/verify-phone-otp': { required: ['phoneNumber', 'code'] },
+  'POST /users/me/email/verify': { required: ['code'] },
   'POST /properties/check-type': { required: ['googlePlaceId', 'formattedAddress', 'latitude', 'longitude'] },
   'POST /properties/shell': { required: ['googlePlaceId', 'formattedAddress', 'latitude', 'longitude'] },
   'POST /jobs': { required: ['propertyId', 'title', 'description', 'tradeId', 'idempotencyKey'], optional: ['urgency', 'scheduledDate', 'scheduledTimeWindow', 'photos', 'isExpress', 'shownFeeCents', 'useCreditsForExpressFee', 'diagnosticQuestion'] },
@@ -236,7 +241,7 @@ function api(method, url, body, req) {
   if (trapped) return trapped;
   // common/human-check runs before validation: it takes the token off the
   // body, and with the box on a code is sent only with a passed check.
-  if (/^\/auth\/(email-signup|phone-signup|social-signup|login)\/send-otp$|^\/auth\/login\/email-password$/.test(p) && body && !body._contentType) {
+  if (/^\/auth\/(email-signup|phone-signup|social-signup|login)\/send-otp$|^\/auth\/login\/email-password$|^\/auth\/landlord-signup$/.test(p) && body && !body._contentType) {
     const token = body.humanToken;
     delete body.humanToken;
     if (world.webConfig === 'human' && token !== 'tok-human') return [403, { code: 'HUMAN_CHECK', message: 'Please confirm you’re human, then try again.' }];
@@ -266,6 +271,22 @@ function api(method, url, body, req) {
     // "I'm human" on (server TURNSTILE_SITE_KEY): send-otp then needs the box's token.
     if (world.webConfig === 'human') return [200, { stripePublishableKey: STUB_STRIPE_KEY, googleClientId: null, turnstileSiteKey: '0x4AAAAAAAstubSiteKey' }];
     return [200, { stripePublishableKey: STUB_STRIPE_KEY, googleClientId: null }];
+  }
+  // The server's switches: Apple off, the landlord quick sign-up on (as live) unless /__quick?on=off.
+  if (p === '/config/features' && method === 'GET') return [200, { webAppleSignIn: false, landlordQuickSignup: world.quick !== false }];
+  // Landlord quick sign-up (auth/landlord-signup): 404 while off; the account is unproven until a phone or the email is.
+  if (/^\/auth\/(google\/)?landlord-signup$/.test(p)) {
+    if (world.quick === false) return [404, { statusCode: 404, message: 'Not Found' }];
+    const google = p.includes('google');
+    if (!google) {
+      if (body.acceptedTerms !== true) return [400, { message: ['Agree to the Terms of Service and Privacy Policy to continue.'] }];
+      if (THROWAWAY.test(body.email)) return [400, { code: 'BAD_EMAIL', message: BAD_EMAIL }];
+      if (body.email === 'taken@example.com') return [409, { statusCode: 409, code: 'EMAIL_HAS_ACCOUNT', message: 'This email already has an account. Please sign in with your email and password.' }];
+    }
+    world.role = 'PROPERTY_MANAGER';
+    const words = google ? ['Pat', 'Google'] : body.fullName.trim().split(/\s+/);
+    world.user = { ...USER, firstName: words.length > 1 ? words.slice(0, -1).join(' ') : words[0], lastName: words.length > 1 ? words[words.length - 1] : '', email: google ? 'pat@gmail.com' : body.email, phone: null, role: world.role, contactUnproven: !google };
+    return [200, { accessToken: 'acc-1', refreshToken: 'ref-1', user: world.user }];
   }
   if (p === '/auth/check-exists') return [200, { exists: body.email === 'taken@example.com' }];
   if (p === '/auth/email-signup/send-otp' && THROWAWAY.test(body.email)) return [400, { code: 'BAD_EMAIL', message: BAD_EMAIL }];
@@ -506,7 +527,8 @@ http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://localhost:${PORT}`);
   if (req.method === 'OPTIONS') { res.writeHead(204, { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-NOHM-Context', 'Access-Control-Allow-Methods': 'GET,POST,PUT,PATCH,DELETE,OPTIONS' }); return res.end(); }
   if (url.pathname === '/__log') return json(res, 200, log);
-  if (url.pathname === '/__reset') { log.length = 0; world.properties = []; world.jobs = {}; world.hasCard = url.searchParams.get('card') !== 'false'; world.seq = 1041; world.role = 'HOMEOWNER'; world.added = []; world.user = null; world.conflicts = 0; PRICING.EXPRESS_PRIORITY_FEE.currentAmountCents = 3000; PRICING.EXPRESS_PRIORITY_FEE.hasLiveDiscount = false; PRICING.standardLeadHours = 48; world.pro = freshPro(); world.pledgeOn = false; world.stripeDone = false; world.stripeAccount = false; world.tenant = { linked: false }; world.otpSent = {}; world.webConfig = 'ok'; world.photoPosts = 0; world.photoFailAt = 0; world.credits = 0; world.phoneOtp = {}; world.proInvites = freshProInvites(); world.accountStop = null; world.expireOnce = false; world.legacy = false; world.preferred = false; world.now = null; return json(res, 200, { ok: true }); }
+  if (url.pathname === '/__reset') { log.length = 0; world.properties = []; world.jobs = {}; world.hasCard = url.searchParams.get('card') !== 'false'; world.seq = 1041; world.role = 'HOMEOWNER'; world.added = []; world.user = null; world.conflicts = 0; PRICING.EXPRESS_PRIORITY_FEE.currentAmountCents = 3000; PRICING.EXPRESS_PRIORITY_FEE.hasLiveDiscount = false; PRICING.standardLeadHours = 48; world.pro = freshPro(); world.pledgeOn = false; world.stripeDone = false; world.stripeAccount = false; world.tenant = { linked: false }; world.otpSent = {}; world.webConfig = 'ok'; world.photoPosts = 0; world.photoFailAt = 0; world.credits = 0; world.phoneOtp = {}; world.proInvites = freshProInvites(); world.accountStop = null; world.expireOnce = false; world.legacy = false; world.preferred = false; world.now = null; world.quick = true; return json(res, 200, { ok: true }); }
+  if (url.pathname === '/__quick') { world.quick = url.searchParams.get('on') !== 'off'; return json(res, 200, { ok: true }); }
   // /__now?t=<ISO>: the server's clock, for a run whose browser clock is set too (none: the real time).
   if (url.pathname === '/__now') { const t = url.searchParams.get('t'); world.now = t ? Date.parse(t) : null; return json(res, 200, { ok: true }); }
   // /__preferred?on=1: the home has a Preferred Pro for every trade, so a new Standard or Express job goes to them first.

@@ -5,7 +5,7 @@
 // when they use the app").
 //
 //   # backend repo, local database only (see its docs/CONTRIBUTING.md):
-//   RENTAL_PLANS_V2=true RENTALS_FREE=true FOUNDING_PARTNER_LIMIT=0 \
+//   RENTAL_PLANS_V2=true RENTALS_FREE=true FOUNDING_PARTNER_LIMIT=0 LANDLORD_QUICK_SIGNUP_ENABLED=true \
 //   CORS_ORIGIN=http://localhost:8091 NODE_ENV=development ... node dist/src/main.js > server.log
 //   # its prices as the live server's: RENTAL_PLANS_BASE_MONTHLY 799, RENTAL_FINANCIAL_PER_RENTAL_MONTHLY 0
 //   SERVER=http://localhost:3999 SERVER_LOG=server.log node tools/join/landlord-server-e2e.mjs
@@ -101,6 +101,7 @@ async function app(token, method, p, body) {
 }
 
 const browser = await chromium.launch();
+const landlordEmail = `jordan+${Date.now()}@example.com`;
 const phone = `479555${String(Math.floor(1000 + Math.random() * 8999))}`;
 const last4 = phone.slice(-4);
 let shot = 0;
@@ -119,22 +120,15 @@ const HUMAN = 4000;
 const URL0 = `http://localhost:${SITE_PORT}/join/landlord/?api=${encodeURIComponent(API)}&from=lp-hero`;
 
 try {
-  // ── 1. Sign up on the web with a phone, as the ad's landlords do ──
+  // ── 1. Sign up on the web with a name and an email: no phone, no code ──
   const { ctx, page } = await context();
   await page.goto(URL0);
-  // The two tap questions first (owner, 2026-12-22): counted on the site, never sent to the server.
-  await page.click('[data-answer="2-4"]');
-  await page.click('[data-answer=zelle]');
-  await page.click('[data-key=phone-signup]');
-  await page.fill('#f-firstName', 'Jordan');
-  await page.fill('#f-lastName', 'Avery');
-  await page.fill('#f-phone', phone);
-  await page.waitForTimeout(HUMAN); // the server's spam clock: a form sent at once is a bot's
-  let at = logSize();
-  await page.click('[data-key=phone-signup-send]');
-  await page.waitForSelector('#f-code');
-  await page.fill('#f-code', await codeAfter(at, last4));
-  await page.click('[data-key=verify]');
+  await page.waitForSelector('[data-key=start-create]');
+  await page.fill('#f-fullName', 'Jordan Avery');
+  await page.fill('#f-email', landlordEmail);
+  await page.check('#f-terms');
+  await snap(page, 'first-screen');
+  await page.click('[data-key=start-create]');
 
   // ── 2. The address → the rental, as the app adds one ──
   await page.waitForSelector('[data-ll-step=address]');
@@ -154,6 +148,20 @@ try {
   await page.selectOption('#f-due', '1');
   await page.fill('#f-start', '2027-01-01');
   await page.click('[data-key=save-rent]');
+
+  // ── 3b. The phone: the server refuses this account a listing without it ──
+  await page.waitForSelector('[data-ll-step=verify]');
+  const unproven = await page.evaluate(() => JSON.parse(localStorage.getItem('nohm.book.tokens')).accessToken);
+  const rentalId = (await app(unproven, 'GET', '/properties')).data.properties[0].id;
+  const refused = await app(unproven, 'POST', `/rentals/listings/property/${rentalId}`, { rentCents: 145000, availableOn: '2027-01-01' });
+  assert.deepEqual([refused.status, refused.data.code], [403, 'VERIFY_PHONE_FIRST'], 'the reason the page asks here');
+  await snap(page, 'phone');
+  await page.fill('#f-phone', phone);
+  let at = logSize();
+  await page.click('[data-key=verify-send]');
+  await page.waitForSelector('#f-code');
+  await page.fill('#f-code', await codeAfter(at, last4));
+  await page.click('[data-key=verify-check]');
 
   // ── 4. Details (required) ──
   await page.waitForSelector('[data-ll-step=details]');
@@ -198,6 +206,7 @@ try {
   assert.equal(me.status, 200);
   const user = me.data.user || me.data;
   assert.equal(user.role, 'PROPERTY_MANAGER', 'a landlord account');
+  assert.deepEqual([user.phone, user.email, user.contactUnproven], [`+1${phone}`, landlordEmail, false], 'its phone, proven, and its email');
   const props = await app(token, 'GET', '/properties');
   assert.equal(props.status, 200);
   const list = props.data.properties;
@@ -238,7 +247,7 @@ try {
   const rentals = list.filter((x) => x.structureStatus !== 'PENDING_STRUCTURE');
   const rentSet = rentals.some((x) => (x.plannedRentCents ?? 0) > 0);
   assert.ok(rentals.length > 0 && rentSet, 'the app’s checklist: Add your rental ✓, Set rent ✓');
-  console.log(`✓ Web sign-up → rental ${p.structureStatus} with a Home ID, rent $1,450 due the 1st from 2027-01-01, draft listing 3 bd / 2 ba / 1,400 sq ft; the app’s calls all show it (value ${valueShown ? 'shown' : 'not available, left out'}, Arkansas rules shown)`);
+  console.log(`✓ Web sign-up from a name and an email → the phone before the listing → rental ${p.structureStatus} with a Home ID, rent $1,450 due the 1st from 2027-01-01, draft listing 3 bd / 2 ba / 1,400 sq ft; the app’s calls all show it (value ${valueShown ? 'shown' : 'not available, left out'}, Arkansas rules shown)`);
 
   // ── 8. The same account in the app: its phone sign-in ──
   at = logSize();
@@ -256,7 +265,7 @@ try {
   await new Promise((r) => setTimeout(r, 61_000));
   const second = await context();
   await second.page.goto(URL0);
-  await second.page.click('[data-key=have-account]'); // "Already have an account? Sign in" on the first question
+  await second.page.click('[data-key=have-account]'); // "Already have an account? Sign in"
   await second.page.click('text=Sign in with a text code instead');
   await second.page.fill('#f-phone', phone);
   await second.page.waitForTimeout(HUMAN);
@@ -271,34 +280,38 @@ try {
   console.log('✓ Signed in on another browser: lands on the free month (rental, rent and details are already done)');
   await second.ctx.close();
 
-  // ── 10. An email sign-up on the web, then the app's email sign-in ──
+  // ── 10. "Use my cell instead": a code and a name; proven from the start, never asked again ──
   const third = await context();
-  const email = `webplay+${Date.now()}@example.com`;
   const phone2 = `479556${String(Math.floor(1000 + Math.random() * 8999))}`;
-  await third.page.goto(`${URL0}&qr=1&qp=cash`); // the answers in the address: straight to the account
-  await third.page.waitForSelector('#f-email');
-  await third.page.fill('#f-firstName', 'Sam');
-  await third.page.fill('#f-lastName', 'Lee');
-  await third.page.fill('#f-email', email);
+  await third.page.goto(URL0);
+  await third.page.click('[data-key=use-cell]');
   await third.page.fill('#f-phone', phone2);
-  await third.page.fill('#f-password', 'longenough1');
-  await third.page.waitForTimeout(HUMAN);
+  await third.page.waitForTimeout(HUMAN); // the server's spam clock: a form sent at once is a bot's
   at = logSize();
-  await third.page.click('[data-key=signup]');
+  await third.page.click('[data-key=quick-send]');
   await third.page.waitForSelector('#f-code');
   await third.page.fill('#f-code', await codeAfter(at, phone2.slice(-4)));
+  await third.page.fill('#f-firstName', 'Sam');
+  await third.page.fill('#f-lastName', 'Lee');
   await third.page.click('[data-key=verify]');
   await third.page.waitForSelector('[data-ll-step=address]');
+  const cell = await third.page.evaluate(() => JSON.parse(localStorage.getItem('nohm.book.tokens')).accessToken);
+  assert.equal((await app(cell, 'GET', '/auth/me')).data.user.contactUnproven, false);
   await third.ctx.close();
-  const login = await fetch(`${SERVER}/api/v1/auth/login/email-password`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password: 'longenough1', deviceId: 'e2e-app-device-2', deviceName: 'iPhone', deviceType: 'ios', appVersion: '2.2.2' }) });
-  const loginBody = await login.json();
-  assert.ok(login.ok, `app email sign-in: ${login.status} ${loginBody.message || ''}`);
-  assert.ok(loginBody.accessToken || loginBody.requiresDeviceVerification || loginBody.status, 'the app’s email sign-in answers with tokens or its new-device code');
-  console.log(`✓ Email sign-up on the web → the app’s email sign-in answers (${loginBody.accessToken ? 'signed in' : 'new-device code asked, as the app handles'})`);
+  // An email that has an account, on the first screen: a code to it.
+  const fourth = await context();
+  await fourth.page.goto(URL0);
+  await fourth.page.fill('#f-fullName', 'Jordan Avery');
+  await fourth.page.fill('#f-email', landlordEmail);
+  await fourth.page.check('#f-terms');
+  await fourth.page.click('[data-key=start-create]');
+  await fourth.page.waitForSelector('[data-key=email-to-sign-in]');
+  await fourth.ctx.close();
+  console.log('✓ The cell instead: a proven account. An email with an account: a code to it');
 
   // ── The counts the ad report reads (no one named) ──
   const steps = heads.filter((x) => x.includes('step=')).map((x) => new URLSearchParams(x.split('?')[1]).get('step'));
-  for (const s of ['rental_added', 'rent_set', 'details_set', 'offer_seen', 'done']) assert.ok(steps.includes(s), `counted: ${s}`);
+  for (const s of ['rental_added', 'rent_set', 'verify_seen', 'verify_done', 'details_set', 'offer_seen', 'done']) assert.ok(steps.includes(s), `counted: ${s}`);
   assert.ok(heads.every((x) => !/Jordan|Avery|Oak|1450|479555/.test(x)), 'the counts carry no name, address, amount or phone');
   console.log(`✓ Counted (HEAD /join/landlord/?step=…): ${[...new Set(steps)].join(', ')}`);
   console.log('landlord web setup against a real local server: all passed');

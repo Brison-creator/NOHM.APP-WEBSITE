@@ -50,6 +50,19 @@ export function phoneSignupProblems(f) {
   return e;
 }
 
+/**
+ * A full name in one box, checked as the server does (landlord quick
+ * sign-up, full-name.ts): some letters, each part up to 60. One word is
+ * fine. Null when it's right.
+ */
+export function fullNameProblem(raw) {
+  const words = String(raw || '').trim().split(/\s+/).filter(Boolean);
+  if (!words.length || !/\p{L}/u.test(words.join(' '))) return 'Your name';
+  const last = words.length > 1 ? words[words.length - 1] : '';
+  const first = words.length > 1 ? words.slice(0, -1).join(' ') : words[0];
+  return first.length > NAME_MAX || last.length > NAME_MAX ? `Up to ${NAME_MAX} characters` : null;
+}
+
 /** POST /auth/phone-signup/send-otp body. */
 export function phoneSignupStart(f, role = 'HOMEOWNER') {
   return { phone: toE164US(f.phone), role };

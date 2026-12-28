@@ -126,13 +126,15 @@ function logo() {
 
 /**
  * Apple's button (its guidelines: black, the white logo, these words),
- * hidden until the server says it's on. `mode`: the tab it's shown on.
+ * hidden until the server says it's on. `mode`: the tab it's shown on;
+ * `onClick`: told of a tap (a count).
  */
-export function appleRow(a, { mode }) {
+export function appleRow(a, { mode, onClick }) {
   const err = h('p.b-err', { role: 'alert' });
   const btn = h('button.b-btn.b-apple', { type: 'button', dataset: { key: 'apple' } }, [logo(), h('span', 'Continue with Apple')]);
   btn.addEventListener('click', async () => {
     err.remove();
+    if (onClick) onClick();
     btn.disabled = true;
     try {
       await startApple({ api: a.api, store: window.sessionStorage, loc: window.location, mode });

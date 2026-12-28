@@ -16,8 +16,8 @@ page, from public/go/landlords/track.js), which questions they opened, how long
 they stayed, and how the hero test's two headlines are doing.
 On the landlord sign-up page it says, for each ad (utm_content), how many people
 came, how far they got (questions, account step, sign-up started, account made,
-setup) and where most of them stopped, apart for each start of that page: the
-questions first, or the one-screen start being tested (`variant`).
+setup) and where most of them stopped, apart for each first screen that page has
+had (`variant`).
 No addresses or other identifiers are printed: visitors are counted, never named.
 
 Needs the AWS CLI with amplify:GenerateAccessLogs on the NOHM.APP-WEBSITE app.
@@ -262,7 +262,7 @@ def marks_of(r):
         return {step} if v in QUESTION_STEPS[step][2] else set()
     if step == 'signup_started':
         return {'start_' + v} if v in SIGNUP_METHODS else set()
-    if step in ('first_seen', 'account_seen', 'setup_skipped', 'done'):
+    if step in ('first_seen', 'account_seen', 'look_seen', 'verify_seen', 'verify_done', 'setup_skipped', 'done'):
         return {step}
     return {'signup'} if q.get('signup') == 'done' else set()
 
@@ -282,7 +282,7 @@ def signup_by_ad(by_visitor):
     counts under its ad, without adding a person.
 
     Each ad has a row for each start its people got (the counts' `variant`),
-    so the one-screen start and the questions first are compared step by step.
+    so the first screens it has had are compared step by step.
     A visit whose counts name no start is a row of its own: from before the
     test, or gone before the page's first screen showed.
     """
@@ -325,7 +325,7 @@ def signup_by_ad(by_visitor):
             'ad': ad, 'variant': variant, 'people': sum(1 for p, _ in units if p),
             'answered_1': n('q_rentals'), 'answered_2': n('q_pay'), 'account_step': sum(1 for p, m in units if reached(p, m)),
             'started': sum(1 for p, m in units if m & start_marks or p and 'signup' in m), 'started_by': starts,
-            'accounts': n('signup'),
+            'accounts': n('signup'), 'looked': n('look_seen'), 'asked_phone': n('verify_seen'), 'proved': n('verify_done'),
             'skipped_setup': sum(1 for _, m in units if 'setup_skipped' in m and 'done' not in m),
             'finished_setup': n('done'),
             # Got to the account step on the page from before it counted
@@ -348,6 +348,9 @@ def where_stopped(row):
     if row.get('variant') == 'ad-start':  # the first screen is the sign-up; the questions come after the account, and can be skipped
         steps = [('people', 'before the first screen showed'), ('account_step', 'the first screen (phone number), before starting a sign-up'),
                  ('started', 'the sign-up itself, started but not finished'), ('accounts', 'the questions and setup after the account'), ('finished_setup', '')]
+    elif row.get('variant') == 'first-screen':  # what NOHM is and the sign-up, one screen; the questions are on the last one
+        steps = [('people', 'before the first screen showed'), ('account_step', 'the first screen, before starting a sign-up'),
+                 ('started', 'the sign-up itself, started but not finished'), ('accounts', 'the setup after the account'), ('finished_setup', '')]
     elif row['before_start_counts']:  # starting wasn't counted for all of them: don't guess which side
         steps[3:5] = [('account_step', 'the account step, before an account was made')]
     drops = [(row[a] - row[b], words) for (a, words), (b, _) in zip(steps, steps[1:])]
@@ -366,6 +369,8 @@ def by_ad_lines(rows):
         lines.append(f"    {x['ad'] or '(no ad tag)'}{VARIANTS.get(x['variant'], '')}: people {x['people']}, answered question 1 {x['answered_1']}, answered question 2 {x['answered_2']}, "
                      f"reached the account step {x['account_step']}, {started}, accounts created {x['accounts']}, "
                      f"skipped setup {x['skipped_setup']}, finished setup {x['finished_setup']}")
+        if x['variant'] == 'first-screen':
+            lines.append(f"      Saw the app first {x['looked']}, asked for their phone later {x['asked_phone']}, confirmed it {x['proved']}")
         s = x['stopped']
         lines.append('      Where they stopped: ' + (f"{s['step']} ({s['lost']} left there)" if s else 'no step lost anyone'))
     if any(x['variant'] for x in rows) and any(not x['variant'] for x in rows):
@@ -442,19 +447,19 @@ def build(rows):
     report['setup'] = collections.Counter(
         query(r).get('step') for r in rows
         if r.get('cs-method') == 'HEAD' and page_of(r['cs-uri-stem']) == '/join/landlord' and query(r).get('step') in SETUP_STEPS)
-    # The two tap questions before the account (owner, 2026-12-22;
+    # The two tap questions (owner, 2026-12-22;
     # public/join/lib/landlord.js QUESTIONS): what was tapped (?step=q_rentals&v=2-4),
     # and again on each new account (?signup=done&qr=2-4&qp=zelle). Counts, never who.
     report['answers'] = {step: collections.Counter() for step in QUESTION_STEPS}
     report['signup_answers'] = {step: collections.Counter() for step in QUESTION_STEPS}
     for r in rows:
-        if r.get('cs-method') != 'HEAD' or page_of(r['cs-uri-stem']) != '/join/landlord':
+        if r.get('cs-method') != 'HEAD' or page_of(r['cs-uri-stem']) != '/join/landlord' or robot_agent(agent(r)):
             continue
         q = query(r)
         for step, (param, _, values) in QUESTION_STEPS.items():
             if q.get('step') == step and q.get('v') in values:
-                # On the one-screen start only new accounts are asked, after the account.
-                report['signup_answers' if variant_of(q) == 'ad-start' else 'answers'][step][q['v']] += 1
+                # On these two only new accounts are asked, after the account.
+                report['signup_answers' if variant_of(q) in ('ad-start', 'first-screen') else 'answers'][step][q['v']] += 1
             if q.get('signup') == 'done' and q.get(param) in values:
                 report['signup_answers'][step][q[param]] += 1
     return report
@@ -484,19 +489,19 @@ def hero_test(visits):
 
 
 # The web setup's steps, in order (public/join/lib/landlord.js COUNTED_STEPS).
-SETUP_STEPS = ('rental_added', 'rent_set', 'details_set', 'offer_seen', 'offer_started', 'done')
-SETUP_WORDS = {'rental_added': 'rental added', 'rent_set': 'rent set', 'details_set': 'details', 'offer_seen': 'saw the free month', 'offer_started': 'started it', 'done': 'reached the end'}
-# The two tap questions before the account, in order: the step's name in the
+SETUP_STEPS = ('rental_added', 'rent_set', 'verify_seen', 'verify_done', 'details_set', 'offer_seen', 'offer_started', 'done')
+SETUP_WORDS = {'rental_added': 'rental added', 'rent_set': 'rent set', 'verify_seen': 'asked to confirm their phone', 'verify_done': 'confirmed it', 'details_set': 'details', 'offer_seen': 'saw the free month', 'offer_started': 'started it', 'done': 'reached the end'}
+# The two tap questions (before the account until 2026-12-28, on the last screen since), in order: the step's name in the
 # logs, its name on a new account's count, what the line says, and the
 # answers the tiles offer (public/join/lib/landlord.js QUESTIONS).
 QUESTION_STEPS = {
     'q_rentals': ('qr', 'how many rentals', ('1', '2-4', '5-10', '10plus', 'none')),
     'q_pay': ('qp', 'how tenants pay now', ('cash', 'zelle', 'app', 'none')),
 }
-# The sign-up page's two starts (public/join/lib/landlord.js startVariant), as the by-ad lines name them.
-VARIANTS = {'ad-start': ' [ad-start: one screen, phone first]', 'questions-first': ' [questions-first]'}
+# The sign-up page's starts, as the by-ad lines name them: the one everybody gets (public/join/lib/landlord.js VARIANT) and the two before it.
+VARIANTS = {'first-screen': ' [first-screen: what NOHM is, Google, Apple or a name and email]', 'ad-start': ' [ad-start: one screen, phone first]', 'questions-first': ' [questions-first]'}
 # The ways to start a sign-up (public/join/lib/landlord.js SIGNUP_METHODS).
-SIGNUP_METHODS = {'phone': 'phone', 'google': 'Google', 'email': 'email'}
+SIGNUP_METHODS = {'phone': 'phone', 'google': 'Google', 'apple': 'Apple', 'email': 'email'}
 ANSWER_WORDS = {
     'q_rentals': {'1': '1', '2-4': '2–4', '5-10': '5–10', '10plus': 'more than 10', 'none': 'none yet'},
     'q_pay': {'cash': 'cash or check', 'zelle': 'Zelle, Venmo or Cash App', 'app': 'another app', 'none': 'no tenant yet'},

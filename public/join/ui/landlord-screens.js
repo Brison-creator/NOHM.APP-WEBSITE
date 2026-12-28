@@ -1,9 +1,10 @@
-// /join/landlord: two tap questions before the account (owner, 2026-12-22:
-// easy taps first, the account form last), then the landlord's setup on
-// the web (owner, 2026-12-21, the "ZipRecruiter playbook"): the rental's address,
-// its rent, its details, what NOHM already knows about it, the free month
-// with its real date, and the app for the rest. Every step saves to the
-// server through the same routes the app uses, with the landlord's own
+// /join/landlord: the first screen (what NOHM is, before anything is asked
+// for; the sign-up itself is nohm/account.js), "See the app first", then the
+// landlord's setup on the web (owner, 2026-12-21, the "ZipRecruiter
+// playbook"): the rental's address, its rent, the phone when the server is
+// about to need it, its details, what NOHM already knows about it, the free
+// month with its real date, and the app for the rest. Every step saves to
+// the server through the same routes the app uses, with the landlord's own
 // sign-in, so the app shows all of it; a landlord who leaves comes back to
 // the first step not done (lib/landlord.js landlordStepFor).
 //
@@ -11,18 +12,19 @@
 // above the keyboard), inputs at 16px so iOS doesn’t zoom; nothing typed is
 // ever inserted as HTML (the h() helper only makes elements and text).
 
-import { h, clear, button } from '../../nohm/dom.js';
-import { prettyPhone } from '../../nohm/format.js';
+import { h, clear, button, field } from '../../nohm/dom.js';
+import { prettyPhone, toE164US } from '../../nohm/format.js';
+import { SMS_CONSENT } from '../../nohm/account.js';
 import { trustMarks } from '../../nohm/trust.js';
 import { CARD_UNAVAILABLE } from '../../nohm/web-config.js';
 import { mountCardForm } from '../../book/ui/card.js';
 import { preparePhoto, uploadEach } from '../../book/lib/photos.js';
 import {
-  landlordSource, adTag, stepPing, startPing, ACCOUNT_STEPS, SETUP_STEPS, stepCount, countWords, adLine, planPriceWords, pickRental, landlordStepFor, rentOf,
+  landlordSource, adTag, stepPing, startPing, SETUP_STEPS, VARIANT, stepCount, countWords, adLine, planPriceWords, pickRental, landlordStepFor, rentOf,
   rentInput, detailsInput, listingBody, photosFailedWords, ordinal, BEDS, BATHS, bedsWords, bathsWords,
   DESCRIPTION_MIN, DESCRIPTION_MAX, dollars, roughDollars, streetOf, ymdWords, longDate, shortDate,
   offerFor, offerWords, planStartedBy, valueFor, lawHighlights, stateCodeOf,
-  startVariant, questionAfter, QUESTIONS, backExample, managerExample, answersFrom, searchWithAnswers, entryStep, answerPing, signupPing,
+  QUESTIONS, questionLeft, backExample, managerExample, answersFrom, answerPing, signupPing,
 } from '../lib/landlord.js';
 
 // ── Small pieces ────────────────────────────────────────────────────
@@ -48,16 +50,12 @@ function icon(name, cls = 'lp-ic') {
   return s;
 }
 
-/**
- * "Step 2 of 3" with a segment a step before the account; after it, the
- * setup's own count. `done`: the step is finished (the payoff, the end).
- */
+/** The setup's count, with a segment a step. `done`: the step is finished (the payoff, the end). */
 export function counter(step, { done = false } = {}) {
   const c = stepCount(step);
-  const steps = c.setup ? SETUP_STEPS : ACCOUNT_STEPS;
   return h('div.lp-count', [
     h('p.lp-count-text', done ? `Your rental: ${c.n} of ${c.of} done` : countWords(c)),
-    h('ol.lp-segs', { 'aria-hidden': 'true' }, steps.map((s, i) => h('li', { class: i < c.n - (done ? 0 : 1) ? 'done' : i === c.n - 1 ? 'now' : '' }))),
+    h('ol.lp-segs', { 'aria-hidden': 'true' }, SETUP_STEPS.map((s, i) => h('li', { class: i < c.n - (done ? 0 : 1) ? 'done' : i === c.n - 1 ? 'now' : '' }))),
   ]);
 }
 
@@ -90,8 +88,8 @@ export function friendly(ex) {
 function count(make, search = location.search) {
   const tags = tabTags();
   let url = make(landlordSource(search, tags), adTag(search, tags));
-  // Which start they got, on every count of a tab that was shown one (not a landlord back, signed in).
-  if (url && (startShown || countedKeys().includes('first_seen'))) url += `&variant=${startVariant(search, tags)}`;
+  // Which first screen they got, on every count of a tab that was shown it (not a landlord back, signed in).
+  if (url && (startShown || countedKeys().includes('first_seen'))) url += `&variant=${VARIANT}`;
   if (url) fetch(url, { method: 'HEAD', cache: 'no-store', keepalive: true }).catch(() => {});
 }
 
@@ -112,7 +110,7 @@ function countOnce(key, make) {
   try { sessionStorage.setItem(COUNTED_KEY, JSON.stringify([...counted, key])); } catch { /* no storage */ }
 }
 
-/** The first screen, shown to someone not signed in: what each start's people are counted from. */
+/** The first screen, shown to someone not signed in: what its people are counted from. */
 let startShown = false;
 export function countFirstSeen() {
   startShown = true;
@@ -129,56 +127,93 @@ export function countAccountSeen() {
   countOnce('account_seen', (src, ad) => stepPing('account_seen', src, ad));
 }
 
-/** A sign-up started: 'phone', 'google' or 'email', each once a tab. */
+/** A sign-up started: 'google', 'apple', 'email' or 'phone', each once a tab. */
 export function countSignupStart(method) {
   countOnce(`start_${method}`, (src, ad) => startPing(method, src, ad));
 }
 
-/**
- * A new landlord account, counted in the site's access logs
- * (tools/ads/report.py): where they came from and the two answers they
- * tapped before it, never who. The answers have done their job then.
- */
+/** A new landlord account, counted in the site's access logs (tools/ads/report.py): where they came from, never who. The last screen asks this tab its two questions. */
 export function countSignup(search) {
-  count((src, ad) => signupPing(src, readAnswers(), ad), search);
-  if (adStartOn()) setQuestionLeft(questionAfter(readAnswers()));
-  try { sessionStorage.removeItem(ANSWERS_KEY); } catch { /* no storage */ }
+  count((src, ad) => signupPing(src, ad), search);
+  try { sessionStorage.setItem(NEW_KEY, '1'); } catch { /* no storage: not asked */ }
 }
 
-// ── The two questions before the account ────────────────────────────
-// Kept for the tab only (sessionStorage) until the account is made, and in
-// the address (?qr=&qp=) so the page opened again in Chrome from
-// Facebook's browser doesn't ask twice. Counted, never sent to the server:
-// it has no field for them (lib/landlord.js QUESTIONS).
+// ── The first screen ────────────────────────────────────────────────
 
-const ANSWERS_KEY = 'nohm.join.landlord.answers';
-const COUNTED_KEY = 'nohm.join.landlord.answers.counted';
-
-/** The answers this tab has so far: { rentals?, pay? }. */
-export function readAnswers() {
-  let kept = '';
-  try { kept = sessionStorage.getItem(ANSWERS_KEY) || ''; } catch { /* no storage */ }
-  return answersFrom(kept, location.search);
-}
-
-/** Where someone not signed in starts: the first question not answered, else the account. */
-export function entryStepNow() {
-  return adStartOn() ? 'account' : entryStep(readAnswers());
-}
-
-// ── The one-screen start (lib/landlord.js AD_START_ADS) ─────────────
-
-/** This visit gets the one-screen start. */
-export function adStartOn() {
-  return startVariant(location.search, tabTags()) === 'ad-start';
-}
-
-/** ?at=account in the address: on the other ways to sign up, so a reload, or Chrome opened from Facebook's browser, lands there. */
+/** ?at=account in the address: on the other ways to sign up (a server without the quick sign-up), so a reload lands there. */
 function setPast(on) {
   const q = new URLSearchParams(location.search);
+  if (on === q.has('at')) return;
   if (on) q.set('at', 'account');
   else q.delete('at');
   try { history.replaceState(null, '', `${location.pathname}?${q}${location.hash}`); } catch { /* fine */ }
+}
+
+const HOME_ALT = 'The NOHM app’s home screen for a landlord: 5 of 5 rented, $4.4k of December rent in, 3 repairs open.';
+/** The one line of what NOHM does: only what the plan terms and the app do (CLAUDE.md, "what NOHM handles"). */
+const WHAT_IT_DOES = 'NOHM handles rent, leases, applications, repairs and tenant messages from your phone.';
+const priceNote = (a) => `Rent collection is optional: ${planPriceWords(window.NOHM_PRICING, a.now())}/mo, first month free.`;
+
+/** Who made it: the founder's own photo and facts from /founder, and Arkansas as his ad says it. */
+function whoMadeIt() {
+  return h('div.lp-who', [
+    h('picture', [h('source', { type: 'image/webp', srcset: '/img/founder-2-240.webp' }), h('img', { src: '/img/founder-2-240.jpg', width: 44, height: 44, alt: '' })]),
+    h('p', ['Built in Arkansas by founder ', h('b', 'Brison McPhail'), ', after years in home service.']),
+  ]);
+}
+
+/** The account screen's `quick` options (nohm/account.js): what NOHM is, for every visitor, under their own ad's line. */
+export function firstScreen(a) {
+  const ad = () => adLine(location.search, tabTags(), window.NOHM_PRICING, a.now());
+  return {
+    past: new URLSearchParams(location.search).get('at') === 'account',
+    onLeave: () => setPast(true),
+    onReturn: () => setPast(false),
+    intro: () => h('header.lp-start', [
+      h('p.lp-start-tag', 'Free landlord app'),
+      h('h1.b-h1', ad().line),
+      h('p.lp-start-what', WHAT_IT_DOES),
+      // The ad's own scene when it has one, else the top of the app's Home.
+      adScene(a) || h('div.lp-start-pic', [h('picture', [
+        h('source', { type: 'image/webp', srcset: '/img/app/landlord-dashboard-660.webp' }),
+        h('img', { loading: 'eager', width: 660, height: 1434, alt: HOME_ALT, src: '/img/app/landlord-dashboard-660.jpg' }),
+      ])]),
+      h('button.b-inline.lp-start-look', { type: 'button', dataset: { key: 'see-app' }, onClick: () => { try { history.pushState({ look: true }, ''); } catch { /* the page's own button still goes back */ } a.go('look'); } }, ['See the app first', icon('next', 'lp-tile-go')]),
+      whoMadeIt(),
+      h('p.lp-start-free', 'Free to sign up, no card.'),
+      h('p.lp-start-note', priceNote(a)),
+    ]),
+    // The ad's own small print, under the ways to sign up.
+    fine: () => (ad().note ? h('div.lp-start-fine', [h('p.lp-start-note', { dataset: { key: 'ad-note' } }, ad().note)]) : null),
+  };
+}
+
+// "See the app first": the app's own screens and the words /landlords says
+// beside each, one tap from the sign-up and one tap back.
+const LOOK = [
+  ['tenants', 'Rent comes in. You do nothing.', 'One screen shows who paid, who is late and what is left to collect.', 'The tenants screen: five tenants, three paid up, one late and one due'],
+  ['late-tenant', 'Someone is late.', 'The right notice for your state is already filled in from the lease. Or tap Send a reminder and keep it friendly.', 'A tenant’s page: $1,450 is 15 days late, with Start the notice and Send a reminder buttons'],
+  ['repairs', 'The sink is dripping.', 'Your tenant sends a photo. You approve the repair from your couch.', 'The repairs screen: two open repairs, a dripping kitchen sink waiting for your approval and the heat repair scheduled, with In progress below'],
+  ['applications', 'A unit opens up.', 'You send the application with one tap. They fill it in on their phone.', 'The applicants list: each application with its number, the applicant’s name, the rental and whether it is complete, with search at the top'],
+  ['money', 'Your accountant asks for the numbers.', 'Every rental, every dollar in and out, laid out the way the tax form wants it.', 'The money screen: income, expenses and profit for the year, and the profit on each rental'],
+];
+
+export function lookScreen(a) {
+  countOnce('look_seen', (src, ad) => stepPing('look_seen', src, ad));
+  const back = () => {
+    if (history.state && history.state.look) history.back(); // popstate (join/app.js) brings the sign-up back
+    else a.go('account');
+  };
+  return screen('look', [
+    h('button.b-link.lp-look-back', { type: 'button', dataset: { key: 'look-back' }, onClick: back }, 'Back to sign up'),
+    h('h1.b-h1', 'See the app.'),
+    h('p.b-sub', 'Real screens. The landlord and tenants on them are made up.'),
+    ...LOOK.map(([name, title, line, alt], i) => h('section.lp-look', [
+      h('h2', title),
+      h('p', line),
+      h('picture', [h('source', { type: 'image/webp', srcset: `/img/app/landlord-${name}-660.webp` }), h('img', { loading: i ? 'lazy' : 'eager', width: 660, height: 890, alt, src: `/img/app/landlord-${name}-660.jpg` })]),
+    ])),
+  ], [button('Sign up free', { key: 'look-signup', onClick: back }), h('p.lp-start-note', `Free to add your rentals. ${priceNote(a)}`)]);
 }
 
 /** What the ad promised, drawn for its own visitors (by the ad's tag, kept for the tab); null: the app's Home instead. */
@@ -271,120 +306,43 @@ function playThread(el, rows, dots, done) {
   setTimeout(() => step(0), 600);
 }
 
-/** The account screen's options for it (nohm/account.js `quick`): no step count, and the ad's words over one phone field. */
-export function adStart(a) {
-  return {
-    above: null,
-    quick: {
-      past: new URLSearchParams(location.search).get('at') === 'account',
-      onLeave: () => setPast(true),
-      onReturn: () => setPast(false),
-      intro: () => {
-        const ad = adLine(location.search, tabTags(), window.NOHM_PRICING, a.now());
-        return h('header.lp-start', [
-          h('h1.b-h1', ad.line),
-          // The 11:47 PM ad shows what it promises (owner, 2026-12-25: "I want to see the screen of JANUS
-          // handling it ... a message from the tenant, JANUS answering and dispatching a plumber"):
-          // an example drawn here, in the order Autopilot really works (business-defaults
-          // AUTOPILOT_AUTOMATES): it answers, takes the request, books within the limit.
-          adScene(a) || h('div.lp-start-pic', [h('picture', [
-            h('source', { type: 'image/webp', srcset: '/img/app/landlord-dashboard-660.webp' }),
-            h('img', { loading: 'eager', width: 660, height: 1434, alt: 'The NOHM app’s home screen for a landlord: 5 of 5 rented, $4.4k of December rent in, 3 repairs open.', src: '/img/app/landlord-dashboard-660.jpg' }),
-          ])]),
-          h('p.lp-start-free', 'Free to sign up, no card.'),
-          h('p.lp-start-do', 'Enter your mobile number to start.'),
-        ]);
-      },
-      // The price and the ad's own small print, under the button (owner, 2026-12-25, of the three lines between the picture and the phone box: "This seems confusing").
-      fine: () => {
-        const ad = adLine(location.search, tabTags(), window.NOHM_PRICING, a.now());
-        return h('div.lp-start-fine', [
-          h('p.lp-start-note', `Rent collection is optional: ${planPriceWords(window.NOHM_PRICING, a.now())}/mo, first month free.`),
-          ad.note ? h('p.lp-start-note', { dataset: { key: 'ad-note' } }, ad.note) : null,
-        ]);
-      },
-    },
+// ── The two questions ───────────────────────────────────────────────
+// On the last screen, for a new account's own tab. Kept there only
+// (sessionStorage), counted, never sent to the server: it has no field for
+// them (lib/landlord.js QUESTIONS).
+
+const ANSWERS_KEY = 'nohm.join.landlord.answers';
+const COUNTED_KEY = 'nohm.join.landlord.answers.counted';
+const NEW_KEY = 'nohm.join.landlord.new';
+
+function readAnswers() {
+  try { return answersFrom(sessionStorage.getItem(ANSWERS_KEY)); } catch { return {}; }
+}
+
+/** The next question, its tiles, each a tap; then a thank-you. Null for anyone but a new account in this tab with one left. */
+function quickQuestions() {
+  try { if (sessionStorage.getItem(NEW_KEY) !== '1') return null; } catch { return null; }
+  if (!questionLeft(readAnswers())) return null;
+  const box = h('section.lp-ask', { 'aria-live': 'polite' });
+  const draw = () => {
+    clear(box);
+    const q = questionLeft(readAnswers());
+    if (!q) { box.append(h('p.b-line', 'Thanks. That helps us build the right things first.')); return; }
+    box.append(
+      h('p.b-small', `Optional: question ${QUESTIONS.indexOf(q) + 1} of ${QUESTIONS.length}`),
+      h('h2.lp-h2', q.title),
+      h('div.lp-tiles', { role: 'group', 'aria-label': q.title }, q.options.map((o) => h('button.lp-tile', {
+        type: 'button', dataset: { answer: o.v },
+        onClick: () => {
+          try { sessionStorage.setItem(ANSWERS_KEY, JSON.stringify({ ...readAnswers(), [q.key]: o.v })); } catch { /* no storage */ }
+          countOnce(q.key, (src, ad) => answerPing(q.key, o.v, src, ad));
+          draw();
+        },
+      }, [h('span', o.label)]))),
+    );
   };
-}
-
-// The two questions after a new account made on the one-screen start: which
-// is next, kept for the tab so a reload asks it again.
-const LEFT_KEY = 'nohm.join.landlord.question';
-let left = null;
-function setQuestionLeft(step) {
-  left = step;
-  try {
-    if (step) sessionStorage.setItem(LEFT_KEY, step);
-    else { sessionStorage.removeItem(LEFT_KEY); sessionStorage.removeItem(ANSWERS_KEY); }
-  } catch { /* no storage: this page still remembers */ }
-}
-
-/** The question still to ask after the account ('q-rentals' or 'q-pay'), or null. */
-export function questionLeft() {
-  let kept = null;
-  try { kept = sessionStorage.getItem(LEFT_KEY); } catch { /* no storage */ }
-  return QUESTIONS.some((q) => q.step === kept) ? kept : left;
-}
-
-/** Answered or skipped: the next question, else on to the rental's setup. */
-function afterQuestion(a, i) {
-  setQuestionLeft(questionAfter(readAnswers(), i + 1));
-  return a.continueOnboarding();
-}
-
-function keepAnswer(key, value) {
-  const answers = { ...readAnswers(), [key]: value };
-  try { sessionStorage.setItem(ANSWERS_KEY, JSON.stringify(answers)); } catch { /* no storage: the address still has them */ }
-  try { history.replaceState(null, '', `${location.pathname}${searchWithAnswers(location.search, answers)}${location.hash}`); } catch { /* fine */ }
-  // Counted once a question per tab (a changed answer isn't counted twice).
-  countOnce(key, (src, ad) => answerPing(key, value, src, ad));
-}
-
-/** Over the first question: the ad they tapped, that signing up is free, and rent collection's price beside it. */
-function adIntro(a) {
-  const ad = adLine(location.search, tabTags(), window.NOHM_PRICING, a.now());
-  return h('div.lp-ad', [
-    h('p.lp-ad-line', ad.line),
-    h('p.lp-ad-free', 'Free to sign up, no card. About 2 minutes.'),
-    h('p.lp-ad-note', `Rent collection is optional: ${planPriceWords(window.NOHM_PRICING, a.now())}/mo, first month free.`),
-    ad.note ? h('p.lp-ad-note', { dataset: { key: 'ad-note' } }, ad.note) : null,
-  ]);
-}
-
-/** One question: its tiles, each a tap that answers and moves on. No typing. After the account (the one-screen start), it can be skipped. */
-export function questionScreen(a, key) {
-  const i = QUESTIONS.findIndex((q) => q.key === key);
-  const q = QUESTIONS[i];
-  const now = readAnswers()[key];
-  const next = QUESTIONS[i + 1] ? QUESTIONS[i + 1].step : 'account';
-  const after = Boolean(a.state.user);
-  const on = () => (after ? afterQuestion(a, i) : a.go(next));
-  const tiles = q.options.map((o) => h('button.lp-tile', {
-    type: 'button', class: now === o.v ? 'on' : '', 'aria-pressed': now === o.v ? 'true' : 'false', dataset: { answer: o.v },
-    onClick: () => { keepAnswer(key, o.v); on(); },
-  }, [h('span', o.label), icon('next', 'lp-tile-go')]));
-  if (after) {
-    return screen(q.step, [
-      h('div.lp-count', [
-        h('p.lp-count-text', `2 quick questions: ${i + 1} of ${QUESTIONS.length}`),
-        h('ol.lp-segs', { 'aria-hidden': 'true' }, QUESTIONS.map((_, n) => h('li', { class: n < i ? 'done' : n === i ? 'now' : '' }))),
-      ]),
-      h('h1.b-h1', q.title),
-      h('p.b-sub', i === 0 ? 'Your account is ready. Tap one, or skip.' : 'Tap the one that fits best, or skip.'),
-      h('div.lp-tiles', { role: 'group', 'aria-label': q.title }, tiles),
-      h('button.b-link.lp-back', { type: 'button', dataset: { key: 'q-skip' }, onClick: on }, 'Skip'),
-    ]);
-  }
-  return screen(q.step, [
-    i === 0 ? adIntro(a) : null,
-    counter(q.step),
-    h('h1.b-h1', q.title),
-    h('p.b-sub', i === 0 ? 'Two quick questions, then your account.' : 'Tap the one that fits best.'),
-    h('div.lp-tiles', { role: 'group', 'aria-label': q.title }, tiles),
-    i === 0
-      ? h('p.lp-have', ['Already have an account? ', h('button.b-inline', { type: 'button', dataset: { key: 'have-account' }, onClick: () => { a.state.accountMode = 'signin'; a.go('account'); } }, 'Sign in')])
-      : h('button.b-link.lp-back', { type: 'button', dataset: { key: 'q-back' }, onClick: () => a.go(QUESTIONS[i - 1].step) }, 'Back'),
-  ]);
+  draw();
+  return box;
 }
 
 // What this browser remembers for an account: which rental the setup is
@@ -439,6 +397,7 @@ export async function loadLandlord(a) {
   }
   ll.offerAnswered = mem.offer || null;
   ll.planStarted = mem.offer === 'started';
+  ll.unproven = Boolean(a.state.user && a.state.user.contactUnproven);
   const step = landlordStepFor(ll);
   if (step === 'offer' || step === 'done') await loadPlans(a);
 }
@@ -667,6 +626,7 @@ export function rentScreen(a) {
     ]),
     h('p.b-small', 'Rent starts the day it’s available. Your tenant sees both when you invite them.'),
   ]);
+  const ios = !/android/i.test(navigator.userAgent);
   go.setAttribute('form', 'rent-form');
   return screen('rent', [
     counter('rent'),
@@ -675,7 +635,101 @@ export function rentScreen(a) {
     h('p.b-sub', 'How much, when it’s due, and when it starts.'),
     form,
     err,
+    // It's on the account already: whoever would rather go on in the app can, from here.
+    h('div.lp-inapp', [h('p.b-small', 'Or finish in the NOHM app. Your rental is already there: sign in the same way.'), h('div.store-cta', [h('ul.store-cta__badges', (/Mobi|iPhone|Android/i.test(navigator.userAgent) ? [ios ? 'ios' : 'android'] : ['ios', 'android']).map((s) => badge(s, 'join-landlord-rent')))])]),
   ], [go, skipSetup(a)]);
+}
+
+// ── The phone, just before the server needs it ──────────────────────
+// An account made from a name and an email has proven neither (the
+// server's contactUnproven), and the server refuses it a listing and a plan
+// (403 VERIFY_PHONE_FIRST). Asked here, once, with the reason; a code to the
+// email it signed up with does the same. "Skip for now" as on every step.
+
+export function verifyScreen(a) {
+  keyboardAware();
+  const ll = a.state.ll;
+  const email = (a.state.user || {}).email;
+  countOnce('verify_seen', (src, ad) => stepPing('verify_seen', src, ad));
+  const box = h('div');
+  const cta = h('div.lp-cta-in');
+  const err = h('p.b-err', { role: 'alert' });
+  let to = null; // the number, or 'email', the code went to
+
+  // The server's own words here, a 429's too: they say when to try again.
+  async function act(btn, busy, fn) {
+    err.textContent = '';
+    btn.busy(true, busy);
+    try { await fn(); } catch (ex) { err.textContent = ex.message || friendly(ex); } finally { btn.busy(false); }
+  }
+  const proven = (res) => {
+    a.state.user = { ...a.state.user, ...((res && res.user) || {}), contactUnproven: false };
+    ll.unproven = false;
+    countStep('verify_done');
+    a.go(landlordStep(a));
+  };
+  const send = (where) => (where === 'email' ? a.api.auth.sendEmailProof() : a.api.auth.sendPhoneProof(where));
+
+  function askWhere() {
+    const phone = field({ label: 'Mobile number', name: 'phone', type: 'tel', autocomplete: 'tel', inputmode: 'tel', hint: SMS_CONSENT, value: to && to !== 'email' ? prettyPhone(to) : '' });
+    const go = button('Text me a code', { key: 'verify-send', submit: true });
+    go.setAttribute('form', 'verify-form');
+    const submit = (e) => {
+      e.preventDefault();
+      const e164 = toE164US(phone.value);
+      phone.setError(e164 ? '' : 'Enter a US mobile number.');
+      if (!e164) return phone.input.focus();
+      act(go, 'Sending…', async () => { await send(e164); to = e164; askCode(); });
+    };
+    const byEmail = email ? button('Email me a code instead', { kind: 'sec', key: 'verify-email', onClick: () => act(byEmail, 'Sending…', async () => { await send('email'); to = 'email'; askCode(); }) }) : null;
+    clear(box).append(h('form.lp-form', { id: 'verify-form', noValidate: true, onSubmit: submit }, [phone.el]));
+    clear(cta).append(...[go, byEmail, skipSetup(a)].filter(Boolean));
+  }
+
+  function askCode() {
+    err.textContent = '';
+    const mail = to === 'email';
+    const code = field({ label: mail ? 'Code from the email' : `Code we texted ${prettyPhone(to)}`, name: 'code', inputmode: 'numeric', autocomplete: 'one-time-code', maxlength: 6 });
+    const go = button('Continue', { key: 'verify-check', submit: true });
+    go.setAttribute('form', 'verify-form');
+    const submit = (e) => {
+      e.preventDefault();
+      const typed = code.value.trim();
+      code.setError(/^\d{4,6}$/.test(typed) ? '' : 'Enter the code.');
+      if (!/^\d{4,6}$/.test(typed)) return code.input.focus();
+      act(go, 'Checking…', async () => proven(await (mail ? a.api.auth.checkEmailProof(typed) : a.api.auth.checkPhoneProof(to, typed))));
+    };
+    const again = h('button.b-link', { type: 'button', dataset: { key: 'verify-again' }, onClick: async () => {
+      err.textContent = '';
+      code.input.value = '';
+      code.setError('');
+      try { await send(to); a.toast('Sent another code.'); } catch (ex) { err.textContent = ex.message; }
+    } }, 'Send a new code');
+    clear(box).append(h('form.lp-form', { id: 'verify-form', noValidate: true, onSubmit: submit }, [
+      mail ? h('p.b-line', ['We emailed a code to ', h('b', email), '. Not there? Check your spam or junk folder.']) : null,
+      code.el,
+    ]), again, h('button.b-link', { type: 'button', dataset: { key: 'verify-change' }, onClick: () => { err.textContent = ''; askWhere(); } }, mail ? 'Use my cell instead' : 'Change my number'));
+    clear(cta).append(go, skipSetup(a));
+    setTimeout(() => code.input.focus(), 0);
+  }
+
+  askWhere();
+  return screen('verify', [
+    counter('verify'),
+    h('p.lp-in', [icon('check', 'lp-ic lp-ic-ok'), h('span', `${streetOf(ll.rental)} and its rent are saved.`)]),
+    h('h1.b-h1', 'Confirm your phone number.'),
+    h('p.b-sub', 'We text you a code, once, before you start a listing or a plan, so renters know it’s really you.'),
+    box,
+    err,
+  ], [cta]);
+}
+
+/** A step the server refused for want of a proven phone (an account proven nowhere, whatever the page thought): to the phone. */
+function needsPhone(a, ex) {
+  if (!ex || ex.code !== 'VERIFY_PHONE_FIRST') return false;
+  a.state.ll.unproven = true;
+  a.go('verify');
+  return true;
 }
 
 // ── Details (the listing the app keeps for the rental) ──────
@@ -759,6 +813,7 @@ export function detailsScreen(a) {
       }));
       a.go('payoff');
     } catch (ex) {
+      if (needsPhone(a, ex)) return;
       go.busy(false);
       err.textContent = friendly(ex);
     }
@@ -949,6 +1004,7 @@ export function checkoutScreen(a) {
       countStep('offer_started');
       answer(a, 'started');
     } catch (ex) {
+      if (needsPhone(a, ex)) return;
       go.busy(false);
       ready();
       err.textContent = friendly(ex);
@@ -1013,6 +1069,7 @@ export function doneScreen(a) {
       todo('Connect your bank', 'Where your rent goes'),
       todo('Turn on rent collection', later ? 'Start your free month there' : null),
     ]),
+    quickQuestions(),
     h('p.b-small', ['On a computer? Sign in at ', h('a', { href: '/get/?to=business&from=join-landlord' }, 'business.nohm.app'), '.']),
     h('p.b-small', ['Signed in as ', h('b', u.email || prettyPhone(u.phone) || ''), ' · ', h('button.b-inline', { type: 'button', onClick: () => a.signOut() }, 'Sign out')]),
   ], [

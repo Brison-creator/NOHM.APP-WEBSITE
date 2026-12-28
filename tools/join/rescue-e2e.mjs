@@ -97,7 +97,8 @@ async function untickedTap(page, button, name) {
 
 const signinTab = async (page) => { await page.click('[role=tab]:has-text("Sign in")'); await page.waitForSelector('[data-key=signin]'); };
 const fillAll = async (page, values) => { for (const [k, v] of Object.entries(values)) await page.fill(`#f-${k}`, v); };
-const LANDLORD = `/join/landlord/?${API}&qr=2-4&qp=zelle`;
+// The account form (email, a phone, Google): /join/landlord's while the server's quick sign-up is off, as these runs mock it.
+const LANDLORD = `/join/landlord/?${API}&at=account`;
 
 try {
   // ── 1. The box not ticked, on every form that has it ──
@@ -287,7 +288,7 @@ try {
     assert.equal(await seen(page, 'p.b-err:not(:empty)'), true);
     await fillAll(page, { code: '123456', firstName: 'Ray', lastName: 'Diaz' });
     await page.click('[data-key=verify]');
-    await page.waitForSelector('[data-ll-step=q-rentals]');
+    await page.waitForSelector('[data-ll-step=address]');
     await ctx.close();
   }
   {
@@ -448,7 +449,7 @@ try {
     assert.equal(await page.inputValue('#f-code'), '');
     await page.fill('#f-code', '123456');
     await page.click('[data-key=verify]');
-    await page.waitForSelector('text=2 quick questions');
+    await page.waitForSelector('[data-ll-step=address]');
     // Signed in, and the server restarts: the sign-in is kept, said plainly, and Try again goes on.
     const kept = () => page.evaluate(() => Boolean(localStorage.getItem('nohm.book.tokens')));
     for (const down of [(r) => r.abort(), (r) => r.fulfill({ status: 502, contentType: 'text/html', body: '<html><body>502 Bad Gateway</body></html>', headers: { 'Access-Control-Allow-Origin': '*' } })]) {
@@ -460,7 +461,7 @@ try {
       assert.equal(await kept(), true);
       await page.unroute('**/api/v1/auth/me', down);
       await page.click('[data-key=retry]');
-      await page.waitForSelector('text=2 quick questions');
+      await page.waitForSelector('[data-ll-step=address]');
     }
     // The sign-in itself refused: signed out, as before.
     await page.route('**/api/v1/auth/me', (r) => r.fulfill({ status: 401, json: { code: 'SESSION_EXPIRED', message: 'x' }, headers: { 'Access-Control-Allow-Origin': '*' } }));

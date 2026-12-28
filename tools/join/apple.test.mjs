@@ -23,7 +23,8 @@ test('Apple goes first on iPhone, iPad and Mac, in any browser there; nowhere el
   for (const ua of ['Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) Safari/604.1', 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0) [FBAN/FBIOS;FBAV/480.0]', 'Mozilla/5.0 (iPhone) Instagram 350.0.0', 'Mozilla/5.0 (iPad; CPU OS 18_1)', 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)']) assert.equal(isAppleDevice(ua), true, ua);
   for (const ua of ['Mozilla/5.0 (Linux; Android 14; SM-S918U) [FB_IAB/FB4A]', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)', '', undefined]) assert.equal(isAppleDevice(ua), false, ua);
   const account = read('nohm/account.js');
-  assert.match(account, /if \(isAppleDevice\(navigator\.userAgent\)\) body\.unshift\(row\);\n\s+else body\.splice\(1, 0, row\);/, 'first there, right after Google elsewhere');
+  assert.match(account, /if \(isAppleDevice\(navigator\.userAgent\) && !\(googleFirst && !googleBlocked\)\) body\.unshift\(row\);\n\s+else body\.splice\(1, 0, row\);/, 'first there, right after Google elsewhere');
+  assert.equal(account.match(/withApple\(social, \{ googleFirst: true \}\)/g).length, 1, 'Google first only on the landlord first screen (one tap; Apple still asks a new person for a phone)');
   assert.match(account, /if \(mode === 'signup' \|\| mode === 'signin'\) withApple\(body\);/, 'on both tabs');
 });
 

@@ -83,7 +83,7 @@ async function open(ua, { on = true, apple = '#apple=v1.handoff', finish, width 
   });
   return { ctx, page, calls, heads, signedUp: () => signedUp };
 }
-const ACCOUNT = '/join/landlord/?utm_source=facebook&utm_content=repair-call-direct&qr=2-4&qp=zelle';
+const ACCOUNT = '/join/landlord/?utm_source=facebook&utm_content=repair-call-direct&at=account';
 const shot = async (page, name) => { if (SHOTS) { await page.waitForTimeout(450); await page.screenshot({ path: path.join(SHOTS, `${name}.png`), fullPage: true }); } };
 /** What can be signed up with, top to bottom, as drawn. */
 const order = (page) => page.evaluate(() => [['apple', '[data-key=apple]'], ['google', '.fake-google, a.b-google-out'], ['phone', '[data-key=phone-signup]'], ['email', '#f-email']]
@@ -146,12 +146,12 @@ console.log('✓ Apple first on an iPhone and in Facebook’s browser there; rig
   const made = t.calls.find((c) => c.p === '/auth/apple/web/signup-with-phone').body;
   assert.equal(made.signupToken, 'signup-ticket');
   assert.equal(made.role, 'PROPERTY_MANAGER');
-  // Counted as Google's is: the ad and the two answers with the new account.
+  // Counted as Google's is: the ad with the new account.
   // The count is a keepalive request sent as the next screen draws: give the browser a moment to report it.
   for (let i = 0; i < 20 && !t.heads.some((u) => u.includes('signup=done')); i += 1) await t.page.waitForTimeout(100);
-  assert.ok(t.heads.some((u) => u.includes('signup=done&src=fb-landlords&qr=2-4&qp=zelle')), t.heads.join('\n'));
+  assert.ok(t.heads.some((u) => u.includes('signup=done&src=fb-landlords&utm_content=repair-call-direct&variant=first-screen')), t.heads.join('\n'));
   await t.ctx.close();
-  console.log('✓ A new landlord in Facebook’s browser: Apple and back, their phone, the rental step; the ad and answers counted');
+  console.log('✓ A new landlord in Facebook’s browser: Apple and back, their phone, the rental step; the ad counted');
 }
 {
   const t = await open(UA.iphone, { finish: { status: 'needs_signup', signupToken: 's', firstName: 'Pat', email: 'x@privaterelay.appleid.com' } });
