@@ -385,6 +385,92 @@ try {
     }
     console.log('✓ Google finds no account: said before one is made when signing in; one tap when signing up');
   }
+  // ── The server restarting, a number that has an account, and one that has none ──
+  {
+    const { ctx, page } = await open(`/join/landlord/?${API}&start=phone`, { human: true });
+    // The settings didn't load the first time: no box, and the server refuses the send for want of it.
+    let first = true;
+    await page.route('**/api/v1/config/web', (r) => {
+      if (first) { first = false; return r.fulfill({ status: 503, json: { statusCode: 503, message: 'Service Unavailable' }, headers: { 'Access-Control-Allow-Origin': '*' } }); }
+      return r.fallback();
+    });
+    await page.reload();
+    await page.fill('#f-phone', '512-555-0100');
+    assert.equal(await page.locator('.fake-ts').count(), 0);
+    await page.click('[data-key=quick-send]');
+    await page.waitForSelector('text=Please confirm you’re human');
+    await page.waitForSelector('.b-human .fake-ts'); // it came
+    assert.equal(await page.isVisible('.b-human .fake-ts'), true);
+    await shot(page, 'box-came-late');
+    // That number has an account: a code to it, never "your email and password".
+    await page.check('.b-human .fake-ts input');
+    await page.click('[data-key=quick-send]');
+    await page.waitForSelector('[data-key=text-to-sign-in]');
+    assert.match(await page.textContent('main'), /This number already has a NOHM account\./);
+    assert.doesNotMatch(await page.textContent('main'), /email and password/);
+    await shot(page, 'number-has-account');
+    await page.click('[data-key=text-to-sign-in]');
+    await page.waitForSelector('[data-key=phone]');
+    assert.equal(await page.inputValue('#f-phone'), '(512) 555-0100');
+    await page.waitForSelector('.b-human .fake-ts');
+    await page.check('.b-human .fake-ts input');
+    // None on this one: said, with the way to make one.
+    await page.fill('#f-phone', '512-555-0111');
+    await page.click('[data-key=phone]');
+    await page.waitForSelector('[data-key=no-account]');
+    assert.match(await page.textContent('main'), /There’s no NOHM account with this number yet\./);
+    await shot(page, 'number-has-no-account');
+    await page.click('[data-key=no-account]');
+    await page.waitForSelector('[data-key=quick-send]');
+    await ctx.close();
+  }
+  {
+    // Email sign-up with a number that has an account: the same way in.
+    const { ctx, page } = await open(LANDLORD);
+    await fillAll(page, { firstName: 'Ray', lastName: 'Diaz', email: 'ray@example.com', phone: '512-555-0177', password: 'longenough1' });
+    await page.route('**/auth/email-signup/send-otp', (r) => r.fulfill({ status: 409, json: { statusCode: 409, code: 'PHONE_HAS_ACCOUNT', message: 'x' }, headers: { 'Access-Control-Allow-Origin': '*' } }));
+    await page.click('[data-key=signup]');
+    await page.click('[data-key=text-to-sign-in]');
+    assert.equal(await page.inputValue('#f-phone'), '(512) 555-0177');
+    await ctx.close();
+  }
+  {
+    // Too many wrong codes, then a new one: the old refusal goes.
+    const { ctx, page } = await open(`/join/landlord/?${API}&start=phone`);
+    await page.fill('#f-phone', '501-555-0199');
+    await page.click('[data-key=quick-send]');
+    await fillAll(page, { code: '000000', firstName: 'Ray', lastName: 'Diaz' });
+    await page.click('[data-key=verify]');
+    await page.waitForSelector('#e-code:not(:empty)');
+    await page.click('text=Send a new code');
+    await page.waitForSelector('text=Sent another code.');
+    assert.equal(await page.textContent('#e-code'), '');
+    assert.equal(await page.inputValue('#f-code'), '');
+    await page.fill('#f-code', '123456');
+    await page.click('[data-key=verify]');
+    await page.waitForSelector('text=2 quick questions');
+    // Signed in, and the server restarts: the sign-in is kept, said plainly, and Try again goes on.
+    const kept = () => page.evaluate(() => Boolean(localStorage.getItem('nohm.book.tokens')));
+    for (const down of [(r) => r.abort(), (r) => r.fulfill({ status: 502, contentType: 'text/html', body: '<html><body>502 Bad Gateway</body></html>', headers: { 'Access-Control-Allow-Origin': '*' } })]) {
+      await page.route('**/api/v1/auth/me', down);
+      await page.reload();
+      await page.waitForSelector('[data-key=retry]');
+      assert.match(await page.textContent('main'), /NOHM is taking a moment\.\s*Everything you saved is kept\./);
+      assert.doesNotMatch(await page.textContent('main'), /502|html/i);
+      assert.equal(await kept(), true);
+      await page.unroute('**/api/v1/auth/me', down);
+      await page.click('[data-key=retry]');
+      await page.waitForSelector('text=2 quick questions');
+    }
+    // The sign-in itself refused: signed out, as before.
+    await page.route('**/api/v1/auth/me', (r) => r.fulfill({ status: 401, json: { code: 'SESSION_EXPIRED', message: 'x' }, headers: { 'Access-Control-Allow-Origin': '*' } }));
+    await page.route('**/api/v1/auth/refresh', (r) => r.fulfill({ status: 401, json: { code: 'SESSION_EXPIRED', message: 'x' }, headers: { 'Access-Control-Allow-Origin': '*' } }));
+    await page.reload();
+    await page.waitForSelector('#join[data-step]');
+    assert.equal(await kept(), false);
+    await ctx.close();
+    console.log('✓ The box when it came late; a number with an account (a code to it) and with none (make one); a new code clears the old refusal; a restart keeps the sign-in');
+  }
   console.log('all sign-in rescue runs passed');
 } finally {
   await browser.close();

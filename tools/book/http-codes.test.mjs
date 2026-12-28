@@ -6,7 +6,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createHttp, ApiError, shouldRefresh, isAccountStop } from '../../public/nohm/http.js';
+import { createHttp, ApiError, TOO_SLOW, TROUBLE, shouldRefresh, serverTrouble, isAccountStop } from '../../public/nohm/http.js';
 import { createSession } from '../../public/nohm/session.js';
 import { bookingErrorAction } from '../../public/book/lib/flow.js';
 
@@ -109,4 +109,49 @@ test('a booking error from a stopped account does nothing more: the signed-out s
   e.accountStop = true;
   assert.deepEqual(bookingErrorAction(e), { kind: 'stopped' });
   assert.deepEqual(bookingErrorAction(new ApiError(401, { code: 'SESSION_EXPIRED' })), { kind: 'sign_in' });
+});
+
+// ── A server that is down, restarting or slow ───────────────────────
+
+const page = (status, text) => ({ ok: status < 400, status, text: async () => text });
+
+test('the refresh can’t be asked (a restart, too many tries, offline): still signed in, and it says so', async () => {
+  for (const [name, answer, status] of [
+    ['503', () => json(503, { statusCode: 503, message: 'Service Unavailable' }), 503],
+    ['a gateway’s page', () => page(502, '<html><body>502 Bad Gateway</body></html>'), 502],
+    ['429', () => json(429, { statusCode: 429, message: 'ThrottlerException: Too Many Requests' }), 429],
+    ['offline', () => { throw new TypeError('Failed to fetch'); }, 0],
+  ]) {
+    const { http, session, hits } = rig({ '/auth/me': () => json(401, { code: 'SESSION_EXPIRED' }), '/auth/refresh': answer });
+    await assert.rejects(http.get('/auth/me'), (e) => e.status === status && serverTrouble(e), name);
+    assert.deepEqual(hits, ['/auth/me', '/auth/refresh'], name);
+    assert.equal(session.signedIn, true, name);
+  }
+});
+
+test('a refused refresh still signs out', async () => {
+  for (const status of [400, 401, 403]) {
+    const { http, session } = rig({ '/auth/me': () => json(401, {}), '/auth/refresh': () => json(status, { message: 'no' }) });
+    await assert.rejects(http.get('/auth/me'), (e) => e.status === 401 && !serverTrouble(e));
+    assert.equal(session.signedIn, false);
+  }
+});
+
+test('no server insides on the screen: plain words for a 5xx with none, the server’s own when it has them', async () => {
+  const said = async (r) => { const { http } = rig({ '/x': () => r }); return http.get('/x').then(() => null, (e) => e.message); };
+  assert.equal(await said(json(500, { statusCode: 500, message: 'Internal server error' })), TROUBLE);
+  assert.equal(await said(page(502, '<html><body><h1>502 Bad Gateway</h1></body></html>')), TROUBLE);
+  assert.equal(await said(page(504, 'Gateway Timeout')), TROUBLE);
+  assert.equal(await said(page(503, '')), TROUBLE);
+  assert.equal(await said(json(503, { message: 'We can’t send codes right now. Try again later.' })), 'We can’t send codes right now. Try again later.');
+  assert.equal(await said(json(400, { message: ['email must be an email'] })), 'email must be an email');
+});
+
+test('a server that never answers: an error after the wait, not "Sending…" for minutes', async () => {
+  let aborted = false;
+  const fetchImpl = (url, init) => new Promise(() => { init.signal.addEventListener('abort', () => { aborted = true; }); });
+  const session = createSession(memStore());
+  const http = createHttp({ baseUrl: 'https://api.test/api/v1', session, fetchImpl, waitMs: 20 });
+  await assert.rejects(http.post('/auth/phone-signup/send-otp', {}, { auth: false }), (e) => e.status === 0 && e.message === TOO_SLOW);
+  assert.equal(aborted, true);
 });

@@ -18,7 +18,7 @@
 // app, a phone field), the two questions right after the account.
 
 import { createSession } from '../nohm/session.js';
-import { createHttp } from '../nohm/http.js';
+import { createHttp, serverTrouble } from '../nohm/http.js';
 import { createApi, apiBaseFor } from '../nohm/api.js';
 import { createWebConfig } from '../nohm/web-config.js';
 import { createAppleSwitch, takeAppleReturn, finishApple } from '../nohm/apple.js';
@@ -297,7 +297,12 @@ function retryScreen() {
   const again = button('Try again', { key: 'retry' });
   again.addEventListener('click', async () => {
     again.busy(true, 'One moment…');
-    try { await a.reloadAccount(); } catch (ex) { again.busy(false); err.textContent = landlord.friendly(ex); }
+    try { await a.reloadAccount(); } catch (ex) {
+      // The sign-in itself ended meanwhile: to Sign in, not round again.
+      if (!a.session.signedIn && !ex.accountStop) { a.state.accountMode = 'signin'; a.go('account'); return; }
+      again.busy(false);
+      err.textContent = landlord.friendly(ex);
+    }
   });
   return h('section.b-screen', [h('h1.b-h1', 'NOHM is taking a moment.'), h('p.b-sub', 'Everything you saved is kept.'), err, h('div.b-foot', [again])]);
 }
@@ -331,7 +336,13 @@ async function boot() {
     if (MODE === 'pro') a.state.trades = (await api.trades()).filter((t) => t.isActive !== false);
     const signedIn = (back && (await finishApple(a, back))) || session.signedIn;
     if (signedIn) {
-      try { await loadAccount(); } catch { session.clear(); }
+      try { await loadAccount(); } catch (ex) {
+        // Only an answer about the person signs them out. A server that is
+        // down or restarting keeps the sign-in and says so, with Try again.
+        if (!serverTrouble(ex)) session.clear();
+        else if (MODE === 'landlord') a.state.loadError = ex;
+        else throw ex;
+      }
     }
   } catch (ex) {
     clear(root);
@@ -341,10 +352,12 @@ async function boot() {
   // A landlord not signed in starts on the questions (the first one not
   // answered in this tab); signed in, they are skipped. Back from Apple is
   // the account screen, where they left.
+  const waiting = Boolean(MODE === 'landlord' && a.state.loadError && !a.state.user);
   a.step = a.state.user ? firstStep() : MODE === 'landlord' ? landlord.entryStepNow() : 'account';
-  if (MODE === 'landlord' && !a.state.user) landlord.countFirstSeen();
+  if (waiting) a.step = 'retry';
+  else if (MODE === 'landlord' && !a.state.user) landlord.countFirstSeen();
   if (back && !a.state.user) a.step = 'account';
-  if (!back && !a.state.user && cameToSignIn(location.search)) {
+  if (!back && !a.state.user && !waiting && cameToSignIn(location.search)) {
     a.state.accountMode = 'signin';
     a.step = 'account';
   }

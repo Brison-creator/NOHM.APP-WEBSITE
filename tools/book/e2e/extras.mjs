@@ -135,12 +135,12 @@ for (const mode of ['fail', 'empty']) {
   await snap(page, 'phone-signup');
   assert.equal(await page.$('#f-password'), null, 'no password on phone sign-up');
   await consentUnderEveryPhone(page, 'phone sign-up');
-  // A phone that already has an account: the server's own words.
+  // A phone that already has an account: said, with a code to it as the way in.
   await page.fill('#f-firstName', 'Ava');
   await page.fill('#f-lastName', 'Ng');
   await page.fill('#f-phone', '(512) 555-0100');
   await page.click('[data-key=phone-signup-send]');
-  await page.waitForFunction(() => /already has an account/.test(document.querySelector('p.b-err').textContent));
+  await page.waitForFunction(() => /already has a NOHM account\..*Text me a code to sign in/.test(document.querySelector('p.b-err').textContent));
   await page.fill('#f-phone', '(512) 555-0123');
   await page.click('[data-key=phone-signup-send]');
   await page.waitForSelector('#f-code');

@@ -287,11 +287,14 @@ export function detailsAreSet(listing) {
  * The first step still to do, from what the server has (so a landlord who
  * left half way, or signed in on another phone, picks up where they are):
  * no rental → address; no rent → rent; no details → details; the offer
- * not answered here and no plan yet → offer; else done.
+ * not answered here and no plan yet → offer; else done. The app may set a
+ * rent with no start day, and the server won't start a listing without one:
+ * until a listing is open, that is still the rent step.
  */
 export function landlordStepFor({ rental, planned, listing, offerAnswered, planStarted } = {}) {
   if (!isConfirmed(rental)) return 'address';
-  if (!rentIsSet(planned || rental)) return 'rent';
+  const rent = planned || rental;
+  if (!rentIsSet(rent) || !(rent.startsOn || rent.plannedRentStartsOn || listing)) return 'rent';
   if (!detailsAreSet(listing)) return 'details';
   if (!offerAnswered && !planStarted) return 'offer';
   return 'done';
@@ -384,6 +387,14 @@ export function detailsInput({ beds, baths, sqft, description }) {
   else if (text.length > DESCRIPTION_MAX) errors.description = `Keep it under ${DESCRIPTION_MAX.toLocaleString('en-US')} characters.`;
   const ok = Object.keys(errors).length === 0;
   return { ok, errors, body: ok ? { beds: b, baths: ba, sqft: sq, description: text } : null };
+}
+
+/** The photos that didn't upload, and why, or null: [{ name, message }], as book/lib/photos.js uploadEach gives them. */
+export function photosFailedWords(failed) {
+  if (!failed || !failed.length) return null;
+  const why = [...new Set(failed.map((f) => String(f.message || '').trim().replace(/([^.!?])$/, '$1.')).filter(Boolean))].join(' ');
+  const what = failed.length === 1 ? `${failed[0].name || 'One photo'} didn’t upload.` : `${failed.length} photos didn’t upload.`;
+  return `${what} ${why ? `${why} ` : ''}Your details are saved; you can add photos in the app.`;
 }
 
 /** The listing the details step saves: its details plus the rent and the day it's available. */

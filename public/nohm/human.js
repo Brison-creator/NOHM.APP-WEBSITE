@@ -47,14 +47,9 @@ export function humanCheck(webConfig) {
   let needed = false;
   let missing = false;
   let told = null; // the form's message while it says to tick the box
-  const settled = () => {
-    host.classList.remove('bad');
-    if (told && told.textContent === TICK_FIRST) told.textContent = '';
-    told = null;
-  };
-  webConfig()
+  const load = () => webConfig()
     .then((cfg) => {
-      if (!cfg.turnstileSiteKey) return;
+      if (!cfg.turnstileSiteKey || needed) return;
       needed = true;
       host.hidden = false;
       return loadTurnstile().then((ts) => {
@@ -69,6 +64,12 @@ export function humanCheck(webConfig) {
       }).catch(() => { missing = true; });
     })
     .catch(() => {});
+  const settled = () => {
+    host.classList.remove('bad');
+    if (told && told.textContent === TICK_FIRST) told.textContent = '';
+    told = null;
+  };
+  load();
   return {
     el: host,
     needed: () => needed,
@@ -84,6 +85,10 @@ export function humanCheck(webConfig) {
     reset() {
       token = '';
       if (widget !== null && window.turnstile) window.turnstile.reset(widget);
+      // No box yet: the settings may not have loaded, and the server just
+      // refused the send for want of it. Asked again (an answer already in
+      // is not), so the box is there for the next try.
+      if (!needed) load();
     },
   };
 }

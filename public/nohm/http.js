@@ -23,16 +23,37 @@
 /** Said for the server's own "ThrottlerException: Too Many Requests" (its sign-in limits are counted over 15 minutes). */
 export const TOO_MANY = 'Too many tries from here. Wait about 15 minutes, then try again.';
 
+/** Said when the server is down or restarting and has no words of its own (never "Internal server error" or a gateway's page). */
+export const TROUBLE = 'NOHM didn’t answer just now. Try again in a moment.';
+const NO_WORDS = /^(internal server error|bad gateway|service unavailable|gateway time-?out)$/i;
+
+/** Said when nothing came back in time: a request without a limit leaves "Sending…" up for minutes. */
+export const TOO_SLOW = 'NOHM is taking too long to answer. Check your connection and try again.';
+const WAIT_MS = 30_000;
+/** Photos and documents go up slowly on a phone. */
+const WAIT_UPLOAD_MS = 300_000;
+
+const CANT_REACH = "Can't reach NOHM right now. Check your connection and try again.";
+
 export class ApiError extends Error {
   constructor(status, body, fallback) {
     const limited = status === 429 && !(body && typeof body.message === 'string' && !/^ThrottlerException/.test(body.message));
-    const message = (limited && TOO_MANY) || (body && typeof body.message === 'string' && body.message) || (Array.isArray(body && body.message) ? body.message.join(' ') : null) || fallback || `Request failed (${status})`;
+    const down = status >= 500 && !(body && typeof body.message === 'string' && !NO_WORDS.test(body.message.trim()));
+    const message = (limited && TOO_MANY) || (down && TROUBLE) || (body && typeof body.message === 'string' && body.message) || (Array.isArray(body && body.message) ? body.message.join(' ') : null) || fallback || `Request failed (${status})`;
     super(message);
     this.name = 'ApiError';
     this.status = status;
     this.code = (body && body.code) || null;
     this.body = body || null;
   }
+}
+
+/**
+ * The server couldn't be asked (offline, down, restarting, too many tries),
+ * which says nothing about the person: never a reason to sign them out.
+ */
+export function serverTrouble(ex) {
+  return Boolean(ex && !ex.accountStop && (ex.status === 0 || ex.status === 408 || ex.status === 429 || ex.status >= 500));
 }
 
 /** Whether a failed response should be answered with a token refresh. */
@@ -52,13 +73,37 @@ function parse(text) {
   try {
     return JSON.parse(text);
   } catch {
-    return { message: text };
+    // A gateway's own HTML page is not a message for anyone.
+    return /^\s*</.test(text) ? null : { message: text };
   }
 }
 
-export function createHttp({ baseUrl, session, fetchImpl = fetch, onAccountStop = () => {}, context = null }) {
+export function createHttp({ baseUrl, session, fetchImpl = fetch, onAccountStop = () => {}, context = null, waitMs = WAIT_MS, waitUploadMs = WAIT_UPLOAD_MS }) {
   const base = String(baseUrl).replace(/\/+$/, '');
   let refreshing = null;
+
+  /** The response and its whole text, or an ApiError 0: offline, or nothing back within `wait`. */
+  async function ask(path, init, wait = waitMs) {
+    const stopper = new AbortController();
+    let late = false;
+    let timer;
+    const limit = new Promise((_, reject) => {
+      timer = setTimeout(() => { late = true; stopper.abort(); reject(new Error('too slow')); }, wait);
+    });
+    try {
+      return await Promise.race([
+        (async () => {
+          const res = await fetchImpl(`${base}${path}`, { ...init, signal: stopper.signal });
+          return { res, text: await res.text() };
+        })(),
+        limit,
+      ]);
+    } catch {
+      throw new ApiError(0, null, late ? TOO_SLOW : CANT_REACH);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
 
   /** Signed out because of the account itself: say so, with the server's words. */
   function stop(status, body) {
@@ -69,28 +114,35 @@ export function createHttp({ baseUrl, session, fetchImpl = fetch, onAccountStop 
     return err;
   }
 
-  /** Resolves true (new tokens), false (signed out), or an ApiError for a stopped account. */
+  /**
+   * Resolves true (new tokens), false (signed out), or an ApiError: a stopped
+   * account, or a server that couldn't be asked. That one keeps the sign-in: a
+   * restart of the server must not sign everyone out.
+   */
   async function refresh() {
     if (!session.refreshToken) return false;
     if (!refreshing) {
       refreshing = (async () => {
-        let res;
+        let answer;
         try {
-          res = await fetchImpl(`${base}/auth/refresh`, {
+          answer = await ask('/auth/refresh', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ refreshToken: session.refreshToken }),
           });
-        } catch {
-          return false; // offline: keep the session; the call's own 401 surfaces
+        } catch (ex) {
+          return ex;
         }
+        const { res, text } = answer;
+        const body = parse(text);
         if (!res.ok) {
-          const body = parse(await res.text().catch(() => ''));
           if (res.status === 403 && isAccountStop(body)) return stop(403, body);
+          const err = new ApiError(res.status, body);
+          if (serverTrouble(err)) return err;
           session.clear();
           return false;
         }
-        session.setTokens(await res.json());
+        session.setTokens(body);
         return true;
       })().finally(() => {
         refreshing = null;
@@ -110,13 +162,8 @@ export function createHttp({ baseUrl, session, fetchImpl = fetch, onAccountStop 
       headers['Content-Type'] = 'application/json';
       payload = JSON.stringify(body);
     }
-    let res;
-    try {
-      res = await fetchImpl(`${base}${path}`, { method, headers, body: payload });
-    } catch (e) {
-      throw new ApiError(0, null, "Can't reach NOHM right now. Check your connection and try again.");
-    }
-    const data = parse(await res.text());
+    const { res, text } = await ask(path, { method, headers, body: payload }, form ? waitUploadMs : waitMs);
+    const data = parse(text);
     if (res.ok) return data;
     if (withToken && res.status === 401 && isAccountStop(data)) throw stop(401, data);
     if (withToken && retry && session.refreshToken && shouldRefresh(res.status, data)) {
