@@ -22,6 +22,7 @@ import { createHttp } from '../nohm/http.js';
 import { createApi, apiBaseFor } from '../nohm/api.js';
 import { createWebConfig } from '../nohm/web-config.js';
 import { createAppleSwitch, takeAppleReturn, finishApple } from '../nohm/apple.js';
+import { newToNohm, cameToSignIn } from '../nohm/social.js';
 import { h, clear, button } from '../nohm/dom.js';
 import { accountScreen, clearPending, signingUp, accountStoppedScreen } from '../nohm/account.js';
 import { proStepFor, proWalk, payLaterFrom } from './lib/pro-flow.js';
@@ -187,8 +188,7 @@ const a = {
     async google(idToken) {
       const res = await api.auth.googleSignin(idToken, ROLE);
       if (res.status === 'needs_signup') {
-        a.state.pendingGoogle = { idToken: res.idToken || idToken, firstName: res.firstName, email: res.email };
-        a.state.accountMode = 'google-phone';
+        newToNohm(a.state, 'google', { idToken: res.idToken || idToken, firstName: res.firstName, email: res.email });
         render();
         return;
       }
@@ -344,6 +344,10 @@ async function boot() {
   a.step = a.state.user ? firstStep() : MODE === 'landlord' ? landlord.entryStepNow() : 'account';
   if (MODE === 'landlord' && !a.state.user) landlord.countFirstSeen();
   if (back && !a.state.user) a.step = 'account';
+  if (!back && !a.state.user && cameToSignIn(location.search)) {
+    a.state.accountMode = 'signin';
+    a.step = 'account';
+  }
   render();
 }
 

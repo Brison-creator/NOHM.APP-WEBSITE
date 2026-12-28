@@ -16,6 +16,7 @@ import { STEPS, emptyDraft, restoreDraft, persistableDraft, nextStep, prevStep, 
 import { randomId, zoneShortName, browserTimeZone } from '../nohm/format.js';
 import { uploadEach } from './lib/photos.js';
 import { createAppleSwitch, takeAppleReturn, finishApple } from '../nohm/apple.js';
+import { newToNohm, cameToSignIn } from '../nohm/social.js';
 import { h, clear } from '../nohm/dom.js';
 import * as screens from './ui/screens.js';
 import { clearPending, accountStoppedScreen } from '../nohm/account.js';
@@ -171,8 +172,7 @@ const a = {
     async google(idToken) {
       const res = await api.auth.googleSignin(idToken);
       if (res.status === 'needs_signup') {
-        a.state.pendingGoogle = { idToken: res.idToken || idToken, firstName: res.firstName, email: res.email };
-        a.state.accountMode = 'google-phone';
+        newToNohm(a.state, 'google', { idToken: res.idToken || idToken, firstName: res.firstName, email: res.email });
         render();
         return;
       }
@@ -402,6 +402,7 @@ async function boot() {
   if ((back && (await finishApple(a, back))) || session.signedIn) {
     try { await loadAccount(); } catch { session.clear(); }
   }
+  if (!back && !a.state.user && cameToSignIn(location.search)) a.state.accountMode = 'signin';
   if (a.draft.trade && a.draft.trade.id && !a.state.trades.some((x) => x.id === a.draft.trade.id)) a.draft = emptyDraft();
   // A day or window that's now under 48 hours away can't be booked.
   if (a.draft.tier === 'STANDARD' && a.draft.day && a.problem('schedule')) a.setDraft({ day: null, window: null });

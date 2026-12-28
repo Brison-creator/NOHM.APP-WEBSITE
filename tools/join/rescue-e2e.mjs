@@ -6,7 +6,8 @@
 // The "I'm human" box not ticked, seen where the tap was, on every form that
 // has the box; the emailed sign-in code with its spam line and, after the
 // second request, the other ways in; the password message's way to a code;
-// and the email typo hint, which never stops a send.
+// and the email typo hint, which never stops a send. Then Google finding no
+// account: said first when signing in, one tap on when signing up.
 
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -331,6 +332,58 @@ try {
     assert.equal(await page.inputValue('#f-email'), 'pat@yahoo.com');
     await ctx.close();
     console.log('✓ "Did you mean …?": a tap fixes it, it never stops a send, and it is there on the code step');
+  }
+
+  // ── 5. Google finds no account ──
+  {
+    const google = { json: { status: 'needs_signup', firstName: 'Pat', email: 'pat@example.com' } };
+    const LINE = 'There’s no NOHM account with this Google email yet. If you signed up another way, go back and use that.';
+    const told = async (page) => {
+      await page.waitForSelector('[data-key=new-account]');
+      assert.equal(await page.locator('.b-sub').innerText(), LINE);
+      assert.equal(await page.locator('[data-key=gphone]').count(), 0, 'no new account started');
+    };
+    // Signing in, on each kind of page: told, and both ways on.
+    for (const [name, url] of [['landlord', LANDLORD], ['renter', `/join/renter/?${API}`], ['pro', `/join/?${API}`]]) {
+      const { ctx, page } = await open(url, { google });
+      await signinTab(page);
+      await page.click('.fake-google');
+      await told(page);
+      assert.match(await page.textContent('main'), /You picked pat@example\.com\./);
+      await shot(page, `google-none-${name}`);
+      await page.click('[data-key=have-account]');
+      await page.waitForSelector('[data-key=signin]');
+      // Beside "Email me a code" too; then on to a new account, asked for.
+      await page.click('[data-key=email-code]');
+      await page.waitForSelector('[data-key=email-code-send]');
+      await page.click('.fake-google');
+      await told(page);
+      await page.click('[data-key=new-account]');
+      await page.waitForSelector('text=Hi Pat, Google checked out.');
+      await ctx.close();
+    }
+    // Signing up: one tap, as before, from the form and from an ad's first screen.
+    for (const url of [LANDLORD, `/join/landlord/?${API}&start=phone&at=account`]) {
+      const { ctx, page } = await open(url, { google });
+      await page.click('.fake-google');
+      await page.waitForSelector('text=Hi Pat, Google checked out.');
+      assert.equal(await page.locator('[data-key=new-account]').count(), 0);
+      await ctx.close();
+    }
+    // Signing in inside Facebook's browser: Chrome opens on Sign in, and tells them there.
+    {
+      const { ctx, page } = await open(LANDLORD, { ua: `${ANDROID} [FB_IAB/FB4A;FBAV/490.0]` });
+      assert.doesNotMatch(await page.getAttribute('a.b-google-out', 'href'), /signin=1/);
+      await signinTab(page);
+      assert.match(await page.getAttribute('a.b-google-out', 'href'), /[?&]signin=1#Intent/);
+      await ctx.close();
+      const chrome = await open(`${LANDLORD}&signin=1`, { google });
+      await chrome.page.waitForSelector('[data-key=signin]');
+      await chrome.page.click('.fake-google');
+      await told(chrome.page);
+      await chrome.ctx.close();
+    }
+    console.log('✓ Google finds no account: said before one is made when signing in; one tap when signing up');
   }
   console.log('all sign-in rescue runs passed');
 } finally {
