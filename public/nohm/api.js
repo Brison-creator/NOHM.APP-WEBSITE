@@ -62,6 +62,8 @@ export function createApi(http, session, { signupRef } = {}) {
       // NOT the decoy (an unknown field is a 400), and only with the Terms ticked. An email typed in proves nothing:
       // until the phone or the email is proven, the server refuses a listing and a plan (403 VERIFY_PHONE_FIRST).
       landlordSignup: async ({ fullName, email }, human) => http.post('/auth/landlord-signup', { fullName, email, acceptedTerms: true, ...dev(), ...(human ? { humanToken: human } : {}), ...(await ref()) }, { auth: false }),
+      /** "Not ready? We get it.": one email with the link, and never another. */
+      landlordLink: (email, human, trap) => http.post('/waitlist/landlord/link', { email, ...(human ? { humanToken: human } : {}), ...(trap || {}) }, { auth: false }),
       googleLandlordSignup: async (idToken) => http.post('/auth/google/landlord-signup', { idToken, ...dev(), ...(await ref()) }, { auth: false }),
       /** Signed in: a code to a phone, then the number is the account's. A wrong code is a 400. */
       sendPhoneProof: (phoneNumber) => http.post('/auth/send-phone-otp', { phoneNumber }),

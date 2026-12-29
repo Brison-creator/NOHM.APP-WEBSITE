@@ -262,7 +262,7 @@ def marks_of(r):
         return {step} if v in QUESTION_STEPS[step][2] else set()
     if step == 'signup_started':
         return {'start_' + v} if v in SIGNUP_METHODS else set()
-    if step in ('first_seen', 'account_seen', 'look_seen', 'verify_seen', 'verify_done', 'setup_skipped', 'done'):
+    if step in ('first_seen', 'account_seen', 'look_seen', 'verify_seen', 'verify_done', 'setup_skipped', 'done', 'link_sent'):
         return {step}
     return {'signup'} if q.get('signup') == 'done' else set()
 
@@ -325,7 +325,7 @@ def signup_by_ad(by_visitor):
             'ad': ad, 'variant': variant, 'people': sum(1 for p, _ in units if p),
             'answered_1': n('q_rentals'), 'answered_2': n('q_pay'), 'account_step': sum(1 for p, m in units if reached(p, m)),
             'started': sum(1 for p, m in units if m & start_marks or p and 'signup' in m), 'started_by': starts,
-            'accounts': n('signup'), 'looked': n('look_seen'), 'asked_phone': n('verify_seen'), 'proved': n('verify_done'),
+            'accounts': n('signup'), 'looked': n('look_seen'), 'link': n('link_sent'), 'asked_phone': n('verify_seen'), 'proved': n('verify_done'),
             'skipped_setup': sum(1 for _, m in units if 'setup_skipped' in m and 'done' not in m),
             'finished_setup': n('done'),
             # Got to the account step on the page from before it counted
@@ -370,7 +370,7 @@ def by_ad_lines(rows):
                      f"reached the account step {x['account_step']}, {started}, accounts created {x['accounts']}, "
                      f"skipped setup {x['skipped_setup']}, finished setup {x['finished_setup']}")
         if x['variant'] == 'first-screen':
-            lines.append(f"      Saw the app first {x['looked']}, asked for their phone later {x['asked_phone']}, confirmed it {x['proved']}")
+            lines.append(f"      Saw the app first {x['looked']}, asked for the link by email {x['link']}, asked for their phone later {x['asked_phone']}, confirmed it {x['proved']}")
         s = x['stopped']
         lines.append('      Where they stopped: ' + (f"{s['step']} ({s['lost']} left there)" if s else 'no step lost anyone'))
     if any(x['variant'] for x in rows) and any(not x['variant'] for x in rows):

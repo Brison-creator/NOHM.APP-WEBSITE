@@ -126,8 +126,8 @@ try {
       await start(page);
       await page.waitForSelector(`${first}:visible`);
       await page.waitForSelector('[data-key=apple]:visible');
-      const at = await page.evaluate((q) => ['.lp-start-tag', '.lp-start h1', '.lp-start-what', '.lp-start-pic, .lp-chat', '.lp-start-look', '.lp-who', '.lp-start-free', q].map((s) => { const b = document.querySelector(s).getBoundingClientRect(); return [Math.round(b.top), Math.round(b.bottom)]; }), first);
-      for (let i = 1; i < at.length; i += 1) assert.ok(at[i][0] >= at[i - 1][1] - 1, `${w}x${h} ${search}: in order ${JSON.stringify(at)}`);
+      const at = await page.evaluate((q) => ['.lp-start-tag', '.lp-start h1', '.lp-start-what', '.lp-start-pic, .lp-chat', '.lp-start-look', '.lp-start-later', '.lp-who', '.lp-start-free', q].map((s) => { const b = document.querySelector(s).getBoundingClientRect(); return [Math.round(b.top), Math.round(b.bottom)]; }), first);
+      for (let i = 1; i < at.length; i += 1) assert.ok(i === 5 ? at[5][0] === at[4][0] : at[i][0] >= at[i - 1][1] - 1, `${w}x${h} ${search}: in order ${JSON.stringify(at)}`);
       assert.ok(at[at.length - 1][1] <= h, `${w}x${h} ${search}: the first button ends at ${at[at.length - 1][1]}`);
       await snap(page, `first-screen-${w}x${h}-${ua === FB_IPHONE || ua === FB_ANDROID ? 'facebook' : 'browser'}-${(/utm_content=([a-z0-9]+)/.exec(search) || [, 'plain'])[1]}`);
       await ctx.close();
@@ -199,6 +199,47 @@ try {
     assert.ok(!JSON.stringify(await log()).includes('zelle'), 'the answers are counted, never sent to the server');
     await ctx.close();
     console.log('✓ Name and email: every refusal said, a used email gets a code, the app seen and back with nothing lost, the account with no phone and no code, the rental next, the questions last, each step counted');
+  }
+
+  // ── "Not ready?": the link by email, once, and nothing else asked ──
+  {
+    await reset();
+    for (const [w, h, ua] of [[390, 664, FB_IPHONE], [320, 568, FB_ANDROID]]) {
+      const { ctx, page, heads } = await open('&utm_source=facebook&utm_content=founder-ask-direct', { w, h, ua });
+      await start(page);
+      assert.match(await page.locator('.lp-link').innerText(), /^Not ready\? We get it\.\s+We’ll email you the link so you can find your way back to NOHM\. One email, that’s it\.\s+Send me the link$/);
+      if (w === 390) await snap(page, 'not-ready-top');
+      await page.click('[data-key=not-ready]');
+      await page.waitForSelector('#f-linkEmail');
+      assert.equal(await page.evaluate(() => document.activeElement.id), 'f-linkEmail', 'ready to type');
+      await page.waitForTimeout(500);
+      const at = await page.locator('.lp-link').boundingBox();
+      assert.ok(at.y >= 0 && at.y < h - 120, `on screen: ${at.y}`);
+      await snap(page, `not-ready-open-${w}`);
+      await page.click('[data-key=link-send]');
+      assert.equal(await page.locator('#e-linkEmail').innerText(), 'A real email address');
+      await page.fill('#f-linkEmail', 'a@mailinator.com');
+      await page.click('[data-key=link-send]');
+      await page.waitForFunction(() => /Throwaway/.test(document.querySelector('#e-linkEmail').textContent));
+      await page.fill('#f-linkEmail', 'down@example.com');
+      await page.waitForTimeout(100);
+      await page.click('[data-key=link-send]');
+      await page.waitForFunction(() => /It didn’t send\. Try again/.test(document.querySelector('.lp-link').textContent));
+      assert.ok(!heads.some((q) => q.includes('link_sent')), 'not counted until it goes');
+      await page.fill('#f-linkEmail', ' Pat@Example.com ');
+      await page.waitForTimeout(100);
+      await page.click('[data-key=link-send]');
+      await page.waitForSelector('.lp-link [role=status]');
+      assert.match(await page.locator('.lp-link').innerText(), /^Sent\. Check your email\.\s+No rush\. You’ll know your way back to NOHM\.$/);
+      await snap(page, `not-ready-sent-${w}`);
+      assert.deepEqual((await bodies('/waitlist/landlord/link')).pop(), { email: 'pat@example.com' }, 'the address and nothing else');
+      await page.waitForTimeout(100);
+      assert.deepEqual(heads.filter((q) => q.includes('link_sent')), ['?step=link_sent&src=fb-landlords&utm_content=founder-ask-direct&variant=first-screen']);
+      assert.ok(!heads.some((q) => q.includes('signup_started')), 'not a sign-up');
+      assert.ok(await page.isVisible('[data-key=start-create]'), 'the sign-up is still there');
+      await ctx.close();
+    }
+    console.log('✓ Not ready: the link by email from either end of the screen, every refusal said, the address and nothing else sent, counted once');
   }
 
   // ── Google: signing up needs no phone; a server without the route asks for one ──

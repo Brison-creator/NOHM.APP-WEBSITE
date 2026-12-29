@@ -185,16 +185,16 @@ assert '    aaa-direct [ad-start: one screen, phone first]: people 5, answered q
 assert '    aaa-direct [questions-first]: people 2' in text2 and '    aaa-direct: people 1' in text2 and 'No start named: ' in text2 and 'No start named' not in text
 # The one first screen for everybody (2026-12-28): Apple counted too, "See the app first", the phone asked later; a robot's taps are nobody's answers.
 rows3 = (named('h1', A, 'first-screen', one + ['step=look_seen', 'step=signup_started&v=apple', 'signup=done', 'step=rental_added', 'step=verify_seen', 'step=verify_done', 'step=done', 'step=q_rentals&v=1'])
-    + named('h2', A, 'first-screen', one + ['step=signup_started&v=email', 'signup=done', 'step=verify_seen', 'step=setup_skipped']) + named('h3', A, 'first-screen', one) + named('h4', A, 'first-screen', one) + named('h5', A, 'first-screen', one)
+    + named('h2', A, 'first-screen', one + ['step=signup_started&v=email', 'signup=done', 'step=verify_seen', 'step=setup_skipped']) + named('h3', A, 'first-screen', one + ['step=link_sent']) + named('h4', A, 'first-screen', one) + named('h5', A, 'first-screen', one)
     + [hit('z', '15:08:00', 'step=q_rentals&v=5-10&variant=first-screen', ua='HeadlessChrome')])
 rep3 = r.build(rows3)
 new = rep3['signup_by_ad'][0]
 assert (new['ad'], new['variant']) == (A, 'first-screen') and [new[k] for k in keys] == [5, 1, 0, 5, 2, 2, 1, 1], new
-assert new['started_by'] == {'phone': 0, 'google': 0, 'apple': 1, 'email': 1} and (new['looked'], new['asked_phone'], new['proved']) == (1, 2, 1), new
+assert new['started_by'] == {'phone': 0, 'google': 0, 'apple': 1, 'email': 1} and (new['looked'], new['link'], new['asked_phone'], new['proved']) == (1, 1, 2, 1), new
 assert new['stopped'] == {'step': 'the first screen, before starting a sign-up', 'lost': 3}, new
 assert rep3['signup_answers']['q_rentals'] == {'1': 1} and rep3['answers']['q_rentals'] == {} and (rep3['setup']['verify_seen'], rep3['setup']['verify_done']) == (2, 1)
 text3 = r.summarize(rep3, 'x')
-assert 'aaa-direct [first-screen: what NOHM is, Google, Apple or a name and email]: people 5' in text3 and 'started a sign-up 2 (Apple 1, email 1)' in text3 and 'Saw the app first 1, asked for their phone later 2, confirmed it 1' in text3, text3
+assert 'aaa-direct [first-screen: what NOHM is, Google, Apple or a name and email]: people 5' in text3 and 'started a sign-up 2 (Apple 1, email 1)' in text3 and 'Saw the app first 1, asked for the link by email 1, asked for their phone later 2, confirmed it 1' in text3, text3
 out2 = json.dumps(r.as_json(rep2, 'x'))
 assert '"variant": "ad-start"' in out2 and 'e1' not in out2 and 'iPhone' not in out2
 for private in ('a1', 'b9', 'example.com', 'iPhone'):

@@ -39,8 +39,8 @@ const adPart = (ad) => (ad ? `&utm_content=${encodeURIComponent(ad)}` : '');
  */
 export const COUNTED_STEPS = ['rental_added', 'rent_set', 'verify_seen', 'verify_done', 'details_set', 'offer_seen', 'offer_started', 'done'];
 
-/** Counted too: the first screen shown to someone not signed in, the sign-up on it, "See the app first", and "Skip for now" on the setup. */
-export const OTHER_COUNTED_STEPS = ['first_seen', 'account_seen', 'look_seen', 'setup_skipped'];
+/** Counted too: the first screen shown to someone not signed in, the sign-up on it, "See the app first", "Skip for now" on the setup, and the link sent to someone not ready. */
+export const OTHER_COUNTED_STEPS = ['first_seen', 'account_seen', 'look_seen', 'setup_skipped', 'link_sent'];
 
 /** Every count's `variant`: which first screen the page had (tools/ads/report.py VARIANTS; 'ad-start' and 'questions-first' were the two before it). */
 export const VARIANT = 'first-screen';

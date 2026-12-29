@@ -186,6 +186,7 @@ const BODIES = {
   'POST /auth/phone-signup/send-otp': { required: ['phone', 'role'] },
   'POST /auth/phone-signup/verify-otp': { required: ['phone', 'code', 'firstName', 'lastName', 'role', ...DEVICE], optional: ['email'] },
   'POST /auth/landlord-signup': { required: ['fullName', 'email', 'acceptedTerms', ...DEVICE], optional: ['ref'] },
+  'POST /waitlist/landlord/link': { required: ['email'] },
   'POST /auth/google/landlord-signup': { required: ['idToken', ...DEVICE], optional: ['acceptedTerms', 'ref'] },
   'POST /auth/send-phone-otp': { required: ['phoneNumber'] },
   'POST /auth/verify-phone-otp': { required: ['phoneNumber', 'code'] },
@@ -212,7 +213,7 @@ function bodyProblem(method, p, body) {
 // doesn't judge `ms` (a headless run fills a form faster than a person).
 // Legacy mode takes it too, though the old server would refuse it: the
 // site ships only after the server takes formTrap (docs/spam-protection.md).
-const FORM_TRAP_ROUTES = /^\/auth\/(email-signup|phone-signup|social-signup|login)\/send-otp$|^\/auth\/login\/email-password$|^\/recruit\/interest$/;
+const FORM_TRAP_ROUTES = /^\/auth\/(email-signup|phone-signup|social-signup|login)\/send-otp$|^\/auth\/login\/email-password$|^\/recruit\/interest$|^\/waitlist\/landlord\/link$/;
 const TRY_AGAIN = 'That didn’t go through. Wait a moment, then try again.';
 function formTrapProblem(method, p, body) {
   if (!body || body._contentType || !Object.prototype.hasOwnProperty.call(body, 'formTrap')) return null;
@@ -241,7 +242,7 @@ function api(method, url, body, req) {
   if (trapped) return trapped;
   // common/human-check runs before validation: it takes the token off the
   // body, and with the box on a code is sent only with a passed check.
-  if (/^\/auth\/(email-signup|phone-signup|social-signup|login)\/send-otp$|^\/auth\/login\/email-password$|^\/auth\/landlord-signup$/.test(p) && body && !body._contentType) {
+  if (/^\/auth\/(email-signup|phone-signup|social-signup|login)\/send-otp$|^\/auth\/login\/email-password$|^\/auth\/landlord-signup$|^\/waitlist\/landlord\/link$/.test(p) && body && !body._contentType) {
     const token = body.humanToken;
     delete body.humanToken;
     if (world.webConfig === 'human' && token !== 'tok-human') return [403, { code: 'HUMAN_CHECK', message: 'Please confirm you’re human, then try again.' }];
@@ -257,6 +258,12 @@ function api(method, url, body, req) {
   if (bad) return [400, { message: [bad] }];
   const needAuth = () => (auth === 'Bearer acc-1' ? null : json);
   if (p === '/trades' && method === 'GET') return [200, TRADES];
+  // "Not ready? We get it." (waitlist/link): always ok, but for a throwaway address.
+  if (p === '/waitlist/landlord/link' && method === 'POST') {
+    if (THROWAWAY.test(body.email)) return [400, { code: 'BAD_EMAIL', message: BAD_EMAIL }];
+    if (body.email === 'down@example.com') return [500, { message: 'Internal server error' }];
+    return [200, { ok: true }];
+  }
   if (p === '/recruit/interest' && method === 'POST') {
     if (!/^\+1[2-9]\d{2}[2-9]\d{6}$/.test(body.phone)) return [400, { code: 'BAD_PHONE', message: 'Enter a 10-digit US mobile number.' }];
     if (!TRADES.some((t) => t.id === body.tradeId)) return [400, { code: 'BAD_TRADE', message: 'Choose your trade.' }];

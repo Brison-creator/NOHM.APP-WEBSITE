@@ -13,6 +13,7 @@
 // ever inserted as HTML (the h() helper only makes elements and text).
 
 import { h, clear, button, field } from '../../nohm/dom.js';
+import { linkBox, openLinkBox } from './link-box.js';
 import { prettyPhone, toE164US } from '../../nohm/format.js';
 import { SMS_CONSENT } from '../../nohm/account.js';
 import { trustMarks } from '../../nohm/trust.js';
@@ -179,12 +180,16 @@ export function firstScreen(a) {
         h('img', { loading: 'eager', width: 660, height: 1434, alt: HOME_ALT, src: '/img/app/landlord-dashboard-660.jpg' }),
       ])]),
       h('button.b-inline.lp-start-look', { type: 'button', dataset: { key: 'see-app' }, onClick: () => { try { history.pushState({ look: true }, ''); } catch { /* the page's own button still goes back */ } a.go('look'); } }, ['See the app first', icon('next', 'lp-tile-go')]),
+      h('button.b-inline.lp-start-look.lp-start-later', { type: 'button', dataset: { key: 'not-ready' }, onClick: openLinkBox }, ['Not ready?', icon('next', 'lp-tile-go')]),
       whoMadeIt(),
       h('p.lp-start-free', 'Free to sign up, no card.'),
       h('p.lp-start-note', priceNote(a)),
     ]),
-    // The ad's own small print, under the ways to sign up.
-    fine: () => (ad().note ? h('div.lp-start-fine', [h('p.lp-start-note', { dataset: { key: 'ad-note' } }, ad().note)]) : null),
+    // The ad's own small print, under the ways to sign up; then the link by email for someone not ready.
+    fine: () => h('div', [
+      ad().note ? h('div.lp-start-fine', [h('p.lp-start-note', { dataset: { key: 'ad-note' } }, ad().note)]) : null,
+      linkBox(a, () => countOnce('link_sent', (src, tag) => stepPing('link_sent', src, tag))),
+    ]),
   };
 }
 

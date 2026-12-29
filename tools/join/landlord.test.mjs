@@ -254,6 +254,7 @@ test('the cell: the phone sign-up’s own request, box, decoy and consent; and t
   assert.deepEqual(SIGNUP_METHODS, ['phone', 'google', 'apple', 'email']);
   assert.equal(stepPing('first_seen', 'web', ''), '/join/landlord/?step=first_seen&src=web');
   assert.equal(stepPing('look_seen', 'web', ''), '/join/landlord/?step=look_seen&src=web');
+  assert.equal(stepPing('link_sent', 'web', ''), '/join/landlord/?step=link_sent&src=web');
 });
 
 test('the phone, asked just before the server needs it: why, the texting consent, the email instead, and a way to put it off', () => {

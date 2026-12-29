@@ -299,3 +299,13 @@ body[data-join="landlord"] .b-tab { height: 44px; }
 .b-pledge-date { margin: 12px 0 0; font-size: 15px; color: #171a20; }
 /* The setup skipped: back into it, under the done screen's first line. */
 .lp-body > .b-btn { margin-top: 18px; }
+
+/* "Not ready? We get it.": the link by email, under the sign-up (ui/link-box.js). */
+.lp-start .lp-start-later { margin-left: 18px; }
+.lp-link { margin: 22px 0 6px; padding: 18px 16px; border-radius: 12px; background: #f4f5f7; text-align: center; }
+.lp-link h2 { margin: 0 0 4px; font: var(--weight-heading) 19px/1.25 var(--font-display); color: #171a20; }
+.lp-link p { margin: 0 0 14px; font-size: 14.5px; line-height: 1.4; color: #393c41; text-wrap: balance; }
+.lp-link [role=status] p { margin: 0; }
+.lp-link .b-form { text-align: left; }
+.lp-link .b-form p.b-err { margin: 0; text-align: left; }
+.lp-link .b-form p.b-err:empty { display: none; }
