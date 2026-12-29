@@ -1,0 +1,15 @@
+/* /code: the emailed code and one button to copy it. */
+*, *::before, *::after { box-sizing: border-box; }
+html, body { margin: 0; background: #fff; }
+body { font-family: var(--font-text); color: #393c41; font-size: 16px; line-height: 1.5; -webkit-font-smoothing: antialiased; }
+[hidden] { display: none !important; }
+.code { max-width: 420px; margin: 0 auto; padding: 48px 24px 64px; text-align: center; }
+h1 { margin: 0 0 20px; color: #171a20; font-size: 26px; line-height: 1.2; font-family: var(--font-display); font-weight: var(--weight-heading); }
+.digits { margin: 0 0 24px; color: #171a20; font: 600 44px/1.2 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; letter-spacing: .12em; padding-left: .12em; -webkit-user-select: all; user-select: all; }
+.copy, .open { display: block; width: 100%; min-height: 56px; border-radius: 4px; font: inherit; font-size: 18px; font-weight: 600; }
+.copy { border: 0; background: #171a20; color: #fff; cursor: pointer; }
+.copy.done { background: #1b7f3b; }
+.said { margin: 16px 0 0; min-height: 3em; }
+.open { margin: 8px 0 0; padding: 14px; border: 1px solid #171a20; color: #171a20; text-decoration: none; }
+.never { margin: 32px 0 0; color: #5c5e62; font-size: 14px; }
+:is(.copy, .open):focus-visible { outline: 3px solid #356ca3; outline-offset: 2px; }

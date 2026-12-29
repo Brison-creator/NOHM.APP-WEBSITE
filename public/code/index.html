@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#ffffff" />
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="referrer" content="no-referrer" />
+  <link rel="icon" href="/favicon.ico?v=2" sizes="48x48" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+  <title>Copy your code | NOHM</title>
+  <link rel="stylesheet" href="/type.css" />
+  <link rel="stylesheet" href="/bar.css" />
+  <link rel="stylesheet" href="/code/code.css" />
+</head>
+<body>
+  <header class="bar"><a href="/">NOHM</a></header>
+  <!-- "Copy code" in every NOHM code email comes here (owner, 2026-12-29: "The
+       code needs a copy code button"): mail apps let an email run nothing. The
+       code is after the # in the address, which a browser never sends to a
+       server. No analytics or anything else from outside on this page, ever. -->
+  <main class="code">
+    <h1>Your NOHM code</h1>
+    <p class="digits" id="digits" hidden></p>
+    <button type="button" class="copy" id="copy" hidden>Copy code</button>
+    <p class="said" id="said" role="status">Open this page with the Copy code button in your email.</p>
+    <a class="open" id="open" href="nohm://open" hidden>Open the NOHM app</a>
+    <p class="never">NOHM will never call or text you to ask for this code.</p>
+  </main>
+  <script type="module" src="/code/page.js"></script>
+</body>
+</html>
