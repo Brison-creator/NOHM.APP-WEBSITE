@@ -80,10 +80,13 @@ test('no count of steps before the account; after it, the rental’s own optiona
   assert.equal(countWords(stepCount('checkout')), 'Set up your rental (optional): step 4 of 4');
   assert.equal(stepCount('account'), null);
   const ui = read('join/ui/landlord-screens.js');
-  // Optional means optional: the address, the rent, the phone and the details can each be skipped,
+  // Optional means optional: the address, the rent, the unproven phone and the details can each be skipped,
   // and a setup that was skipped is never counted as reaching the end.
   assert.equal(ui.split('[go, skipSetup(a)]').length - 1, 3);
-  assert.equal(ui.split('skipSetup(a)').length - 1, 6, 'and on both of the phone’s screens');
+  assert.equal(ui.split('skipSetup(a)').length - 1, 5, 'and on the unproven phone’s screens');
+  const cell = slice(ui, 'export function cellScreen(', '/**');
+  assert.doesNotMatch(cell, /skip|email:/, 'the cell of an account with none: no way past it');
+  assert.match(cell, /'What’s your cell number\?'.*'So we can reach you fast about your rentals\.'/s);
   assert.match(ui, /if \(!skipped && !a\.state\.doneCounted\) \{ a\.state\.doneCounted = true; countStep\('done'\); \}/);
 });
 
@@ -262,7 +265,8 @@ test('the phone, asked just before the server needs it: why, the texting consent
   assert.match(v, /'We text you a code, once, before you start a listing or a plan, so renters know it’s really you\.'/);
   assert.match(v, /hint: SMS_CONSENT/);
   assert.match(v, /'Email me a code instead'/);
-  assert.equal(v.split('skipSetup(a)').length - 1, 2);
+  assert.match(v, /skip: \(\) => skipSetup\(a\)/);
+  assert.equal(v.split('skip()').length - 1, 2, 'on both of its screens');
   // Whatever the page thought, a refusal for want of a phone leads to it.
   const ui = read('join/ui/landlord-screens.js');
   assert.equal(ui.split('if (needsPhone(a, ex)) return;').length - 1, 2, 'the details and the plan');

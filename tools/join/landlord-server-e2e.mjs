@@ -130,6 +130,18 @@ try {
   await snap(page, 'first-screen');
   await page.click('[data-key=start-create]');
 
+  // ── 1b. Their cell: an account with no phone is asked for it before the rental, with no skip ──
+  await page.waitForSelector('[data-ll-step=cell]');
+  const unproven = await page.evaluate(() => JSON.parse(localStorage.getItem('nohm.book.tokens')).accessToken);
+  assert.equal((await app(unproven, 'GET', '/auth/me')).data.user.phone, null);
+  await snap(page, 'cell');
+  await page.fill('#f-phone', phone);
+  let at = logSize();
+  await page.click('[data-key=verify-send]');
+  await page.waitForSelector('#f-code');
+  await page.fill('#f-code', await codeAfter(at, last4));
+  await page.click('[data-key=verify-check]');
+
   // ── 2. The address → the rental, as the app adds one ──
   await page.waitForSelector('[data-ll-step=address]');
   await snap(page, 'address');
@@ -148,20 +160,6 @@ try {
   await page.selectOption('#f-due', '1');
   await page.fill('#f-start', '2027-01-01');
   await page.click('[data-key=save-rent]');
-
-  // ── 3b. The phone: the server refuses this account a listing without it ──
-  await page.waitForSelector('[data-ll-step=verify]');
-  const unproven = await page.evaluate(() => JSON.parse(localStorage.getItem('nohm.book.tokens')).accessToken);
-  const rentalId = (await app(unproven, 'GET', '/properties')).data.properties[0].id;
-  const refused = await app(unproven, 'POST', `/rentals/listings/property/${rentalId}`, { rentCents: 145000, availableOn: '2027-01-01' });
-  assert.deepEqual([refused.status, refused.data.code], [403, 'VERIFY_PHONE_FIRST'], 'the reason the page asks here');
-  await snap(page, 'phone');
-  await page.fill('#f-phone', phone);
-  let at = logSize();
-  await page.click('[data-key=verify-send]');
-  await page.waitForSelector('#f-code');
-  await page.fill('#f-code', await codeAfter(at, last4));
-  await page.click('[data-key=verify-check]');
 
   // ── 4. Details (required) ──
   await page.waitForSelector('[data-ll-step=details]');
@@ -311,7 +309,7 @@ try {
 
   // ── The counts the ad report reads (no one named) ──
   const steps = heads.filter((x) => x.includes('step=')).map((x) => new URLSearchParams(x.split('?')[1]).get('step'));
-  for (const s of ['rental_added', 'rent_set', 'verify_seen', 'verify_done', 'details_set', 'offer_seen', 'done']) assert.ok(steps.includes(s), `counted: ${s}`);
+  for (const s of ['cell_seen', 'cell_done', 'rental_added', 'rent_set', 'details_set', 'offer_seen', 'done']) assert.ok(steps.includes(s), `counted: ${s}`);
   assert.ok(heads.every((x) => !/Jordan|Avery|Oak|1450|479555/.test(x)), 'the counts carry no name, address, amount or phone');
   console.log(`✓ Counted (HEAD /join/landlord/?step=…): ${[...new Set(steps)].join(', ')}`);
   console.log('landlord web setup against a real local server: all passed');

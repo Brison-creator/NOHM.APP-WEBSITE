@@ -46,7 +46,7 @@ const FAKE_GIS = `window.google = { accounts: { id: { initialize: function () {}
 const browser = await chromium.launch();
 
 /** A phone with its own mocked server: `apple` what Apple's callback sends back, `finish` the server's answer. */
-async function open(ua, { on = true, apple = '#apple=v1.handoff', finish, width = 390 } = {}) {
+async function open(ua, { on = true, apple = '#apple=v1.handoff', finish, width = 390, noPhone = false } = {}) {
   const ctx = await browser.newContext({ viewport: { width, height: 844 }, deviceScaleFactor: 2, isMobile: ua !== UA.windows, hasTouch: true, userAgent: ua });
   const page = await ctx.newPage();
   const calls = [];
@@ -63,7 +63,7 @@ async function open(ua, { on = true, apple = '#apple=v1.handoff', finish, width 
     let body = null;
     try { body = req.postDataJSON(); } catch { /* none */ }
     calls.push({ p, body });
-    const user = { id: 'u1', firstName: 'Pat', role: 'PROPERTY_MANAGER', caps: ['PROPERTY_MANAGER'] };
+    const user = { id: 'u1', firstName: 'Pat', role: 'PROPERTY_MANAGER', caps: ['PROPERTY_MANAGER'], phone: noPhone ? null : '+14795550123' };
     const answers = {
       '/config/web': { stripePublishableKey: null, googleClientId: 'x.apps.googleusercontent.com', turnstileSiteKey: null },
       '/config/features': { webAppleSignIn: on },
@@ -141,7 +141,7 @@ console.log('✓ Apple first on an iPhone and in Facebook’s browser there; rig
   await t.page.click('[data-key=gphone]');
   await t.page.fill('#f-code', '123456');
   await t.page.click('[data-key=verify]');
-  await t.page.waitForSelector('main:has-text("Add your rental")');
+  await t.page.waitForSelector('[data-ll-step=address]'); // the phone just given is on the account: not asked again
   assert.ok(t.signedUp());
   const made = t.calls.find((c) => c.p === '/auth/apple/web/signup-with-phone').body;
   assert.equal(made.signupToken, 'signup-ticket');
@@ -171,10 +171,16 @@ console.log('✓ Apple first on an iPhone and in Facebook’s browser there; rig
   const t = await open(UA.iphone, { finish: { status: 'authenticated', accessToken: 'A', refreshToken: 'R' } });
   await t.page.goto(BASE + ACCOUNT);
   await t.page.click('[data-key=apple]');
-  await t.page.waitForSelector('main:has-text("Add your rental")');
+  await t.page.waitForSelector('[data-ll-step=address]');
   assert.equal(t.heads.filter((u) => u.includes('signup=done')).length, 0, 'not counted as new');
   await t.ctx.close();
-  console.log('✓ An existing account: signed in and on to where they were');
+  // One with no phone: their cell first.
+  const none = await open(UA.iphone, { noPhone: true, finish: { status: 'authenticated', accessToken: 'A', refreshToken: 'R' } });
+  await none.page.goto(BASE + ACCOUNT);
+  await none.page.click('[data-key=apple]');
+  await none.page.waitForSelector('[data-ll-step=cell]');
+  await none.ctx.close();
+  console.log('✓ An existing account: signed in and on to where they were; with no phone, their cell first');
 }
 {
   const t = await open(UA.iphone, { apple: '#apple_error=cancelled' });

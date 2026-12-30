@@ -89,7 +89,7 @@ function mockServer(opts = {}) {
     if (f) { if (f.once) delete w.fail[`${method} ${p.replace(/r-104/g, ':id')}`]; return no(f.status, f.message || 'Internal server error'); }
     if (p === '/config/web') return ok({ stripePublishableKey: opts.noStripe ? null : 'pk_test_webplay', googleClientId: 'x.apps.googleusercontent.com', turnstileSiteKey: null, publicRentalsSearch: false, signupRef: false });
     if (p === '/config/features') return ok({ webAppleSignIn: true, landlordQuickSignup: true });
-    if (p === '/auth/landlord-signup') { w.user = { id: 'u-jordan', firstName: 'Jordan', lastName: 'Avery', phone: null, email: body.email, role: 'PROPERTY_MANAGER', caps: ['PROPERTY_MANAGER'], contactUnproven: true }; return ok({ accessToken: 'acc-1', refreshToken: 'ref-1', user: w.user }); }
+    if (p === '/auth/landlord-signup') { w.user = { id: 'u-jordan', firstName: 'Jordan', lastName: 'Avery', phone: opts.phoneOnFile || null, email: body.email, role: 'PROPERTY_MANAGER', caps: ['PROPERTY_MANAGER'], contactUnproven: true }; return ok({ accessToken: 'acc-1', refreshToken: 'ref-1', user: w.user }); }
     if (p === '/auth/send-phone-otp' || p === '/users/me/email/send-code') return ok({ success: true });
     if (p === '/auth/verify-phone-otp' || p === '/users/me/email/verify') { if (body.code !== '123456') return no(400, 'That code is wrong or has expired. Send a new one.', 'CODE_INVALID'); w.user = { ...w.user, phone: body.phoneNumber || null, contactUnproven: false }; return ok({ verified: true, user: w.user }); }
     // The real server's guard (common/unproven-account): an account that has proven nothing.
@@ -201,19 +201,20 @@ async function shot(page, name, { full = false, keepScroll = false } = {}) {
   return file;
 }
 
-async function signUp(page) {
+async function signUp(page, see) {
   await page.goto(`http://localhost:${PORT}/join/landlord/?api=${encodeURIComponent(API)}&from=lp-hero`);
   await page.waitForSelector('[data-key=start-create]');
   await page.fill('#f-fullName', 'Jordan Avery');
   await page.fill('#f-email', 'jordan@example.com');
   await page.check('#f-terms');
   await page.click('[data-key=start-create]');
-  await page.waitForSelector('[data-ll-step=address]');
+  await page.waitForSelector('[data-ll-step=cell], [data-ll-step=address]');
+  if (await page.locator('[data-ll-step=cell]').count()) await provePhone(page, see);
 }
 
-/** The phone, asked just before the details. `see`: called on each of its two screens. */
-async function provePhone(page, see = async () => {}) {
-  await page.waitForSelector('[data-ll-step=verify]');
+/** The cell, asked right after the account (`from` 'verify': a number on file never proven, asked just before the details). `see`: called on each of its two screens. */
+async function provePhone(page, see = async () => {}, { from = 'cell', next = 'address' } = {}) {
+  await page.waitForSelector(`[data-ll-step=${from}]`);
   await see('ask');
   await page.fill('#f-phone', '479-555-0142');
   await page.click('[data-key=verify-send]');
@@ -221,7 +222,7 @@ async function provePhone(page, see = async () => {}) {
   await see('code');
   await page.fill('#f-code', '123456');
   await page.click('[data-key=verify-check]');
-  await page.waitForSelector('[data-ll-step=details]');
+  await page.waitForSelector(`[data-ll-step=${next}]`);
 }
 
 async function walk(width, height, { prefix, keyboard = false, zoomName } = {}) {
@@ -237,7 +238,7 @@ async function walk(width, height, { prefix, keyboard = false, zoomName } = {}) 
   await page.waitForSelector('[data-ll-step=look]');
   await shot(page, P('00-see-the-app'));
   await shot(page, P('00-see-the-app-full'), { full: true });
-  await signUp(page);
+  await signUp(page, (x) => shot(page, P(`00b-cell-${x}`)));
   await shot(page, P('01-address'));
   await page.fill('#f-address', '104 Oak');
   await page.clock.runFor(400);
@@ -252,7 +253,6 @@ async function walk(width, height, { prefix, keyboard = false, zoomName } = {}) 
   await page.fill('#f-start', '2027-01-01');
   await shot(page, P('04-rent'));
   await page.click('[data-key=save-rent]');
-  await provePhone(page, (x) => shot(page, P(`04b-phone-${x}`)));
   await page.waitForSelector('[data-ll-step=details]');
   await page.selectOption('#f-beds', '3');
   await page.selectOption('#f-baths', '2');
@@ -299,20 +299,20 @@ try {
   assert.deepEqual(enroll, { changes: [{ propertyId: 'r-104', plan: 'FINANCIAL' }], expectedMonthlyTotalCents: 799, agreed: true, termsVersion: 'rental-plans-2026-12-15' });
   assert.ok(m390.w.calls.some((c) => c.p.startsWith('/stripe/customer/setup-intent?for=rentals')), 'the rental card');
   const steps = m390.w.heads.filter((u) => u.includes('step=')).map((u) => new URL(u).searchParams.get('step'));
-  assert.deepEqual([...new Set(steps)], ['first_seen', 'account_seen', 'look_seen', 'signup_started', 'rental_added', 'rent_set', 'verify_seen', 'verify_done', 'details_set', 'offer_seen', 'offer_started', 'done', 'q_rentals', 'q_pay']);
+  assert.deepEqual([...new Set(steps)], ['first_seen', 'account_seen', 'look_seen', 'signup_started', 'cell_seen', 'cell_done', 'rental_added', 'rent_set', 'details_set', 'offer_seen', 'offer_started', 'done', 'q_rentals', 'q_pay']);
   // The two questions, on the last screen: counted once each with what was tapped, never sent to the server.
   const heads = m390.w.heads.map((u) => new URL(u).search);
   assert.deepEqual(heads.filter((q) => q.includes('step=q_')), ['?step=q_rentals&v=2-4&src=web&variant=first-screen', '?step=q_pay&v=zelle&src=web&variant=first-screen']);
   assert.deepEqual(heads.filter((q) => q.includes('signup=done')), ['?signup=done&src=web&variant=first-screen']);
   assert.ok(!m390.w.calls.some((c) => c.p.includes('phone-signup')), 'no phone before the account');
   const at = (p) => m390.w.calls.findIndex((c) => c.method !== 'GET' && c.p === p);
-  assert.ok(at('/rentals/r-104/planned-rent') < at('/auth/send-phone-otp') && at('/auth/verify-phone-otp') < at('/rentals/listings/property/r-104'), 'the phone after the rent, before the listing');
+  assert.ok(at('/auth/landlord-signup') < at('/auth/send-phone-otp') && at('/auth/verify-phone-otp') < at('/properties/check-type'), 'the phone after the account, before the rental');
   assert.ok(!JSON.stringify(m390.w.calls).includes('zelle'), 'the answers are not sent to the server');
   // No card before the free month: the card form is asked for only on its own step.
   const firstCard = m390.w.calls.findIndex((c) => c.p.startsWith('/stripe/customer/setup-intent'));
   const offerSeen = m390.w.calls.findIndex((c) => c.p === '/rentals/plans' && c.method === 'GET');
   assert.ok(offerSeen >= 0 && firstCard > offerSeen, 'no card is asked before the free-month step');
-  console.log('✓ 390: the first screen, the app’s screens, the account from a name and an email, the phone before the details, every step, the app’s routes with the right bodies, counted first_seen → q_pay, no card before the free month');
+  console.log('✓ 390: the first screen, the app’s screens, the account from a name and an email, their cell, every step, the app’s routes with the right bodies, counted first_seen → q_pay, no card before the free month');
   await walk(320, 640, { prefix: '320' });
   await walk(430, 932, { prefix: '430' });
   console.log('✓ 320 and 430: every step');
@@ -350,9 +350,9 @@ try {
     console.log('✓ Setup skipped: the account is ready, not counted as done, and picked up again');
   }
 
-  // The phone put off: the account and the rental are kept, and it is asked again when they go on. A wrong code; the email instead.
+  // A number on file, never proven, put off: the account and the rental are kept, and it is asked again when they go on. A wrong code; the email instead.
   {
-    const { ctx, page, mock } = await newPage(390, 664);
+    const { ctx, page, mock } = await newPage(390, 664, { mock: mockServer({ phoneOnFile: '+14795550100' }) });
     await signUp(page);
     await page.fill('#f-address', '104 Oak');
     await page.clock.runFor(400);
@@ -377,7 +377,7 @@ try {
     await page.waitForSelector('text=That code is wrong or has expired');
     await shot(page, 'phone-390-email-instead-wrong-code');
     await page.click('[data-key=verify-change]');
-    await provePhone(page);
+    await provePhone(page, undefined, { from: 'verify', next: 'details' });
     await ctx.close();
     console.log('✓ The phone put off and picked up; a wrong code; a code to the email instead, and back to the cell');
   }
@@ -406,7 +406,7 @@ try {
     await page.waitForSelector('text=NOHM didn’t answer just now');
     await shot(page, 'fail-390-rent-server-down');
     await page.click('[data-key=save-rent]');
-    await provePhone(page);
+    await page.waitForSelector('[data-ll-step=details]');
     await ctx.close();
     console.log('✓ Rent save fails (503): a calm retry line, and the second tap goes through');
   }
@@ -433,7 +433,7 @@ try {
     await page.fill('#f-rent', '1450');
     await page.fill('#f-start', '2027-01-01');
     await page.click('[data-key=save-rent]');
-    await provePhone(page);
+    await page.waitForSelector('[data-ll-step=details]');
     await page.click('[data-key=save-details]');
     await page.waitForSelector('text=at least 30 characters');
     await shot(page, 'fail-390-details-missing');
@@ -467,7 +467,7 @@ try {
     await page.fill('#f-rent', '1450');
     await page.fill('#f-start', '2027-01-01');
     await page.click('[data-key=save-rent]');
-    await provePhone(page);
+    await page.waitForSelector('[data-ll-step=details]');
     await page.selectOption('#f-beds', '3');
     await page.selectOption('#f-baths', '2');
     await page.fill('#f-desc', 'Bright 3-bedroom brick home on a quiet street, fenced yard.');

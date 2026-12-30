@@ -446,8 +446,7 @@ fs.writeFileSync(tmp, Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJA
   await ctx.close();
 }
 
-// ── Landlord: the first screen, the account from a name and an email, the rental, and the phone
-//    just before the details (the first step the server refuses without it) ──
+// ── Landlord: the first screen, the account from a name and an email, their cell, the rental ──
 // The first screen itself is tools/join/first-screen-e2e.mjs; the setup is run against mocked
 // answers in landlord-shots.mjs and against a real local server in landlord-server-e2e.mjs.
 {
@@ -460,13 +459,19 @@ fs.writeFileSync(tmp, Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJA
   await page.check('#f-terms');
   await snap(page, 'landlord-first-screen');
   await page.click('[data-key=start-create]');
+  await page.waitForSelector('[data-ll-step=cell]');
+  await page.fill('#f-phone', '501-555-0123');
+  await page.click('[data-key=verify-send]');
+  await page.waitForSelector('#f-code');
+  await page.fill('#f-code', '123456');
+  await page.click('[data-key=verify-check]');
   await page.waitForSelector('[data-ll-step=address]');
   assert.match(await page.textContent('main'), /Set up your rental \(optional\): step 1 of 4/);
   await snap(page, 'landlord-address');
   // Signed in, a landlord who comes back is at the first step not done.
   await page.goto(`${BASE}/join/landlord/${api}&from=lp-hero`);
   await page.waitForSelector('[data-ll-step=address]');
-  console.log('✓ Landlord: a name and an email → “Add your rental” (setup, step 1 of 4), no phone and no code; back later, the same step');
+  console.log('✓ Landlord: a name and an email → their cell and its code → “Add your rental” (setup, step 1 of 4); back later, the same step');
   await ctx.close();
 }
 
