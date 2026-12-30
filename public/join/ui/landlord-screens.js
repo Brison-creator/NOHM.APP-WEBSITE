@@ -690,7 +690,7 @@ export function cellScreen(a) {
   });
   return screen('cell', [
     h('h1.b-h1', 'What’s your cell number?'),
-    h('p.b-sub', 'We text you when a tenant pays or something needs you.'),
+    h('p.b-sub', 'So we can reach you fast about your rentals.'),
     box,
     err,
     h('p.b-small', ['Signed in as ', h('b', u.email || ''), ' · ', h('button.b-inline', { type: 'button', onClick: () => a.signOut() }, 'Sign out')]),

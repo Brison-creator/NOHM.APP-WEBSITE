@@ -256,7 +256,7 @@ try {
     await page.click('.fake-google');
     await page.waitForSelector('[data-ll-step=cell]');
     const words = await page.locator('main').innerText();
-    for (const said of ['What’s your cell number?', 'We text you when a tenant pays or something needs you.', 'By entering your number, you agree to get account texts from NOHM, like login codes and job updates. Msg frequency varies. Msg & data rates may apply. Reply STOP to opt out, HELP for help.', 'Continue']) assert.ok(words.includes(said), said);
+    for (const said of ['What’s your cell number?', 'So we can reach you fast about your rentals.', 'By entering your number, you agree to get account texts from NOHM, like login codes and job updates. Msg frequency varies. Msg & data rates may apply. Reply STOP to opt out, HELP for help.', 'Continue']) assert.ok(words.includes(said), said);
     assert.ok(!/skip|instead/i.test(words), 'no skip');
     await snap(page, `cell-${w}`);
     await page.click('[data-key=verify-send]');

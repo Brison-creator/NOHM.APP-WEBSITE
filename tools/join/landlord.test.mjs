@@ -86,7 +86,7 @@ test('no count of steps before the account; after it, the rental’s own optiona
   assert.equal(ui.split('skipSetup(a)').length - 1, 5, 'and on the unproven phone’s screens');
   const cell = slice(ui, 'export function cellScreen(', '/**');
   assert.doesNotMatch(cell, /skip|email:/, 'the cell of an account with none: no way past it');
-  assert.match(cell, /'What’s your cell number\?'.*'We text you when a tenant pays or something needs you\.'/s);
+  assert.match(cell, /'What’s your cell number\?'.*'So we can reach you fast about your rentals\.'/s);
   assert.match(ui, /if \(!skipped && !a\.state\.doneCounted\) \{ a\.state\.doneCounted = true; countStep\('done'\); \}/);
 });
 
