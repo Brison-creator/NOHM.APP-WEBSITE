@@ -8,7 +8,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  landlordStepFor, photosFailedWords, pickRental, rentInput, detailsInput, centsOf, ymdOf, listingBody, rentOf,
+  landlordStepFor, needsCell, photosFailedWords, pickRental, rentInput, detailsInput, centsOf, ymdOf, listingBody, rentOf,
   trialEndsAt, longDate, shortDate, chicagoDay, firstRentMonth, foundingOpen, FOUNDING_CUTOFF, TRIAL_DAYS,
   offerFor, offerWords, planStartedBy, valueFor, lawHighlights, stateCodeOf, stepPing, COUNTED_STEPS,
   stepCount, dollars, roughDollars, streetOf, ordinal, DESCRIPTION_MIN,
@@ -42,6 +42,19 @@ test('an account that has proven nothing is asked for its phone before the first
   assert.equal(landlordStepFor({ ...un, rental, planned, listing }), 'verify', 'the plan is refused too');
   assert.equal(landlordStepFor({ ...un, rental, planned, listing, offerAnswered: 'later' }), 'done');
   assert.equal(landlordStepFor({ unproven: false, rental, planned }), 'details');
+});
+
+test('a landlord with no phone is asked for it before anything else, however they signed up; nobody else is', () => {
+  const me = { role: 'PROPERTY_MANAGER', caps: ['PROPERTY_MANAGER'], phone: null };
+  assert.equal(needsCell({ ...me, hasGoogle: true }), true);
+  assert.equal(needsCell({ ...me, hasApple: true, phone: ' ' }), true);
+  assert.equal(needsCell({ role: 'HOMEOWNER', caps: ['HOMEOWNER', 'PROPERTY_MANAGER'], hasApple: true }), true, 'rentals beside a home');
+  assert.equal(needsCell({ ...me, hasGoogle: true, phone: '+15015550123' }), false);
+  assert.equal(needsCell(me), true, 'a name and an email');
+  for (const role of ['HOMEOWNER', 'TENANT', 'CONTRACTOR']) assert.equal(needsCell({ role, caps: [role], hasGoogle: true, phone: null }), false, role);
+  assert.equal(needsCell(null), false);
+  for (const at of [{}, { rental }, { rental, planned }, { rental, planned, listing, offerAnswered: 'later' }]) assert.equal(landlordStepFor({ ...at, needsCell: true }), 'cell');
+  assert.equal(stepCount('cell'), null, 'not a step of the optional setup');
 });
 
 test('a rent set in the app with no start day: the rent step asks for it (the server starts no listing without one)', () => {
@@ -222,7 +235,7 @@ test('words and numbers', () => {
 });
 
 test('each step is counted in the site’s logs, with where they came from and never who', () => {
-  assert.deepEqual(COUNTED_STEPS, ['rental_added', 'rent_set', 'verify_seen', 'verify_done', 'details_set', 'offer_seen', 'offer_started', 'done']);
+  assert.deepEqual(COUNTED_STEPS, ['cell_seen', 'cell_done', 'rental_added', 'rent_set', 'verify_seen', 'verify_done', 'details_set', 'offer_seen', 'offer_started', 'done']);
   assert.equal(stepPing('rent_set', 'fb-landlords'), '/join/landlord/?step=rent_set&src=fb-landlords');
   assert.equal(stepPing('payoff', 'web'), null);
   assert.equal(stepPing('done', 'fb-landlords', '7104-back-direct'), '/join/landlord/?step=done&src=fb-landlords&utm_content=7104-back-direct');

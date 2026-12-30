@@ -24,7 +24,7 @@ import {
   landlordSource, adTag, stepPing, startPing, SETUP_STEPS, VARIANT, stepCount, countWords, adLine, planPriceWords, pickRental, landlordStepFor, rentOf,
   rentInput, detailsInput, listingBody, photosFailedWords, ordinal, BEDS, BATHS, bedsWords, bathsWords,
   DESCRIPTION_MIN, DESCRIPTION_MAX, dollars, roughDollars, streetOf, ymdWords, longDate, shortDate,
-  offerFor, offerWords, planStartedBy, valueFor, lawHighlights, stateCodeOf,
+  offerFor, needsCell, offerWords, planStartedBy, valueFor, lawHighlights, stateCodeOf,
   QUESTIONS, questionLeft, backExample, managerExample, answersFrom, answerPing, signupPing,
 } from '../lib/landlord.js';
 
@@ -403,7 +403,8 @@ export async function loadLandlord(a) {
   ll.offerAnswered = mem.offer || null;
   ll.planStarted = mem.offer === 'started';
   ll.unproven = Boolean(a.state.user && a.state.user.contactUnproven);
-  const step = landlordStepFor(ll);
+  ll.needsCell = needsCell(a.state.user);
+  const step = landlordStepFor({ ...ll, needsCell: false }); // where they go once the number is in
   if (step === 'offer' || step === 'done') await loadPlans(a);
 }
 
@@ -646,16 +647,64 @@ export function rentScreen(a) {
 }
 
 // ── The phone, just before the server needs it ──────────────────────
-// An account made from a name and an email has proven neither (the
-// server's contactUnproven), and the server refuses it a listing and a plan
-// (403 VERIFY_PHONE_FIRST). Asked here, once, with the reason; a code to the
-// email it signed up with does the same. "Skip for now" as on every step.
+// An account that has proven neither its phone nor its email (the server's
+// contactUnproven) is refused a listing and a plan (403 VERIFY_PHONE_FIRST).
+// With no phone at all it was asked before the rental (cellScreen); this is
+// for a number on file that was never proven. Asked once, with the reason;
+// a code to the email it signed up with does the same. "Skip for now" as
+// on every step.
 
 export function verifyScreen(a) {
-  keyboardAware();
-  const ll = a.state.ll;
   const email = (a.state.user || {}).email;
   countOnce('verify_seen', (src, ad) => stepPing('verify_seen', src, ad));
+  const { box, err, cta } = phoneProof(a, { send: 'Text me a code', email, skip: () => skipSetup(a), done: () => countStep('verify_done') });
+  return screen('verify', [
+    counter('verify'),
+    h('p.lp-in', [icon('check', 'lp-ic lp-ic-ok'), h('span', `${streetOf(a.state.ll.rental)} and its rent are saved.`)]),
+    h('h1.b-h1', 'Confirm your phone number.'),
+    h('p.b-sub', 'We text you a code, once, before you start a listing or a plan, so renters know it’s really you.'),
+    box,
+    err,
+  ], [cta]);
+}
+
+// ── The cell number, right after the account ───────────────────────
+// Google, Apple, and a name and an email make an account with no phone
+// (owner, 2026-12-30: phone numbers wanted). One screen before the rental,
+// with no skip. The server saves a number only once its texted code is
+// typed, as the phone sign-up does.
+
+export function cellScreen(a) {
+  const u = a.state.user || {};
+  countOnce('cell_seen', (src, ad) => stepPing('cell_seen', src, ad));
+  const { box, err, cta } = phoneProof(a, {
+    send: 'Continue',
+    done: () => countStep('cell_done'),
+    // A server without the route can't save a number: on to the rental, never stuck here.
+    refused: (ex) => {
+      if (ex.status !== 404) return false;
+      a.state.ll.needsCell = false;
+      a.go(landlordStep(a));
+      return true;
+    },
+  });
+  return screen('cell', [
+    h('h1.b-h1', 'What’s your cell number?'),
+    h('p.b-sub', 'We text you when a tenant pays or something needs you.'),
+    box,
+    err,
+    h('p.b-small', ['Signed in as ', h('b', u.email || ''), ' · ', h('button.b-inline', { type: 'button', onClick: () => a.signOut() }, 'Sign out')]),
+  ], [cta]);
+}
+
+/**
+ * The number, then the code texted to it, for the two screens above:
+ * { box, err, cta }. `email`: a code there does the same. `skip`: makes the
+ * way past, when there is one. `done`: the step counted once it is proven.
+ * `refused(ex)`: true when the screen took care of a failed send.
+ */
+function phoneProof(a, { send: sendLabel, email = null, skip = () => null, done, refused = () => false }) {
+  keyboardAware();
   const box = h('div');
   const cta = h('div.lp-cta-in');
   const err = h('p.b-err', { role: 'alert' });
@@ -665,19 +714,20 @@ export function verifyScreen(a) {
   async function act(btn, busy, fn) {
     err.textContent = '';
     btn.busy(true, busy);
-    try { await fn(); } catch (ex) { err.textContent = ex.message || friendly(ex); } finally { btn.busy(false); }
+    try { await fn(); } catch (ex) { if (!refused(ex)) err.textContent = ex.message || friendly(ex); } finally { btn.busy(false); }
   }
   const proven = (res) => {
     a.state.user = { ...a.state.user, ...((res && res.user) || {}), contactUnproven: false };
-    ll.unproven = false;
-    countStep('verify_done');
+    a.state.ll.unproven = false;
+    a.state.ll.needsCell = false;
+    done();
     a.go(landlordStep(a));
   };
   const send = (where) => (where === 'email' ? a.api.auth.sendEmailProof() : a.api.auth.sendPhoneProof(where));
 
   function askWhere() {
     const phone = field({ label: 'Mobile number', name: 'phone', type: 'tel', autocomplete: 'tel', inputmode: 'tel', hint: SMS_CONSENT, value: to && to !== 'email' ? prettyPhone(to) : '' });
-    const go = button('Text me a code', { key: 'verify-send', submit: true });
+    const go = button(sendLabel, { key: 'verify-send', submit: true });
     go.setAttribute('form', 'verify-form');
     const submit = (e) => {
       e.preventDefault();
@@ -688,7 +738,7 @@ export function verifyScreen(a) {
     };
     const byEmail = email ? button('Email me a code instead', { kind: 'sec', key: 'verify-email', onClick: () => act(byEmail, 'Sending…', async () => { await send('email'); to = 'email'; askCode(); }) }) : null;
     clear(box).append(h('form.lp-form', { id: 'verify-form', noValidate: true, onSubmit: submit }, [phone.el]));
-    clear(cta).append(...[go, byEmail, skipSetup(a)].filter(Boolean));
+    clear(cta).append(...[go, byEmail, skip()].filter(Boolean));
   }
 
   function askCode() {
@@ -714,19 +764,12 @@ export function verifyScreen(a) {
       mail ? h('p.b-line', ['We emailed a code to ', h('b', email), '. Not there? Check your spam or junk folder.']) : null,
       code.el,
     ]), again, h('button.b-link', { type: 'button', dataset: { key: 'verify-change' }, onClick: () => { err.textContent = ''; askWhere(); } }, mail ? 'Use my cell instead' : 'Change my number'));
-    clear(cta).append(go, skipSetup(a));
+    clear(cta).append(...[go, skip()].filter(Boolean));
     setTimeout(() => code.input.focus(), 0);
   }
 
   askWhere();
-  return screen('verify', [
-    counter('verify'),
-    h('p.lp-in', [icon('check', 'lp-ic lp-ic-ok'), h('span', `${streetOf(ll.rental)} and its rent are saved.`)]),
-    h('h1.b-h1', 'Confirm your phone number.'),
-    h('p.b-sub', 'We text you a code, once, before you start a listing or a plan, so renters know it’s really you.'),
-    box,
-    err,
-  ], [cta]);
+  return { box, err, cta };
 }
 
 /** A step the server refused for want of a proven phone (an account proven nowhere, whatever the page thought): to the phone. */

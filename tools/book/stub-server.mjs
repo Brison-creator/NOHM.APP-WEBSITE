@@ -292,7 +292,7 @@ function api(method, url, body, req) {
     }
     world.role = 'PROPERTY_MANAGER';
     const words = google ? ['Pat', 'Google'] : body.fullName.trim().split(/\s+/);
-    world.user = { ...USER, firstName: words.length > 1 ? words.slice(0, -1).join(' ') : words[0], lastName: words.length > 1 ? words[words.length - 1] : '', email: google ? 'pat@gmail.com' : body.email, phone: null, role: world.role, contactUnproven: !google };
+    world.user = { ...USER, firstName: words.length > 1 ? words.slice(0, -1).join(' ') : words[0], lastName: words.length > 1 ? words[words.length - 1] : '', email: google ? 'pat@gmail.com' : body.email, phone: null, role: world.role, contactUnproven: !google, hasGoogle: google };
     return [200, { accessToken: 'acc-1', refreshToken: 'ref-1', user: world.user }];
   }
   if (p === '/auth/check-exists') return [200, { exists: body.email === 'taken@example.com' }];
@@ -366,6 +366,15 @@ function api(method, url, body, req) {
   // (property-timezone.ts); GET /properties and the property writes don't
   // (property-queries.service.ts mapToPropertyResponse).
   if (p === '/auth/me') return [200, { user: { ...(world.user || USER), role: world.role, caps: held, homeownerProfile: { properties: world.properties } } }];
+  // The account's phone, proven with a texted code (auth/landlord-signup/phone-proof.service.ts).
+  if (/^\/auth\/(send|verify)-phone-otp$/.test(p)) {
+    if (world.quick === false) return [404, { statusCode: 404, message: 'Not Found' }];
+    if (body.phoneNumber === '+15015550177') return [409, { statusCode: 409, code: 'PHONE_HAS_ACCOUNT', message: 'A NOHM account already uses this number. Use a different one.' }];
+    if (p.includes('/send-')) return [200, { success: true }];
+    if (body.code !== '123456') return [400, { statusCode: 400, code: 'CODE_INVALID', message: 'That code is wrong or has expired. Send a new one.' }];
+    world.user = { ...(world.user || USER), phone: body.phoneNumber, phoneVerified: true, contactUnproven: false };
+    return [200, { verified: true, user: { ...world.user, role: world.role, caps: held } }];
+  }
   // ── Pros ──
   if (p === '/contractors/dashboard') { const pr = world.pro; return [200, { contractorId: pr.contractorId, applicationStatus: pr.applicationStatus, dispatchEligible: pr.dispatchEligible, shiftStatus: pr.shiftStatus, ...proChecklist(pr), profile: (({ attestedName, ...rest }) => rest)(pr.profile), user: { ...(world.user || USER), role: 'CONTRACTOR' }, trades: pr.trades, documents: pr.documents }]; }
   if (p === '/contractors/profile' && method === 'PATCH') {

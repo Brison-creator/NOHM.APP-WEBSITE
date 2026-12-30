@@ -179,6 +179,12 @@ try {
     await fill(page);
     await page.waitForTimeout(100);
     await page.click('[data-key=start-create]');
+    await page.waitForSelector('[data-ll-step=cell]');
+    await page.fill('#f-phone', '501-555-0123');
+    await page.click('[data-key=verify-send]');
+    await page.waitForSelector('#f-code');
+    await page.fill('#f-code', '123456');
+    await page.click('[data-key=verify-check]');
     await page.waitForSelector('[data-ll-step=address]');
     const made = (await bodies('/auth/landlord-signup')).pop();
     assert.deepEqual([made.fullName, made.email, made.acceptedTerms, made.deviceType, 'phone' in made, 'formTrap' in made], ['Pat Lee', 'pat@example.com', true, 'web', false, false]);
@@ -195,10 +201,10 @@ try {
     assert.match(await page.locator('.lp-ask').innerText(), /Thanks\./);
     await page.waitForTimeout(150);
     const tag = '&src=fb-landlords&utm_content=founder-ask-direct&variant=first-screen';
-    assert.deepEqual(heads, ['step=first_seen', 'step=account_seen', 'step=signup_started&v=email', 'step=look_seen', 'signup=done', 'step=setup_skipped', 'step=q_rentals&v=2-4', 'step=q_pay&v=zelle'].map((x) => `?${x}${tag}`));
+    assert.deepEqual(heads, ['step=first_seen', 'step=account_seen', 'step=signup_started&v=email', 'step=look_seen', 'signup=done', 'step=cell_seen', 'step=cell_done', 'step=setup_skipped', 'step=q_rentals&v=2-4', 'step=q_pay&v=zelle'].map((x) => `?${x}${tag}`));
     assert.ok(!JSON.stringify(await log()).includes('zelle'), 'the answers are counted, never sent to the server');
     await ctx.close();
-    console.log('✓ Name and email: every refusal said, a used email gets a code, the app seen and back with nothing lost, the account with no phone and no code, the rental next, the questions last, each step counted');
+    console.log('✓ Name and email: every refusal said, a used email gets a code, the app seen and back with nothing lost, the account with no phone and no code, their cell, the rental next, the questions last, each step counted');
   }
 
   // ── "Not ready?": the link by email, once, and nothing else asked ──
@@ -242,13 +248,67 @@ try {
     console.log('✓ Not ready: the link by email from either end of the screen, every refusal said, the address and nothing else sent, counted once');
   }
 
+  // ── After Google: their cell, before the rental, with no way past it ──
+  for (const w of [390, 320]) {
+    await reset('ok');
+    const { ctx, page, heads } = await open(AD, { ua: ANDROID, w });
+    await start(page);
+    await page.click('.fake-google');
+    await page.waitForSelector('[data-ll-step=cell]');
+    const words = await page.locator('main').innerText();
+    for (const said of ['What’s your cell number?', 'We text you when a tenant pays or something needs you.', 'By entering your number, you agree to get account texts from NOHM, like login codes and job updates. Msg frequency varies. Msg & data rates may apply. Reply STOP to opt out, HELP for help.', 'Continue']) assert.ok(words.includes(said), said);
+    assert.ok(!/skip|instead/i.test(words), 'no skip');
+    await snap(page, `cell-${w}`);
+    await page.click('[data-key=verify-send]');
+    await page.waitForSelector('text=Enter a US mobile number.');
+    assert.equal((await bodies('/auth/send-phone-otp')).length, 0);
+    await page.fill('#f-phone', '(501) 555-0177');
+    await page.click('[data-key=verify-send]');
+    await page.waitForSelector('text=A NOHM account already uses this number. Use a different one.');
+    await snap(page, `cell-taken-${w}`);
+    // Left and back: still asked.
+    await page.reload();
+    await page.waitForSelector('[data-ll-step=cell]');
+    await page.fill('#f-phone', '501 555 0123');
+    await page.click('[data-key=verify-send]');
+    await page.waitForSelector('#f-code');
+    assert.deepEqual((await bodies('/auth/send-phone-otp')).pop(), { phoneNumber: '+15015550123' });
+    assert.ok(!/skip|instead/i.test(await page.locator('main').innerText()));
+    await snap(page, `cell-code-${w}`);
+    await page.fill('#f-code', '000000');
+    await page.click('[data-key=verify-check]');
+    await page.waitForSelector('text=That code is wrong or has expired. Send a new one.');
+    await page.fill('#f-code', '123456');
+    await page.click('[data-key=verify-check]');
+    await page.waitForSelector('[data-ll-step=address]');
+    await page.reload();
+    await page.waitForSelector('[data-ll-step=address]');
+    await page.waitForTimeout(100);
+    for (const s of ['cell_seen', 'cell_done']) assert.equal(heads.filter((q) => q.includes(`step=${s}&`)).length, 1, s);
+    await ctx.close();
+  }
+  {
+    // A server that can't save a number (its quick sign-up off): on to the rental, not stuck.
+    await reset('ok');
+    const { ctx, page } = await open('', { ua: ANDROID });
+    await start(page);
+    await page.click('.fake-google');
+    await page.waitForSelector('[data-ll-step=cell]');
+    await fetch(`${BASE}/__quick?on=off`);
+    await page.fill('#f-phone', '501 555 0123');
+    await page.click('[data-key=verify-send]');
+    await page.waitForSelector('[data-ll-step=address]');
+    await ctx.close();
+  }
+  console.log('✓ After Google: the cell number and its code before the rental, no skip, a taken number said, asked again after a reload until it is in');
+
   // ── Google: signing up needs no phone; a server without the route asks for one ──
   {
     await reset('ok');
     const { ctx, page, heads } = await open('', { ua: ANDROID });
     await start(page);
     await page.click('.fake-google');
-    await page.waitForSelector('[data-ll-step=address]');
+    await page.waitForSelector('[data-ll-step=cell]');
     assert.deepEqual((await bodies('/auth/google/landlord-signup')).map((b) => b.idToken), ['g-token']);
     await page.waitForTimeout(100);
     assert.ok(heads.some((q) => q.includes('signup_started&v=google')) && heads.some((q) => q.includes('signup=done')));
@@ -260,7 +320,7 @@ try {
     await b.page.click('.fake-google');
     await b.page.waitForSelector('text=There’s no NOHM account with this Google email yet');
     await b.page.click('[data-key=new-account]');
-    await b.page.waitForSelector('[data-ll-step=address]');
+    await b.page.waitForSelector('[data-ll-step=cell]');
     await b.ctx.close();
     const c = await open('', { ua: ANDROID });
     await start(c.page);

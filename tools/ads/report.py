@@ -489,8 +489,8 @@ def hero_test(visits):
 
 
 # The web setup's steps, in order (public/join/lib/landlord.js COUNTED_STEPS).
-SETUP_STEPS = ('rental_added', 'rent_set', 'verify_seen', 'verify_done', 'details_set', 'offer_seen', 'offer_started', 'done')
-SETUP_WORDS = {'rental_added': 'rental added', 'rent_set': 'rent set', 'verify_seen': 'asked to confirm their phone', 'verify_done': 'confirmed it', 'details_set': 'details', 'offer_seen': 'saw the free month', 'offer_started': 'started it', 'done': 'reached the end'}
+SETUP_STEPS = ('cell_seen', 'cell_done', 'rental_added', 'rent_set', 'verify_seen', 'verify_done', 'details_set', 'offer_seen', 'offer_started', 'done')
+SETUP_WORDS = {'cell_seen': 'asked for their cell', 'cell_done': 'gave it', 'rental_added': 'rental added', 'rent_set': 'rent set', 'verify_seen': 'asked to confirm their phone', 'verify_done': 'confirmed it', 'details_set': 'details', 'offer_seen': 'saw the free month', 'offer_started': 'started it', 'done': 'reached the end'}
 # The two tap questions (before the account until 2026-12-28, on the last screen since), in order: the step's name in the
 # logs, its name on a new account's count, what the line says, and the
 # answers the tiles offer (public/join/lib/landlord.js QUESTIONS).

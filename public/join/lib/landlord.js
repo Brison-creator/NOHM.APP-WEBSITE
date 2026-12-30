@@ -37,7 +37,7 @@ const adPart = (ad) => (ad ? `&utm_content=${encodeURIComponent(ad)}` : '');
  * The steps the site's logs count (HEAD /join/landlord/?step=…), in order,
  * so the ad report shows where landlords stop. Counts only, never who.
  */
-export const COUNTED_STEPS = ['rental_added', 'rent_set', 'verify_seen', 'verify_done', 'details_set', 'offer_seen', 'offer_started', 'done'];
+export const COUNTED_STEPS = ['cell_seen', 'cell_done', 'rental_added', 'rent_set', 'verify_seen', 'verify_done', 'details_set', 'offer_seen', 'offer_started', 'done'];
 
 /** Counted too: the first screen shown to someone not signed in, the sign-up on it, "See the app first", "Skip for now" on the setup, and the link sent to someone not ready. */
 export const OTHER_COUNTED_STEPS = ['first_seen', 'account_seen', 'look_seen', 'setup_skipped', 'link_sent'];
@@ -232,6 +232,17 @@ export function detailsAreSet(listing) {
 }
 
 /**
+ * A landlord with no phone on the account, however they signed up (Google,
+ * Apple, a name and an email): asked for it before anything else (owner,
+ * 2026-12-30). Every other role is as before.
+ */
+export function needsCell(user) {
+  if (!user) return false;
+  const landlord = user.role === 'PROPERTY_MANAGER' || (Array.isArray(user.caps) && user.caps.includes('PROPERTY_MANAGER'));
+  return Boolean(landlord && !String(user.phone || '').trim());
+}
+
+/**
  * The first step still to do, from what the server has (so a landlord who
  * left half way, or signed in on another phone, picks up where they are):
  * no rental → address; no rent → rent; no details → details; the offer
@@ -239,9 +250,11 @@ export function detailsAreSet(listing) {
  * rent with no start day, and the server won't start a listing without one:
  * until a listing is open, that is still the rent step. `unproven`: an
  * account the server refuses a listing or a plan (it has proven neither a
- * phone nor its email) is asked for its phone first.
+ * phone nor its email) is asked for its phone first. `needsCell`: before any
+ * of it, the cell number of an account with none.
  */
-export function landlordStepFor({ rental, planned, listing, offerAnswered, planStarted, unproven } = {}) {
+export function landlordStepFor({ rental, planned, listing, offerAnswered, planStarted, unproven, needsCell } = {}) {
+  if (needsCell) return 'cell';
   if (!isConfirmed(rental)) return 'address';
   const rent = planned || rental;
   if (!rentIsSet(rent) || !(rent.startsOn || rent.plannedRentStartsOn || listing)) return 'rent';

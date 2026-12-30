@@ -8,8 +8,9 @@
 // Renter: account → the landlord's invite code → a text code → done.
 // Landlord: one first screen for everyone (what NOHM is, the ad's line, the
 // app, who made it; Google, Apple, or a name and an email; "See the app
-// first") → the rental's address → its rent → the phone, only for an account
-// that has proven neither a phone nor its email (the server refuses it the
+// first") → their cell number, when the account has none → the rental's
+// address → its rent → the phone, only for an account that has a number but
+// has proven neither a phone nor its email (the server refuses it the
 // next step) → its details → what NOHM knows about it → the free month →
 // done, which hands them to the app for the tenant, the bank and rent
 // collection, and asks the two questions (ui/landlord-screens.js,
@@ -336,7 +337,7 @@ function render() {
     return;
   }
   const screens = MODE === 'landlord'
-    ? { account: (app) => accountScreen(app, { role: ROLE, ...COPY.landlord, quick: landlord.firstScreen(app) }), look: landlord.lookScreen, 'add-side': landlord.addSideScreen, retry: retryScreen, address: landlord.addressScreen, rent: landlord.rentScreen, verify: landlord.verifyScreen, details: landlord.detailsScreen, payoff: landlord.payoffScreen, offer: landlord.offerScreen, checkout: landlord.checkoutScreen, done: landlord.doneScreen }
+    ? { account: (app) => accountScreen(app, { role: ROLE, ...COPY.landlord, quick: landlord.firstScreen(app) }), look: landlord.lookScreen, 'add-side': landlord.addSideScreen, retry: retryScreen, cell: landlord.cellScreen, address: landlord.addressScreen, rent: landlord.rentScreen, verify: landlord.verifyScreen, details: landlord.detailsScreen, payoff: landlord.payoffScreen, offer: landlord.offerScreen, checkout: landlord.checkoutScreen, done: landlord.doneScreen }
     : MODE === 'pro'
     ? { account: (app) => accountScreen(app, { role: ROLE, ...COPY.pro, prefill: app.state.prefill }), invite: pro.inviteScreen, profile: pro.profileScreen, documents: pro.documentsScreen, payouts: pro.payoutsScreen, agreement: pro.agreementScreen, pledge: pro.pledgeScreen, review: pro.reviewScreen, status: pro.statusScreen, 'wrong-role': wrongRoleScreen }
     : { account: (app) => accountScreen(app, { role: ROLE, ...COPY.renter }), invite: renter.inviteScreen, confirm: renter.confirmScreen, done: renter.doneScreen, 'wrong-role': wrongRoleScreen };
