@@ -55,6 +55,7 @@
     '<li><a href="/homeowners">Homeowners</a></li>' +
     '<li><a href="/home-history">Home History</a></li>' +
     '<li><a href="/landlords">Landlords</a></li>' +
+    '<li><a href="/free-landlord-documents">Free Landlord Documents</a></li>' +
     '<li><a href="/renters">Renters</a></li>' +
     '<li data-rentals="live" hidden><a href="/rentals">Rentals</a></li>' +
     '<li><a href="/services">All Services</a></li>' +
