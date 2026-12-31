@@ -240,9 +240,15 @@ test('the honest lines, and none of the words the site never uses', () => {
     assert.match(p, /<a class="btn" href="\/join\/landlord\/\?from=free-docs">Sign up free<\/a>\s*<p class="price-line">Free to add your rentals\. Rent collection <span data-rental="plan">\$7\.99<\/span>\/mo, first month free\.<\/p>/, n);
     assert.equal([...p.matchAll(/class="btn"/g)].length, 1, `${n}: one blue button`);
   }
-  // The leases are here now, and only the notices and checklists are said to be in the app.
+  // The leases are here now, and only the state notices and checklists are said to be in the app.
   assert.doesNotMatch(hub, /write leases|Looking for a lease|All of these documents/);
-  assert.match(hub, /<h2>The notices and checklists here are in the NOHM app too\.<\/h2>\s*<p>Add your rentals and fill them in on your phone\. We&rsquo;re excited to have you\.<\/p>/);
+  assert.match(hub, /<h2>The state notices and checklists here are in the NOHM app too\.<\/h2>\s*<p>Add your rentals and fill them in on your phone\. We&rsquo;re excited to have you\.<\/p>/);
+  // True of each one: a notice or checklist with a state's own version is a kind of form in the app's catalog.
+  // (The adverse action notice is the same federal paper everywhere, and the catalog has none.)
+  for (const d of LIST.documents.filter((x) => /notice|checklist/i.test(x.name) && (x.kind === 'app' || DOCS.includes(x.slug)))) {
+    const own = d.kind === 'app' || statutes.some((x) => x.pdf && x.document === d.slug && !x.version.startsWith('US/'));
+    assert.equal(Boolean(d.type), own, d.slug);
+  }
   for (const [n, p] of [['hub', hub], ...single]) assert.doesNotMatch(p.replace(/<[^>]+>/g, ' '), /\b(official|verified|compliant|valid|guaranteed?|legally reviewed|up to date)\b/i, n);
   for (const [n, p] of all) {
     const words = p.slice(p.indexOf('<main>'), p.indexOf('</main>')).replace(/<[^>]+>/g, ' ');

@@ -998,10 +998,11 @@ const honest = `      <p class="honest" role="note">${html(HONEST)} <a href="/te
 
 // The one place these pages speak about NOHM (owner, 2026-12-31: "all the
 // documents are in the app, add your rentals here, we are excited to have you").
-// The app's catalog has the notices and the checklist, not the leases or the
-// papers that are the same in every state, so the hub says which.
+// The app's catalog has each state's notices and the checklist, not the leases
+// or the papers that are the same in every state (the adverse action notice is
+// one of those), so the hub says which.
 const inApp = `    <section class="sec wrap inapp">
-      <h2>The notices and checklists here are in the NOHM app too.</h2>
+      <h2>The state notices and checklists here are in the NOHM app too.</h2>
       <p>Add your rentals and fill them in on your phone. We&rsquo;re excited to have you.</p>
       <a class="btn" href="/join/landlord/?from=free-docs">Sign up free</a>
       <p class="price-line">Free to add your rentals. Rent collection ${PLAN_SPAN}/mo, first month free.</p>
@@ -1103,8 +1104,8 @@ ${[
     </section>`,
     more('More free documents.', [...DOCS.filter((o) => o !== d).map((o) => [`${DOCS_URL}${o.slug}/`, o.name, sameEverywhere(o) ? 'Fillable PDF' : 'Fillable PDF by state']), [DOCS_URL, 'All the documents', 'Free landlord documents'], ...(t ? [[`/landlords/forms/${t.slug}/`, `${t.name} rules`, 'State by state']] : [])]),
     t
-      ? inApp.replace('The notices and checklists here are in the NOHM app too.', 'This document is in the NOHM app.').replace('fill them in', 'fill it in')
-      : inApp.replace('The notices and checklists here are in the NOHM app too.', 'Got rentals? NOHM it.').replace('Add your rentals and fill them in on your phone. ', 'Add your rentals. '),
+      ? inApp.replace('The state notices and checklists here are in the NOHM app too.', 'This document is in the NOHM app.').replace('fill them in', 'fill it in')
+      : inApp.replace('The state notices and checklists here are in the NOHM app too.', 'Got rentals? NOHM it.').replace('Add your rentals and fill them in on your phone. ', 'Add your rentals. '),
     DOCS_SCRIPT,
   ].join('\n\n');
   return docsPage({ url: `${DOCS_URL}${d.slug}/`, title: d.title, desc: clip(`${d.h1} ${d.line} A fillable PDF for ${placeCount(have)}. No account needed.`), trail, body, top: !ads && house ? houseBar : '' });
