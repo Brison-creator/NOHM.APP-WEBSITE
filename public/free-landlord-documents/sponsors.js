@@ -7,7 +7,7 @@
 export const AD_SLOTS_ON = false;
 
 // NOHM's own ad, in the banner's place on the hub and a small one on each
-// document's page. Separate from AD_SLOTS_ON, and only while that is off: a
+// document's page, and the slim bar under the header of those four pages. Separate from AD_SLOTS_ON, and only while that is off: a
 // sponsor's board takes the same place. Labelled "From NOHM", never
 // "Sponsored". Change it, run node tools/seo/build.mjs, commit.
 export const HOUSE_AD_ON = true;

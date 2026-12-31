@@ -150,6 +150,8 @@ html:has(.sheet[open]) { overflow: hidden; }
 .house__eyebrow::after { content: ""; display: block; width: 28px; height: 1px; margin: 22px 0; background: #7ea6cd; }
 .house__line { font-family: var(--font-display); font-weight: var(--weight-heading); font-size: 36px; line-height: 1.12; letter-spacing: -0.03em; color: #fff; }
 .house__sub { max-width: 22em; margin-top: 16px; font-size: 17px; line-height: 1.55; color: #c9ccd1; }
+.house__price { max-width: 23em; margin-top: 24px; font-size: 17px; line-height: 1.5; color: #fff; }
+.house__fine { max-width: 30em; margin-top: 10px; font-size: 13px; line-height: 1.55; color: #a9adb3; }
 .house .house__btn { display: inline-flex; align-items: center; min-height: 48px; margin-top: 28px; padding: 0 28px; box-sizing: border-box; border: 1px solid rgba(255, 255, 255, 0.6); border-radius: 2px; font-size: 15px; letter-spacing: 0.02em; font-weight: var(--weight-ui); color: #fff; }
 .house:hover .house__btn { background: #fff; color: #171a20; }
 .house__app { width: 224px; height: 290px; margin: 44px auto 11px; box-sizing: border-box; padding: 6px 6px 0; border: 1px solid rgba(255, 255, 255, 0.4); border-bottom: 0; border-radius: 28px 28px 0 0; overflow: hidden; }
@@ -163,7 +165,18 @@ a.house:focus-visible { outline: 3px solid #004990; outline-offset: 4px; }
   .house--wide { display: grid; grid-template-columns: 1fr 300px; min-height: 420px; }
   .house--wide .house__words { align-self: center; padding: 56px 0 56px 72px; }
   .house--wide .house__line { font-size: 52px; }
-  .house--wide .house__app { width: 236px; height: auto; align-self: stretch; margin: 60px 0 11px; max-height: 349px; }
+  .house--wide .house__app { width: 236px; height: 460px; align-self: end; margin: 60px 0 11px; }
+}
+/* The slim bar under the site's header: one line, scrolls away with the page. */
+.housebar { height: 48px; box-sizing: border-box; overflow: hidden; background: #171a20; border-bottom: 1px solid #3f444c; }
+.housebar a { display: flex; align-items: center; justify-content: space-between; gap: 16px; height: 47px; padding: 0 20px; white-space: nowrap; font-family: var(--font-text); font-size: 14px; color: #f7f7f5; text-decoration: none; }
+.housebar__eyebrow { display: none; font-size: 11px; letter-spacing: 0.24em; text-transform: uppercase; font-weight: var(--weight-ui); color: #c9ccd1; }
+.housebar__btn { padding: 6px 12px; border: 1px solid rgba(255, 255, 255, 0.5); border-radius: 2px; font-size: 12px; line-height: 16px; letter-spacing: 0.02em; font-weight: var(--weight-ui); }
+.housebar a:hover .housebar__btn { background: #fff; color: #171a20; }
+.housebar a:focus-visible { outline: 2px solid #fff; outline-offset: -4px; }
+@media (min-width: 600px) {
+  .housebar a { justify-content: center; gap: 28px; }
+  .housebar__eyebrow { display: block; }
 }
 .house--small { max-width: 640px; }
 .house--small .house__words { padding: 48px 36px 48px; }

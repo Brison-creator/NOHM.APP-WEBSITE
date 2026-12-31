@@ -268,7 +268,7 @@ const FOOTER = `  <footer>
     <a href="tel:+18882306646">888-230-NOHM</a>
   </footer>`;
 
-function page({ url, title, desc, ogImage, ogAlt, ld, body, scripts, styles = [] }) {
+function page({ url, title, desc, ogImage, ogAlt, ld, body, scripts, styles = [], top = '' }) {
   const t = text(title);
   const d = text(desc);
   return `<!DOCTYPE html>
@@ -305,7 +305,7 @@ ${styles.map((h) => `  <link rel="stylesheet" href="${h}" />\n`).join('')}  <scr
 </head>
 <body>
   <header class="bar"><a href="/">NOHM</a></header>
-  <main>
+${top}  <main>
 ${body}
   </main>
 ${FOOTER}
@@ -939,14 +939,21 @@ const adNote = `      <p class="adnote">${html(SPONSOR_RULE)} <a href="${AD_URL}
 const adLink = `    <p class="adnote adnote--link"><a href="${AD_URL}">Advertise here</a></p>`;
 
 // NOHM's own ad (HOUSE_AD_ON): quiet, dark, one real screen of the app. The
-// word "free" is not on it, so it needs no price line.
-const HOUSE_LINE = 'Your rentals, in one place.';
-const HOUSE_SUB = 'Rent, repairs and documents, on your phone.';
-const houseAd = (size) => `<a class="house house--${size}" href="/join/landlord/?from=free-docs-billboard" aria-label="From NOHM: ${attr(`${HOUSE_LINE} ${HOUSE_SUB}`)} Get NOHM">
-        <span class="house__words"><span class="house__eyebrow">NOHM for landlords</span><span class="house__line">${html(HOUSE_LINE).replace(', ', ',<br />')}</span><span class="house__sub">${html(HOUSE_SUB)}</span><span class="house__btn">Get NOHM</span></span>${size === 'wide' ? `
+// words come from the owner's (2026-12-31: "get back more of their life...").
+// "Imagine" and "fewer" stay: calls and trips are never promised gone. The
+// price is what collecting rent costs (signing up is free, said further down),
+// with the founding line right under it, as wherever the price is shown big.
+// The small one shows no price and never says "free".
+const HOUSE_LINE = 'Get more of your life back.';
+const HOUSE_SUB = 'Built for what landlords actually need. Imagine your rentals handled from the palm of your hand, with fewer calls, fewer trips and everything organized.';
+const HOUSE_PRICE = `Good work has a price. Ours is ${PLAN_SPAN}&nbsp;a&nbsp;month to collect rent, for as many rentals as you have.`;
+const houseAd = (size) => `<a class="house house--${size}" href="/join/landlord/?from=free-docs-billboard">
+        <span class="house__words"><span class="house__eyebrow">NOHM for landlords</span> <span class="house__line">${html(HOUSE_LINE)}</span> <span class="house__sub">${html(HOUSE_SUB)}</span> ${size === 'wide' ? `<span class="house__price">${HOUSE_PRICE}</span> <span class="house__fine">${FOUNDING_LINE}</span> ` : ''}<span class="house__btn">Get NOHM</span></span>${size === 'wide' ? `
         <span class="house__app"><span><img src="/img/app/landlord-dashboard-660.webp" width="660" height="1434" alt="" loading="lazy" decoding="async" /></span></span>` : ''}
         <span class="house__from">From NOHM</span>
       </a>`;
+// The slim one under the site's header, on the hub and the document pages.
+const houseBar = `  <aside class="housebar" aria-label="From NOHM"><a href="/join/landlord/?from=free-docs-bar"><span class="housebar__eyebrow">NOHM for landlords</span> <span class="housebar__line">${html(HOUSE_LINE)}</span> <span class="housebar__btn">Get NOHM</span></a></aside>\n`;
 
 // `pick`: the line under the picker before a state is picked, or null for no
 // picker. page.js puts the sheet (lib/picker.js) in the select's place; the
@@ -1025,7 +1032,7 @@ ${adNote}
     ...(ads ? [] : [adLink]),
     DOCS_SCRIPT,
   ].join('\n\n');
-  return docsPage({ url: DOCS_URL, title: 'Free Landlord Documents: Fillable PDFs by State | NOHM', desc: 'Free landlord documents to download: a move-in checklist, a notice of entry and a rent increase notice, as fillable PDFs by state. No account needed.', trail, body });
+  return docsPage({ url: DOCS_URL, title: 'Free Landlord Documents: Fillable PDFs by State | NOHM', desc: 'Free landlord documents to download: a move-in checklist, a notice of entry and a rent increase notice, as fillable PDFs by state. No account needed.', trail, body, top: !ads && house ? houseBar : '' });
 }
 
 function docPage(d, ads, house) {
@@ -1062,7 +1069,7 @@ ${held.map(({ st, f }) => `          <tr data-state="${slugOf(st.name)}" data-wh
     inApp.replace('All of these documents are', 'This document is').replace('fill them in', 'fill it in'),
     DOCS_SCRIPT,
   ].join('\n\n');
-  return docsPage({ url: `${DOCS_URL}${d.slug}/`, title: d.title, desc: clip(`${d.h1} ${d.line} A fillable PDF for ${placeCount(have)}. No account needed.`), trail, body });
+  return docsPage({ url: `${DOCS_URL}${d.slug}/`, title: d.title, desc: clip(`${d.h1} ${d.line} A fillable PDF for ${placeCount(have)}. No account needed.`), trail, body, top: !ads && house ? houseBar : '' });
 }
 
 // While the boards are off this page is the size guide and says so.

@@ -230,14 +230,23 @@ test('NOHM’s own ad: only with its switch, only while sponsor space is off, an
   build();
   for (const p of paths) {
     const page = at(on, p);
-    const ad = page.match(/<a class="house house--(wide|small)" href="([^"]+)" aria-label="([^"]+)">(.*?)<\/a>/s);
+    const ad = page.match(/<a class="house house--(wide|small)" href="([^"]+)">(.*?)<\/a>/s);
     assert.equal([...page.matchAll(/class="house /g)].length, 1, p);
     assert.equal(ad[1], p ? 'small' : 'wide');
     assert.equal(ad[2], '/join/landlord/?from=free-docs-billboard');
-    assert.match(ad[4], /<span class="house__from">From NOHM<\/span>/);
-    // "Free" would need the price line beside it.
-    assert.doesNotMatch(ad[0].replace(/href="[^"]*"/, ''), /sponsor|free|!|★|\d+ ?%|\$/i);
-    for (const [, src] of ad[4].matchAll(/src="([^"]+)"/g)) assert.ok(src.startsWith('/') && !src.startsWith('//') && fs.existsSync(new URL(`.${src}`, PUBLIC)), src);
+    assert.match(ad[3], /<span class="house__from">From NOHM<\/span>/);
+    const words = ad[3].replace(/<[^>]+>/g, '');
+    assert.match(words, /Get more of your life back\..*Imagine your rentals handled from the palm of your hand, with fewer calls, fewer trips/s);
+    // Nothing promised, and nothing that argues with "Sign up free" further down.
+    assert.doesNotMatch(words, /sponsor|free|!|★|—|\d+ ?%|no calls|no trips|without calls|top performer/i);
+    // The price: from pricing.js, for collecting rent, the founding line right under it.
+    if (p) assert.doesNotMatch(words, /\$/, p);
+    else assert.match(ad[3], /<span class="house__price">[^<]*<span data-rental="plan">\$7\.99<\/span>&nbsp;a&nbsp;month to collect rent, for as many rentals as you have\.<\/span> <span class="house__fine">Founding price: join before <span data-rental-date="regularFrom">March 20, 2027<\/span> and keep <span data-rental="plan">\$7\.99<\/span>\/mo for 24&nbsp;months\. Then <span data-rental="regular">\$14\.99<\/span>\/mo\.<\/span>/);
+    // The slim bar, straight under the header.
+    const bar = page.match(/<\/header>\n  <aside class="housebar" aria-label="From NOHM"><a href="\/join\/landlord\/\?from=free-docs-bar">(.*?)<\/a><\/aside>\n  <main>/);
+    assert.ok(bar, p);
+    assert.doesNotMatch(bar[1], /free|\$|!/i);
+    for (const [, src] of ad[3].matchAll(/src="([^"]+)"/g)) assert.ok(src.startsWith('/') && !src.startsWith('//') && fs.existsSync(new URL(`.${src}`, PUBLIC)), src);
     assert.doesNotMatch(page, /class="board|data-slot/, 'no sponsor board with it');
     // Never back to back with the block about the app.
     assert.ok((page.slice(page.indexOf('class="house '), page.indexOf('wrap inapp')).match(/<section/g) || []).length >= 2, p);
@@ -245,6 +254,8 @@ test('NOHM’s own ad: only with its switch, only while sponsor space is off, an
     assert.doesNotMatch(at(sold, p), /class="house|From NOHM/, p);
   }
   assert.equal(at(on, 'notice-of-entry/').includes('<img src="/img/app/'), false);
+  // Those four pages and nowhere else.
+  for (const [n, html] of on) assert.equal(/class="housebar"/.test(html), paths.some((p) => n === fileURLToPath(new URL(`${DIR}${p}index.html`, PUBLIC))), n);
   assert.doesNotMatch(at(on, 'advertise/'), /class="house/);
 });
 
