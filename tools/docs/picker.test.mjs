@@ -11,8 +11,10 @@ const read = (p) => fs.readFileSync(new URL(p, DIR), 'utf8');
 const hub = read('index.html');
 const states = [...hub.matchAll(/<option value="([a-z-]+)" data-code="([A-Z]{2})">([^<]+)<\/option>/g)].map(([, slug, code, name]) => ({ slug, code, name }));
 const names = (q) => findStates(states, q).map((s) => s.name);
-const cards = [...hub.matchAll(/<li data-kind="(pdf|app)" data-missing="([^"]*)">/g)].map(([, kind, missing]) => ({ kind, missing: missing.split(' ') }));
-const places = (slug) => cards.map((c) => whereIs(c.kind, c.missing, slug));
+const cards = [...hub.matchAll(/<li data-kind="(pdf|app)" data-missing="([^"]*)"(?: data-held="([^"]*)")?>/g)].map(([, kind, missing, held = '']) => ({ kind, missing: missing.split(' '), held: held.split(' ') }));
+const places = (slug) => cards.map((c) => whereIs(c.kind, c.missing, slug, c.held));
+// As if nothing were on hold (tools/docs/holds.json).
+const usual = (slug) => cards.map((c) => whereIs(c.kind, c.missing, slug));
 
 test('the 50 states and DC, in order, found by the start of a word, a postal code or a piece', () => {
   assert.equal(states.length, 51);
@@ -30,11 +32,16 @@ test('the 50 states and DC, in order, found by the start of a word, a postal cod
 });
 
 test('every card says the state, and the count under the picker is true', () => {
-  assert.equal(summary('Arkansas', places('arkansas')), 'Arkansas: 3 to download, 5 in the app.');
-  assert.equal(summary('Virginia', places('virginia')), 'Virginia: 2 to download, 6 in the app.');
-  assert.equal(summary('Wisconsin', places('wisconsin')), 'Wisconsin: 3 to download, 4 in the app.');
+  assert.equal(summary('Arkansas', usual('arkansas')), 'Arkansas: 3 to download, 5 in the app.');
+  assert.equal(summary('Virginia', usual('virginia')), 'Virginia: 2 to download, 6 in the app.');
+  assert.equal(summary('Wisconsin', usual('wisconsin')), 'Wisconsin: 3 to download, 4 in the app.');
   assert.equal(wordsFor('pdf', 'Arkansas'), 'Download for Arkansas');
   assert.equal(wordsFor(places('virginia')[1], 'Virginia'), 'Made in the app for Virginia');
+  // On hold: no download, and it isn't said to be anywhere else.
+  assert.equal(whereIs('pdf', ['virginia'], 'arkansas', ['arkansas']), 'held');
+  assert.equal(whereIs('pdf', ['virginia'], 'texas', ['arkansas']), 'pdf');
+  assert.equal(wordsFor('held', 'Arkansas'), 'Being updated for Arkansas');
+  assert.equal(summary('Arkansas', ['pdf', 'held', 'pdf', 'app']), 'Arkansas: 2 to download, 1 in the app, 1 being updated.');
   // A card says "Download" exactly where the file is.
   const docs = ['move-in-checklist', 'notice-of-entry', 'rent-increase-notice'];
   for (const s of states) {
@@ -45,7 +52,7 @@ test('every card says the state, and the count under the picker is true', () => 
 
 test('the filter: all, the ones to download, the ones in the app', () => {
   assert.deepEqual([...hub.matchAll(/data-filter="(\w+)" aria-pressed="(\w+)">([^<]+)</g)].map((m) => m.slice(1)), [['all', 'true', 'All'], ['pdf', 'false', 'Download now'], ['app', 'false', 'In the app']]);
-  const count = (f, slug) => places(slug).filter((w) => shows(f, w)).length;
+  const count = (f, slug) => usual(slug).filter((w) => shows(f, w)).length;
   assert.deepEqual(['all', 'pdf', 'app'].map((f) => count(f, '')), [8, 3, 5]);
   assert.deepEqual(['all', 'pdf', 'app'].map((f) => count(f, 'virginia')), [8, 2, 6]);
 });
@@ -74,7 +81,13 @@ test('built to work without the script: a real select, and links to each list of
     const page = read(`${d}/index.html`);
     assert.equal([...page.matchAll(/<tr data-state="/g)].length, 51, d);
     assert.doesNotMatch(page, /<tr[^>]* hidden/, d);
+    // Nobody can agree without it, so the list says so and shows no download.
+    assert.match(page, /<noscript><p class="noscript">Downloading needs JavaScript: before your first download you agree/, d);
   }
+});
+
+test('without scripts the lists show no download', () => {
+  assert.match(read('docs.css'), /@media \(scripting: none\) \{ \.ftable a\.get \{ display: none !important; \} \}/);
 });
 
 test('the sheet is a dialog with a combobox and a listbox', () => {

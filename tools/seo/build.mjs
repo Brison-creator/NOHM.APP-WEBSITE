@@ -23,7 +23,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ISSUES } from '../../public/book/lib/issues.js';
-import { AD_SLOTS_ON } from '../../public/free-landlord-documents/sponsors.js';
+import { AD_SLOTS_ON, HOUSE_AD_ON } from '../../public/free-landlord-documents/sponsors.js';
+import { AGREE, HONEST } from '../../public/free-landlord-documents/lib/terms.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../public');
 const HOST = 'https://nohm.app';
@@ -873,13 +874,27 @@ ${FORM_TYPES.map((t) => `        <li><a href="/landlords/forms/${t.slug}/">${htm
 
 // ── Free landlord documents (/free-landlord-documents/) ────────────
 // Owner, 2026-12-31: a page of free landlord documents, "not pushy, I want it
-// to be easy", with ad space he sells himself. No form, no sign-up and no
-// pop-up before a download. The PDFs are the app's own state legal forms left
+// to be easy", with ad space he sells himself. No NOHM account; since the same
+// day, one agreement before the first download (lib/agree.js: a typed name and a
+// confirmed email). The PDFs are the app's own state legal forms left
 // blank (tools/docs/make-pdfs.mts), only in the states where a blank one is
 // honest; the other kinds need NOHM's date counting or sums, so they are
 // listed as made in the app. NOHM writes no lease: the page says so.
 const DOCS_URL = '/free-landlord-documents/';
-const DOCS_UPDATED = '2026-12-31';
+// refreshed.json: the day the PDFs were last made (tools/docs/make-pdfs.mjs
+// writes it) and the day the last law check was finished (tools/docs/law-check.md),
+// or null while there has been none.
+const DOCS_DATES = JSON.parse(fs.readFileSync(path.join(ROOT, DOCS_URL, 'refreshed.json'), 'utf8'));
+const DOCS_UPDATED = DOCS_DATES.date;
+const monthOf = (day) => new Date(`${day}T12:00:00Z`).toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+// What really happens, and no more. Never "up to date" or "legally reviewed".
+export const refreshedLine = ({ date, lastLawCheck }) => (lastLawCheck
+  ? `Rebuilt every month from NOHM’s current forms, and checked each month for state law changes. Last checked ${monthOf(lastLawCheck)}.`
+  : `Refreshed every month from NOHM’s current forms. Last refreshed ${monthOf(date)}.`);
+// Blank forms taken down until the server's form is fixed (tools/docs/law-check.md).
+const DOC_HOLDS = JSON.parse(fs.readFileSync(new URL('../docs/holds.json', import.meta.url), 'utf8'));
+let docHolds = DOC_HOLDS;
+const isHeld = (slug, st) => docHolds.some((h) => h.document === slug && h.state === slugOf(st.name));
 const AD_URL = `${DOCS_URL}advertise/`;
 const DOCS_STYLES = ['/landlords/forms/forms.css', `${DOCS_URL}docs.css`];
 const DOCS_SCRIPT = `    <script type="module" src="${DOCS_URL}page.js"></script>`;
@@ -895,11 +910,11 @@ const APP_DOCS = [
   { slug: 'security-deposit-itemization', name: 'Security deposit itemization', line: 'What you kept from the deposit and why, with the refund added up for you.' },
   { slug: 'abandoned-property-notice', name: 'Abandoned property notice', line: 'Lists what a tenant left behind and how long you’ll hold it. All states except Wisconsin.' },
 ];
-const HONEST = 'These are general templates, not legal advice. You fill them in, check them against your own state and local rules, and send them yourself. NOHM doesn’t send or serve them. You use them at your own risk.';
 const typeBySlug = (slug) => FORM_TYPES.find((t) => t.slug === slug);
 const pdfUrl = (slug, st) => `${DOCS_URL}files/${slug}/${slugOf(st.name)}-${slug}.pdf`;
 const hasPdf = (slug, st) => fs.existsSync(path.join(ROOT, pdfUrl(slug, st)));
-const missingFrom = (slug) => FORMS.filter((st) => !hasPdf(slug, st));
+const missingFrom = (slug) => FORMS.filter((st) => !hasPdf(slug, st) && !isHeld(slug, st));
+const heldIn = (slug) => { const list = FORMS.filter((st) => isHeld(slug, st)); return list.length ? ` data-held="${slugs(list)}"` : ''; };
 
 // One ad slot, built empty: a roadside billboard. lib/slots.js hangs a
 // sponsor on it (sponsors.js). `link` false is the Advertise page's own.
@@ -923,6 +938,16 @@ const adNote = `      <p class="adnote">${html(SPONSOR_RULE)} <a href="${AD_URL}
 // While the boards are off (AD_SLOTS_ON, sponsors.js) the hub keeps this one link.
 const adLink = `    <p class="adnote adnote--link"><a href="${AD_URL}">Advertise here</a></p>`;
 
+// NOHM's own ad (HOUSE_AD_ON): quiet, dark, one real screen of the app. The
+// word "free" is not on it, so it needs no price line.
+const HOUSE_LINE = 'Your rentals, in one place.';
+const HOUSE_SUB = 'Rent, repairs and documents, on your phone.';
+const houseAd = (size) => `<a class="house house--${size}" href="/join/landlord/?from=free-docs-billboard" aria-label="From NOHM: ${attr(`${HOUSE_LINE} ${HOUSE_SUB}`)} Get NOHM">
+        <span class="house__words"><span class="house__eyebrow">NOHM for landlords</span><span class="house__line">${html(HOUSE_LINE).replace(', ', ',<br />')}</span><span class="house__sub">${html(HOUSE_SUB)}</span><span class="house__btn">Get NOHM</span></span>${size === 'wide' ? `
+        <span class="house__app"><span><img src="/img/app/landlord-dashboard-660.webp" width="660" height="1434" alt="" loading="lazy" decoding="async" /></span></span>` : ''}
+        <span class="house__from">From NOHM</span>
+      </a>`;
+
 // `pick`: the line under the picker before a state is picked, or null for no
 // picker. page.js puts the sheet (lib/picker.js) in the select's place; the
 // noscript line is for a browser where a pick can't change the page.
@@ -932,6 +957,7 @@ function docsOpening({ trail, h1, sub, pick = null, after = '' }) {
         ${crumbs(trail)}
         <h1>${html(h1)}</h1>
         <p class="sub">${html(sub)}</p>${pick ? `
+        <p class="refreshed">${html(refreshedLine(DOCS_DATES))}</p>
         <div class="pick">
           <label for="state">Your state</label>
           <select id="state">
@@ -940,16 +966,17 @@ ${FORMS.map((st) => `            <option value="${slugOf(st.name)}" data-code="$
           </select>
           <noscript><p class="picked">Without JavaScript, find your state in each document&rsquo;s own list.</p></noscript>
           <p class="picked" id="picked" role="status">${html(pick)}</p>${after}
+          <p class="agreed" id="agreed" hidden>Agreed to the document terms as <span><b></b>.</span> <button type="button">Change</button></p>
         </div>` : ''}
       </div>
     </section>`;
 }
 const slugs = (list) => list.map((st) => slugOf(st.name)).join(' ');
-const getLink = (d, href, label) => `<a class="btn btn--light" href="${href}" data-doc="${d.slug}" data-name="${attr(d.name)}" data-page="${href}" data-missing="${slugs(missingFrom(d.slug))}">${html(label)}</a>`;
+const getLink = (d, href, label) => `<a class="btn btn--light" href="${href}" data-doc="${d.slug}" data-name="${attr(d.name)}" data-page="${href}" data-missing="${slugs(missingFrom(d.slug))}"${heldIn(d.slug)}>${html(label)}</a>`;
 // The states where the app has no form of a type (Wisconsin's abandoned property).
 const notInApp = (slug) => { const have = rowsOf(typeBySlug(slug)).map((r) => r.st); return FORMS.filter((st) => !have.includes(st)); };
 const FILTERS = [['all', 'All'], ['pdf', 'Download now'], ['app', 'In the app']];
-const honest = `      <p class="honest" role="note">${html(HONEST)} <a href="/terms/#g-1">Terms</a></p>`;
+const honest = `      <p class="honest" role="note">${html(HONEST)} <a href="/terms/#g-2">Terms</a></p>`;
 
 // The one place these pages speak about NOHM (owner, 2026-12-31: "all the
 // documents are in the app, add your rentals here, we are excited to have you").
@@ -968,15 +995,15 @@ function docsLd({ url, title, desc, trail }) {
 }
 const docsPage = (o) => [o.url, page({ ...o, ogImage: FORMS_OG[0], ogAlt: FORMS_OG[1], ld: docsLd(o), scripts: ['/pricing.js'], styles: DOCS_STYLES })];
 
-function docsHubPage(ads) {
+function docsHubPage(ads, house) {
   const trail = [['/', 'Home'], ['/landlords/', 'Landlords'], [null, 'Free landlord documents']];
   const items = [
-    ...DOCS.map((d) => `        <li data-kind="pdf" data-missing="${slugs(missingFrom(d.slug))}"><article class="doc doc--file"><h2>${html(d.name)}</h2><p>${html(d.line)}</p>${getLink(d, `${DOCS_URL}${d.slug}/`, 'Download')}</article></li>`),
+    ...DOCS.map((d) => `        <li data-kind="pdf" data-missing="${slugs(missingFrom(d.slug))}"${heldIn(d.slug)}><article class="doc doc--file"><h2>${html(d.name)}</h2><p>${html(d.line)}</p>${getLink(d, `${DOCS_URL}${d.slug}/`, 'Download')}</article></li>`),
     ...APP_DOCS.map((d) => `        <li data-kind="app" data-missing="${slugs(notInApp(d.slug))}"><article class="doc doc--app"><h2>${html(d.name)}</h2><p>${html(d.line)}</p><p class="where"><b>Made in the NOHM app</b><a href="/landlords/forms/${d.slug}/">The rules, state by state</a></p></article></li>`),
   ];
   if (ads) items.splice(4, 0, `        <li class="docs__ad">${board('card')}</li>`);
   const body = [
-    docsOpening({ trail, h1: 'Free landlord documents.', sub: 'Pick your state, download, and type right in the PDF or print it. Nothing to sign up for.', pick: 'Each state has its own version.' }),
+    docsOpening({ trail, h1: 'Free landlord documents.', sub: 'Pick your state, download, and type right in the PDF or print it. No NOHM account needed. The first time, you type your name and confirm your email.', pick: 'Each state has its own version.' }),
     `    <section class="sec sec--docs wrap" aria-label="The documents">
       <div class="chips" role="group" aria-label="Show">${FILTERS.map(([k, l]) => `<button type="button" class="chip" data-filter="${k}" aria-pressed="${k === 'all'}">${l}</button>`).join('')}</div>
       <ul class="docs">
@@ -987,6 +1014,8 @@ ${honest}
     ...(ads ? [`    <section class="sec wrap" aria-label="Sponsor">
       ${board('banner')}
 ${adNote}
+    </section>`] : house ? [`    <section class="sec wrap sec--house" aria-label="From NOHM">
+      ${houseAd('wide')}
     </section>`] : []),
     section('Looking for a lease or an application?', specs([
       ['Lease', 'NOHM doesn’t write leases, so there isn’t one to download here. In the app you upload your own, and both sides sign it on their phones.'],
@@ -996,28 +1025,34 @@ ${adNote}
     ...(ads ? [] : [adLink]),
     DOCS_SCRIPT,
   ].join('\n\n');
-  return docsPage({ url: DOCS_URL, title: 'Free Landlord Documents: Fillable PDFs by State | NOHM', desc: 'Free landlord documents to download: a move-in checklist, a notice of entry and a rent increase notice, as fillable PDFs by state. No sign-up needed.', trail, body });
+  return docsPage({ url: DOCS_URL, title: 'Free Landlord Documents: Fillable PDFs by State | NOHM', desc: 'Free landlord documents to download: a move-in checklist, a notice of entry and a rent increase notice, as fillable PDFs by state. No account needed.', trail, body });
 }
 
-function docPage(d, ads) {
+function docPage(d, ads, house) {
   const t = typeBySlug(d.slug);
   const rows = rowsOf(t);
-  const have = rows.filter((r) => hasPdf(d.slug, r.st));
-  const not = rows.filter((r) => !hasPdf(d.slug, r.st));
+  const held = rows.filter((r) => isHeld(d.slug, r.st));
+  const have = rows.filter((r) => hasPdf(d.slug, r.st) && !held.includes(r));
+  const not = rows.filter((r) => !hasPdf(d.slug, r.st) && !held.includes(r));
   const trail = [['/', 'Home'], [DOCS_URL, 'Free landlord documents'], [null, d.name]];
   const body = [
-    docsOpening({ trail, h1: d.h1, sub: `${d.line} A fillable PDF for ${placeCount(have)}. Nothing to sign up for.`, pick: 'Each state has its own version.', after: `
+    docsOpening({ trail, h1: d.h1, sub: `${d.line} A fillable PDF for ${placeCount(have)}. No NOHM account needed.`, pick: 'Each state has its own version.', after: `
           ${getLink(d, '#states', 'See all the states')}` }),
     `    <section class="sec sec--docs wrap">
 ${ads ? `      ${board('page')}\n${adNote}\n` : ''}${honest}
     </section>`,
+    ...(!ads && house ? [`    <section class="sec wrap sec--house" aria-label="From NOHM">
+      ${houseAd('small')}
+    </section>`] : []),
     `    <section class="sec wrap" id="states">
       <h2 tabindex="-1">All the states.</h2>
+      <noscript><p class="noscript">${html(`Downloading needs JavaScript: before your first download you agree to the document terms and confirm your email. Turn it on and reload this page. The terms: ${AGREE}`)}</p></noscript>
       <table class="ftable ftable--docs">
         <thead><tr><th scope="col">State</th><th scope="col">When to use it</th><th scope="col">The PDF</th></tr></thead>
         <tbody>
 ${have.map(({ st, f }) => `          <tr data-state="${slugOf(st.name)}" data-when="${attr(f.when)}"><th scope="row">${html(st.name)}</th><td>${html(f.when)} <a class="rules" href="${formUrl(st, f)}">What to know</a></td><td><a class="get" href="${pdfUrl(d.slug, st)}" download aria-label="${attr(`Download the ${st.name} ${inline(d.name)}`)}">Download</a></td></tr>`).join('\n')}
 ${not.map(({ st, f }) => `          <tr data-state="${slugOf(st.name)}" data-when="${attr(f.when)}"><th scope="row">${html(st.name)}</th><td>${html(f.when)} <a class="rules" href="${formUrl(st, f)}">What to know</a></td><td>In the NOHM app</td></tr>`).join('\n')}
+${held.map(({ st, f }) => `          <tr data-state="${slugOf(st.name)}" data-when="Being updated."><th scope="row">${html(st.name)}</th><td>${html(f.when)} <a class="rules" href="${formUrl(st, f)}">What to know</a></td><td>Being updated</td></tr>`).join('\n')}
         </tbody>
       </table>
       <p class="every" id="every" hidden><button type="button">Show all the states</button></p>${not.length ? `
@@ -1027,7 +1062,7 @@ ${not.map(({ st, f }) => `          <tr data-state="${slugOf(st.name)}" data-whe
     inApp.replace('All of these documents are', 'This document is').replace('fill them in', 'fill it in'),
     DOCS_SCRIPT,
   ].join('\n\n');
-  return docsPage({ url: `${DOCS_URL}${d.slug}/`, title: d.title, desc: clip(`${d.h1} ${d.line} A fillable PDF for ${placeCount(have)}. No sign-up needed.`), trail, body });
+  return docsPage({ url: `${DOCS_URL}${d.slug}/`, title: d.title, desc: clip(`${d.h1} ${d.line} A fillable PDF for ${placeCount(have)}. No account needed.`), trail, body });
 }
 
 // While the boards are off this page is the size guide and says so.
@@ -1223,7 +1258,8 @@ ${list.map(([href, name, line]) => `        <li><a href="${href}">${text(name)}<
 }
 
 // `ads`: tools/docs/docs.test.mjs builds the pages both ways.
-export function build(ads = AD_SLOTS_ON) {
+export function build(ads = AD_SLOTS_ON, holds = DOC_HOLDS, house = HOUSE_AD_ON) {
+  docHolds = holds;
   const out = new Map();
   for (const s of SERVICES) out.set(...servicePage(s));
   for (const s of SERVICES) out.set(...proPage(s));
@@ -1235,8 +1271,8 @@ export function build(ads = AD_SLOTS_ON) {
     out.set(...formsStatePage(st));
     for (const f of st.forms) out.set(...formPage(st, f));
   }
-  out.set(...docsHubPage(ads));
-  for (const d of DOCS) out.set(...docPage(d, ads));
+  out.set(...docsHubPage(ads, house));
+  for (const d of DOCS) out.set(...docPage(d, ads, house));
   out.set(...advertisePage(ads));
   out.set(...guidesHubPage());
   for (const g of GUIDES) out.set(...guidePage(g));

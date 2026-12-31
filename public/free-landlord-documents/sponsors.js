@@ -6,6 +6,12 @@
 // pages it writes. Off at launch (owner, 2026-12-31).
 export const AD_SLOTS_ON = false;
 
+// NOHM's own ad, in the banner's place on the hub and a small one on each
+// document's page. Separate from AD_SLOTS_ON, and only while that is off: a
+// sponsor's board takes the same place. Labelled "From NOHM", never
+// "Sponsored". Change it, run node tools/seo/build.mjs, commit.
+export const HOUSE_AD_ON = true;
+
 // To sell a spot, add one
 // block to SPONSORS below; to end it early, delete the block. Nothing else.
 //
