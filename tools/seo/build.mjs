@@ -1073,7 +1073,8 @@ function docPage(d, ads, house) {
   const same = sameEverywhere(d);
   const trail = [['/', 'Home'], [DOCS_URL, 'Free landlord documents'], [null, d.name]];
   const when = ({ st, f }) => (t ? `<td>${f ? `${html(f.when)} <a class="rules" href="${formUrl(st, f)}">What to know</a>` : ''}</td>` : '');
-  const row = (r, said, cell) => `          <tr data-state="${slugOf(r.st.name)}" data-when="${attr(said)}"><th scope="row">${html(r.st.name)}</th>${when(r)}<td>${cell}</td></tr>`;
+  const stName = (r) => (!same && hasPdf(d.slug, r.st) ? `<a href="${stateDocUrl(d, r.st)}">${html(r.st.name)}</a>` : html(r.st.name));
+  const row = (r, said, cell) => `          <tr data-state="${slugOf(r.st.name)}" data-when="${attr(said)}"><th scope="row">${stName(r)}</th>${when(r)}<td>${cell}</td></tr>`;
   const names = (list) => list.map((r) => r.st.name).join(', ').replace(/, ([^,]+)$/, list.length > 2 ? ', and $1' : ' and $1');
   const body = [
     docsOpening({ trail, h1: d.h1, sub: `${d.line} A fillable PDF for ${placeCount(have)}. No NOHM account needed.`, pick: same ? 'The same form in all the states.' : 'Each state has its own version.', after: `
@@ -1109,6 +1110,63 @@ ${[
     DOCS_SCRIPT,
   ].join('\n\n');
   return docsPage({ url: `${DOCS_URL}${d.slug}/`, title: d.title, desc: clip(`${d.h1} ${d.line} A fillable PDF for ${placeCount(have)}. No account needed.`), trail, body, top: !ads && house ? houseBar : '' });
+}
+
+// One state's own page for a document whose paper differs by state
+// ("Arkansas notice of entry"): the law it cites, what to know there, and the
+// download for that state. The picker is fixed to the state (page.js,
+// `data-fix`); picking another goes to the document's page.
+const stateDocUrl = (d, st) => `${DOCS_URL}${d.slug}/${slugOf(st.name)}/`;
+const STATE_DOCS = () => DOCS.filter((d) => !sameEverywhere(d));
+function stateDocPage(d, st, house) {
+  const t = d.type ? typeBySlug(d.type) : null;
+  const f = t ? rowsOf(t).find((r) => r.st === st)?.f : null;
+  const law = DOC_ROWS.find((x) => x.document === d.slug && x.state === st.code);
+  const name = inline(d.name);
+  const url = stateDocUrl(d, st);
+  const back = `${DOCS_URL}${d.slug}/`;
+  const trail = [['/', 'Home'], [DOCS_URL, 'Free landlord documents'], [back, d.name], [null, st.name]];
+  const title = `Free ${st.name} ${titled(d.name)} PDF | NOHM`;
+  const said = f ? f.when : 'A fillable PDF to download.';
+  const cites = law.citations.flatMap((c) => c.split(/;\s*/));
+  const facts = [...(f ? [['When to use it', f.when]] : []), ...(cites.length ? [['The law it cites', cites.join('; ')]] : []), ['What you get', 'A fillable PDF to type in or print']];
+  const others = FORMS.filter((o) => o !== st && hasPdf(d.slug, o));
+  const here = STATE_DOCS().filter((o) => o !== d && hasPdf(o.slug, st));
+  const general = DOCS.filter((o) => sameEverywhere(o));
+  const opening = docsOpening({ trail, h1: `Free ${st.name} ${name}.`, sub: `${d.line} A fillable PDF for ${st.name}. No NOHM account needed.`, pick: `${st.name}: ${said}`, after: `
+          ${getLink(d, back, `Download for ${st.name}`)}` }).replace('<select id="state">', `<select id="state" data-fix="${slugOf(st.name)}" data-page="${back}">`);
+  const body = [
+    opening,
+    `    <section class="sec sec--docs wrap">
+${honest}
+    </section>`,
+    `    <section class="sec wrap" id="states">
+      <h2 tabindex="-1">At a glance.</h2>
+      <div data-state="${slugOf(st.name)}" data-when="${attr(said)}">
+${specs(facts)}
+      </div>
+      <p class="every" id="every" hidden></p>
+    </section>`,
+    f && f.notes.length ? section(`What to know in ${st.name}.`, `      <ul class="form-notes">
+${f.notes.map((n) => `        <li>${html(n)}</li>`).join('\n')}
+      </ul>
+      <p class="note"><a href="${formUrl(st, f)}">${html(`${st.name} ${inline(f.label)}: the rules in full`)}</a></p>`) : '',
+    law.sources.length ? section('Read the law.', `      <p class="form-src form-src--page">${law.sources.map((u) => `<a href="${esc(u)}" rel="nofollow noopener" target="_blank">${esc(host(u))}</a>`).join(', ')}</p>`) : '',
+    ...(house ? [`    <section class="sec wrap sec--house" aria-label="From NOHM">
+      ${houseAd('small')}
+    </section>`] : []),
+    others.length ? `    <section class="sec wrap">
+      <h2>The ${html(name)} in other states.</h2>
+      <ul class="forms-index forms-states">
+        <li>${others.map((o) => `<a href="${stateDocUrl(d, o)}">${html(o.name)}</a>`).join('')}</li>
+      </ul>
+    </section>` : '',
+    more(`More free ${st.name} documents.`, [...here.map((o) => [stateDocUrl(o, st), o.name, `Fillable PDF for ${st.name}`]), ...general.map((o) => [`${DOCS_URL}${o.slug}/`, o.name, 'Fillable PDF']), [DOCS_URL, 'All the documents', 'Free landlord documents'], [stateUrl(st), `${st.name} landlord forms and rules`, 'Notices and forms']]),
+    inApp.replace('The state notices and checklists here are in the NOHM app too.', 'Got rentals? NOHM it.').replace('Add your rentals and fill them in on your phone. ', 'Add your rentals. '),
+    DOCS_SCRIPT,
+  ].filter(Boolean).join('\n\n');
+  const desc = clip(`Free ${st.name} ${name}, a fillable PDF. ${f ? `When: ${inline(f.when)} ` : ''}${cites.length ? `The law: ${cites[0]}. ` : ''}No account needed.`);
+  return docsPage({ url, title, desc, trail, body, top: house ? houseBar : '' });
 }
 
 // While the boards are off this page is the size guide and says so.
@@ -1319,6 +1377,7 @@ export function build(ads = AD_SLOTS_ON, holds = DOC_HOLDS, house = HOUSE_AD_ON)
   }
   out.set(...docsHubPage(ads, house));
   for (const d of DOCS) out.set(...docPage(d, ads, house));
+  for (const d of STATE_DOCS()) for (const st of FORMS) if (hasPdf(d.slug, st)) out.set(...stateDocPage(d, st, !ads && house));
   out.set(...advertisePage(ads));
   out.set(...guidesHubPage());
   for (const g of GUIDES) out.set(...guidePage(g));

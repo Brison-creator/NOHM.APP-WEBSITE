@@ -562,7 +562,9 @@ const NOT_SAID = /Certn|RENTAL_APPLICATION_FEE|data-rental="application"|paidScr
 
 test('background and credit checks: said in those words, with no price, provider or income check', async () => {
   const legal = new Set(['terms/index.html', 'privacy/index.html']);
-  const files = (await walk('')).filter((f) => !f.startsWith('vendor/') && !f.startsWith('landlords/forms/') && !f.startsWith('landlords/guides/'));
+  const files = (await walk('')).filter((f) => !f.startsWith('vendor/') && !f.startsWith('landlords/forms/') && !f.startsWith('landlords/guides/')
+    // A state's own page for a free document quotes that state's rules, as the forms pages do.
+    && !/^free-landlord-documents\/[a-z-]+\/[a-z-]+\//.test(f));
   for (const f of files) {
     if (legal.has(f)) continue;
     // The free blank notice of that name (/free-landlord-documents/) is a paper the

@@ -386,8 +386,10 @@ test('NOHM’s own ad: only with its switch, only while sponsor space is off, an
     assert.doesNotMatch(at(sold, p), /class="house|From NOHM/, p);
   }
   assert.equal(at(on, 'notice-of-entry/').includes('<img src="/img/app/'), false);
-  // Those four pages and nowhere else.
-  for (const [n, html] of on) assert.equal(/class="housebar"/.test(html), paths.some((p) => n === fileURLToPath(new URL(`${DIR}${p}index.html`, PUBLIC))), n);
+  // Those pages, each document's state pages, and nowhere else.
+  const statePage = (n) => /free-landlord-documents\/[a-z-]+\/[a-z-]+\/index\.html$/.test(n);
+  for (const [n, html] of on) assert.equal(/class="housebar"/.test(html), statePage(n) || paths.some((p) => n === fileURLToPath(new URL(`${DIR}${p}index.html`, PUBLIC))), n);
+  for (const [n, html] of off) if (statePage(n)) assert.doesNotMatch(html, /class="house|From NOHM/, n);
   assert.doesNotMatch(at(on, 'advertise/'), /class="house/);
 });
 
@@ -401,4 +403,25 @@ test('every sponsor in the data file can be shown, and its picture is there', ()
     assert.deepEqual(sponsorProblems(s), [], s.name);
     assert.ok(fs.existsSync(new URL(`.${s.image}`, PUBLIC)), `${s.name}: ${s.image}`);
   }
+});
+
+test('a state’s own page: one for every state-specific paper given out, fixed to that state, in the sitemap', () => {
+  const slugOf = (n) => n.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  const names = new Map([...hub.matchAll(/<option value="([^"]+)" data-code="([A-Z]{2})">/g)].map((m) => [m[2], m[1]]));
+  const rows = statutes.filter((x) => x.pdf && !x.version.startsWith('US/'));
+  assert.equal(rows.length, 300);
+  const sitemap = read('sitemap.xml');
+  for (const x of rows) {
+    const url = `${DIR}${x.document}/${names.get(x.state)}/`;
+    const page = read(`${url}index.html`);
+    assert.match(page, new RegExp(`<select id="state" data-fix="${names.get(x.state)}" data-page="/${DIR}${x.document}/">`), url);
+    assert.match(page, new RegExp(`<link rel="canonical" href="https://nohm.app/${url}" />`), url);
+    assert.match(page, /<title>Free [^<]+ PDF \| NOHM<\/title>/, url);
+    assert.ok(sitemap.includes(`<loc>https://nohm.app/${url}</loc>`), url);
+    for (const c of x.citations.flatMap((c) => c.split(/;\s*/))) assert.ok(page.includes(c.replace(/&/g, '&amp;')), `${url}: ${c}`);
+    // NOHM's own words (the state's notes below are quoted from the forms pages).
+    assert.doesNotMatch(page.slice(0, page.indexOf('id="states"')), /official|verified|compliant|guarantee|always free|free forever|—/i, url);
+  }
+  // A paper that is the same in every state has no state pages.
+  assert.equal(fs.existsSync(new URL(`${DIR}rental-application/arkansas/index.html`, PUBLIC)), false);
 });

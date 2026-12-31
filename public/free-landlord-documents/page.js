@@ -74,13 +74,16 @@ function start(select) {
     else line.textContent = `${state.name}: ${$(`[data-state="${state.slug}"]`).dataset.when}`;
   }
 
+  // A state's own page (data-fix) is about that state: another pick goes to the document's page.
+  const fixed = states.find((s) => s.slug === select.dataset.fix) || null;
   const picker = makePicker(select, states, (s) => {
     state = s;
     saveState(s, store);
+    if (fixed && s !== fixed) return void window.location.assign(`${select.dataset.page}#states`);
     draw();
   });
   function recall() {
-    state = savedState(states, store) || state;
+    state = fixed || savedState(states, store) || state;
     picker.show(state);
     draw();
   }
