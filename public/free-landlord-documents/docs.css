@@ -3,10 +3,10 @@
    /topic.css and /landlords/forms/forms.css. */
 
 .pick { max-width: 480px; }
-.pick label { display: block; margin: 0 0 8px; font-size: 15px; font-weight: var(--weight-ui-strong); color: #171a20; }
+.pick label { display: block; margin: 0 0 10px; font-size: 12px; letter-spacing: 0.16em; text-transform: uppercase; font-weight: var(--weight-ui-strong); color: #393c41; }
 /* The plain select is the field until page.js swaps it, at the same size. */
 .pick select, .field {
-  width: 100%; height: 64px; padding: 0 20px; box-sizing: border-box; border: 2px solid #356CA3; border-radius: 12px; appearance: none;
+  width: 100%; height: 64px; padding: 0 20px; box-sizing: border-box; border: 1px solid #171a20; border-radius: 4px; appearance: none;
   background: #fff; font: var(--weight-ui-strong) 20px var(--font-text); color: #171a20; text-align: left;
 }
 .field { display: flex; align-items: center; justify-content: space-between; gap: 12px; cursor: pointer; }
@@ -20,7 +20,7 @@
 /* The sheet: the whole width of a phone, a panel in the middle of a desktop. */
 .sheet {
   position: fixed; inset: 12px 0 0; width: 100%; max-width: none; height: auto; max-height: none; margin: 0; padding: 0; border: 0;
-  border-radius: 16px 16px 0 0; background: #fff; color: #171a20; font-family: var(--font-text); overflow: hidden;
+  border-radius: 8px 8px 0 0; background: #fff; color: #171a20; font-family: var(--font-text); overflow: hidden;
 }
 .sheet[open] { display: flex; flex-direction: column; }
 .sheet::backdrop { background: rgba(23, 26, 32, 0.5); }
@@ -28,22 +28,78 @@ html:has(.sheet[open]) { overflow: hidden; }
 .sheet__top { flex: none; display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 8px 12px; padding: 12px 20px 16px; border-bottom: 1px solid #e6e7e9; }
 .sheet__top h2 { margin: 0; text-align: left; font-family: var(--font-display); font-size: 24px; line-height: 1.2; font-weight: var(--weight-heading); letter-spacing: var(--tracking-title); }
 .sheet__close { min-height: 48px; margin-right: -12px; padding: 0 12px; border: 0; background: none; font: var(--weight-ui) 16px var(--font-text); color: #356CA3; cursor: pointer; }
-.sheet__search { grid-column: 1 / -1; width: 100%; height: 56px; padding: 0 16px; box-sizing: border-box; border: 1px solid #6e6e73; border-radius: 12px; background: #fff; font: var(--weight-ui) 18px var(--font-text); color: #171a20; }
+.sheet__search { grid-column: 1 / -1; width: 100%; height: 56px; padding: 0 16px; box-sizing: border-box; border: 1px solid #6e6e73; border-radius: 4px; background: #fff; font: var(--weight-ui) 18px var(--font-text); color: #171a20; }
 .sheet__search:focus { outline: 2px solid #356CA3; outline-offset: 0; border-color: #356CA3; }
 .sheet__search::placeholder { color: #6e6e73; opacity: 1; }
 .sheet__list { flex: 1; min-height: 0; margin: 0; padding: 8px 8px 24px; list-style: none; overflow-y: auto; overscroll-behavior: contain; }
-.sheet__list li { display: flex; align-items: center; justify-content: space-between; min-height: 56px; padding: 0 12px; box-sizing: border-box; border-radius: 8px; font-size: 18px; font-weight: var(--weight-ui); cursor: pointer; }
+.sheet__list li { display: flex; align-items: center; justify-content: space-between; min-height: 56px; padding: 0 12px; box-sizing: border-box; border-bottom: 1px solid #e6e7e9; font-size: 18px; font-weight: var(--weight-ui); cursor: pointer; }
 .sheet__list li:hover { background: #f4f4f4; }
 .sheet__list li.is-active { background: #e9f0f7; }
 .sheet__list li[aria-selected="true"] { font-weight: var(--weight-ui-strong); color: #356CA3; }
 .sheet__list li[aria-selected="true"]::after { content: ""; flex: none; width: 8px; height: 15px; margin: -4px 6px 0 0; border: solid #356CA3; border-width: 0 3px 3px 0; transform: rotate(45deg); }
 .sheet__none { margin: 0; padding: 0 20px; font-size: 17px; color: #393c41; }
 .sheet__none:not(:empty) { padding-top: 20px; }
-@media (min-width: 700px) { .sheet { inset: 0; width: 480px; height: min(680px, calc(100dvh - 48px)); margin: auto; border-radius: 16px; } }
+@media (min-width: 700px) { .sheet { inset: 0; width: 480px; height: min(680px, calc(100dvh - 48px)); margin: auto; border-radius: 6px; } }
+
+/* The agreement (lib/agree.js), in the same sheet. */
+.refreshed { margin: -8px 0 20px; font-size: 16px; line-height: 1.5; color: #393c41; }
+.agreed { margin: 6px 0 0; font-size: 15px; line-height: 1.5; color: #393c41; overflow-wrap: anywhere; }
+.agreed span { display: inline-block; max-width: 100%; }
+.agreed b { font-weight: var(--weight-ui-strong); }
+.agreed button { min-height: 44px; margin: -11px 0; padding: 0 6px; border: 0; background: none; font: var(--weight-ui) 15px var(--font-text); color: #356CA3; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.sheet__body { flex: 1; min-height: 0; padding: 20px 24px calc(28px + env(safe-area-inset-bottom)); overflow-y: auto; overscroll-behavior: contain; }
+.agree .sheet__top { padding: 8px 24px; }
+.agree h2:focus { outline: none; }
+.agree a:not(.b-btn) { color: #356CA3; text-underline-offset: 3px; }
+.agree__terms { margin: 0 0 24px; padding: 16px 18px; border: 1px solid #d0d1d2; border-radius: 4px; }
+.agree__terms p { margin: 0 0 10px; font-size: 15px; line-height: 1.55; color: #393c41; }
+.agree__terms p:last-child { margin: 0; }
+.agree__note { margin: 0 0 20px; font-size: 16px; line-height: 1.5; color: #393c41; }
+.agree__form + .agree__note { margin-top: 24px; }
+.agree__field { margin: 0 0 20px; }
+.agree__field label { display: block; margin: 0 0 8px; font-size: 16px; line-height: 1.45; font-weight: var(--weight-ui-strong); color: #171a20; overflow-wrap: anywhere; }
+.agree__field label span { font-weight: var(--weight-body); color: #56585d; }
+.agree__field label span::before { content: " · "; }
+.agree__field input { width: 100%; box-sizing: border-box; color: #171a20; border-radius: 0; appearance: none; }
+/* The name, on a line like a signature's: the heading face, still plain text. */
+.agree__field .agree__sign { height: 50px; padding: 4px 0 2px; border: 0; border-bottom: 1px solid #171a20; background: none; font: var(--weight-heading) 23px var(--font-display); letter-spacing: var(--tracking-title); }
+.agree__field .agree__code { font-size: 30px; height: 60px; letter-spacing: 0.32em; font-variant-numeric: tabular-nums; }
+.agree__field .agree__box { height: 50px; padding: 0 14px; border: 1px solid #6e6e73; border-radius: 4px; background: #fff; font: var(--weight-body-strong) 17px var(--font-text); }
+.agree__field input:focus { outline: 2px solid #356CA3; outline-offset: 0; }
+.agree__field .agree__sign:focus { outline: 0; border-color: #356CA3; box-shadow: 0 1px 0 1px #356CA3; clip-path: inset(0 0 -3px); }
+.agree__field [aria-invalid] { border-bottom-width: 2px; }
+.agree__said { margin: 0; font-size: 16px; color: #393c41; text-align: center; }
+/* The sign-in buttons, as /book/book.css has them for /join; the code by
+   email is the quiet one. */
+.agree .b-btn { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 50px; padding: 0 16px; border: 1px solid transparent; border-radius: 4px; box-sizing: border-box; background: #171a20; color: #fff; font: var(--weight-ui) var(--size-button)/1.2 var(--font-text); text-decoration: none; cursor: pointer; }
+.agree .b-btn:hover { background: #393c41; }
+.agree .b-btn.sec { border-color: #171a20; background: #fff; color: #171a20; }
+.agree .b-btn.sec:hover { background: #f4f4f4; }
+.agree .b-btn:disabled { border-color: transparent; background: #e6e7e9; color: #56585d; cursor: default; }
+.agree .b-btn.b-apple { gap: 8px; background: #000; color: #fff; font-weight: var(--weight-ui-strong); }
+.agree .b-btn.b-apple:hover { background: #1c1c1e; }
+.agree .b-btn.b-apple:disabled { opacity: .6; }
+.b-apple-logo { flex: none; height: 20px; width: 15px; margin-top: -3px; fill: currentColor; }
+.agree__ways { display: grid; gap: 12px; margin: 0 0 12px; }
+.agree__ways[hidden], .agree__ways > [hidden], .agreed[hidden] { display: none; }
+.b-google { min-height: 44px; display: flex; justify-content: center; align-items: center; }
+.b-applerow .b-or { display: none; }
+.agree .b-or { display: flex; align-items: center; gap: 14px; margin: 4px 0 0; font-size: 14px; color: #56585d; }
+.agree .b-applerow .b-or { display: none; }
+.agree .b-or::before, .agree .b-or::after { content: ""; flex: 1; height: 1px; background: #e6e7e9; }
+.agree .b-link { display: block; width: 100%; min-height: 48px; border: 0; background: none; font: var(--weight-ui) 16px var(--font-text); color: #356CA3; cursor: pointer; }
+.agree .b-link:disabled { color: #56585d; cursor: default; }
+.agree .b-err { margin: 8px 0 0; font-size: 16px; line-height: 1.4; font-weight: var(--weight-ui-strong); color: #171a20; }
+.agree .b-err:not(:empty)::before { content: "! "; }
+.agree .b-err:empty { display: none; }
+.agree button:focus-visible, .agree a:focus-visible, .agreed button:focus-visible { outline: 3px solid #004990; outline-offset: 2px; }
+/* Without scripts nobody can agree, so the lists offer no download. */
+.noscript { margin: 0 auto 20px; max-width: 760px; padding: 0 12px; font-size: 17px; line-height: 1.5; color: #171a20; }
+@media (scripting: none) { .ftable .get { display: none !important; } }
 
 /* The filter: one of three. */
 .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 16px; }
-.chip { min-height: 48px; padding: 0 16px; border: 1px solid #d0d1d2; border-radius: 24px; background: #fff; font: var(--weight-ui) 16px var(--font-text); color: #393c41; cursor: pointer; }
+.chip { min-height: 48px; padding: 0 16px; border: 1px solid #d0d1d2; border-radius: 4px; background: #fff; font: var(--weight-ui) 16px var(--font-text); color: #393c41; cursor: pointer; }
 .chip:hover { background: #f4f4f4; }
 .chip[aria-pressed="true"] { border-color: #171a20; background: #171a20; color: #fff; }
 .field:focus-visible, .chip:focus-visible, .sheet__close:focus-visible, .every button:focus-visible { outline: 3px solid #004990; outline-offset: 2px; }
@@ -57,10 +113,11 @@ html:has(.sheet[open]) { overflow: hidden; }
 
 .docs { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
 .docs > li { display: flex; flex-direction: column; }
-.doc { flex: 1; display: flex; flex-direction: column; padding: 22px 20px; border-radius: 12px; background: #f4f4f4; }
+.doc { flex: 1; display: flex; flex-direction: column; padding: 24px 22px; border-radius: 4px; background: #f4f4f4; }
 .doc h2, .doc h3 { margin: 0 0 8px; text-align: left; font-size: 22px; line-height: 1.2; font-family: var(--font-display); font-weight: var(--weight-heading); letter-spacing: var(--tracking-title); word-spacing: normal; color: #171a20; }
 .doc p { margin: 0 0 16px; font-size: 16px; line-height: 1.5; color: #393c41; }
 .doc .btn { flex: none; width: 100%; min-width: 0; margin-top: auto; padding: 0 12px; box-sizing: border-box; text-align: center; }
+.btn.btn--held, .btn.btn--held:hover { border-color: transparent; background: none; color: #393c41; cursor: default; }
 .doc .where { margin: auto 0 0; font-size: 15px; line-height: 1.5; color: #6e6e73; }
 .doc .where b { display: block; font-weight: var(--weight-ui-strong); color: #393c41; }
 .doc .where a { color: #356CA3; }
@@ -75,12 +132,58 @@ html:has(.sheet[open]) { overflow: hidden; }
 .inapp .price-line { margin: 10px 0 16px; font-size: 14px; color: #6e6e73; }
 
 /* A document's own page: every state, one tap each. */
-.ftable a.get { color: #356CA3; font-weight: var(--weight-ui-strong); white-space: nowrap; }
+.ftable .get { padding: 0; border: 0; background: none; font: inherit; font-weight: var(--weight-ui-strong); color: #356CA3; text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; cursor: pointer; }
+[data-file][aria-busy="true"] { opacity: 0.6; cursor: progress; }
+.file-said { margin: 0; font-size: 16px; line-height: 1.5; color: #9b1c1c; }
+.file-said:not(:empty) { margin-top: 12px; }
 .ftable .rules { color: #6e6e73; }
 @media (max-width: 699px) {
-  .ftable a.get { display: inline-block; padding: 8px 0; }
+  .ftable .get { display: inline-block; padding: 12px 0; }
   .ftable--docs td:last-child { color: #393c41; }
 }
+
+/* ── NOHM's own ad (HOUSE_AD_ON, sponsors.js) ────────────────────────
+   One quiet dark panel in a hairline frame. The app screen stands at its foot
+   and runs off it. No motion. */
+.house { position: relative; display: block; max-width: 1000px; margin: 0 auto; box-sizing: border-box; overflow: hidden; border-radius: 4px; background: #171a20; color: #f7f7f5; text-decoration: none; font-family: var(--font-text); }
+.house::after { content: ""; position: absolute; inset: 10px; border: 1px solid rgba(255, 255, 255, 0.22); border-radius: 2px; pointer-events: none; }
+.house > span, .house__words > * { display: block; }
+.house__words { padding: 52px 36px 0; }
+.house__eyebrow { font-size: 11px; line-height: 1.4; letter-spacing: 0.24em; text-transform: uppercase; font-weight: var(--weight-ui); color: #c9ccd1; }
+.house__eyebrow::after { content: ""; display: block; width: 28px; height: 1px; margin: 22px 0; background: #7ea6cd; }
+.house__line { font-family: var(--font-display); font-weight: var(--weight-heading); font-size: 36px; line-height: 1.12; letter-spacing: -0.03em; color: #fff; }
+.house__sub { max-width: 22em; margin-top: 16px; font-size: 17px; line-height: 1.55; color: #c9ccd1; }
+.house__price { max-width: 23em; margin-top: 24px; font-size: 17px; line-height: 1.5; color: #fff; }
+.house__fine { max-width: 30em; margin-top: 10px; font-size: 13px; line-height: 1.55; color: #a9adb3; }
+.house .house__btn { display: inline-flex; align-items: center; min-height: 48px; margin-top: 28px; padding: 0 28px; box-sizing: border-box; border: 1px solid rgba(255, 255, 255, 0.6); border-radius: 2px; font-size: 15px; letter-spacing: 0.02em; font-weight: var(--weight-ui); color: #fff; }
+.house:hover .house__btn { background: #fff; color: #171a20; }
+.house__app { width: 224px; height: 290px; margin: 44px auto 11px; box-sizing: border-box; padding: 6px 6px 0; border: 1px solid rgba(255, 255, 255, 0.4); border-bottom: 0; border-radius: 28px 28px 0 0; overflow: hidden; }
+/* The empty strip a phone's clock sits in is mostly cut away. */
+.house__app span { display: block; height: 100%; overflow: hidden; border-radius: 21px 21px 0 0; background: #fff; }
+.house__app img { display: block; width: 100%; height: auto; margin-top: -16px; }
+.house .house__from { position: absolute; z-index: 1; right: 24px; top: 22px; font-size: 10px; letter-spacing: 0.2em; text-transform: uppercase; font-weight: var(--weight-ui); color: #a9adb3; }
+a.house:focus-visible { outline: 3px solid #004990; outline-offset: 4px; }
+.sec.sec--house { padding-top: 40px; }
+@media (min-width: 760px) {
+  .house--wide { display: grid; grid-template-columns: 1fr 300px; min-height: 420px; }
+  .house--wide .house__words { align-self: center; padding: 56px 0 56px 72px; }
+  .house--wide .house__line { font-size: 52px; }
+  .house--wide .house__app { width: 236px; height: 460px; align-self: end; margin: 60px 0 11px; }
+}
+/* The slim bar under the site's header: one line, scrolls away with the page. */
+.housebar { height: 48px; box-sizing: border-box; overflow: hidden; background: #171a20; border-bottom: 1px solid #3f444c; }
+.housebar a { display: flex; align-items: center; justify-content: space-between; gap: 16px; height: 47px; padding: 0 20px; white-space: nowrap; font-family: var(--font-text); font-size: 14px; color: #f7f7f5; text-decoration: none; }
+.housebar__eyebrow { display: none; font-size: 11px; letter-spacing: 0.24em; text-transform: uppercase; font-weight: var(--weight-ui); color: #c9ccd1; }
+.housebar__btn { padding: 6px 12px; border: 1px solid rgba(255, 255, 255, 0.5); border-radius: 2px; font-size: 12px; line-height: 16px; letter-spacing: 0.02em; font-weight: var(--weight-ui); }
+.housebar a:hover .housebar__btn { background: #fff; color: #171a20; }
+.housebar a:focus-visible { outline: 2px solid #fff; outline-offset: -4px; }
+@media (min-width: 600px) {
+  .housebar a { justify-content: center; gap: 28px; }
+  .housebar__eyebrow { display: block; }
+}
+.house--small { max-width: 640px; }
+.house--small .house__words { padding: 48px 36px 48px; }
+.house--small .house__line { font-size: 28px; }
 
 /* ── The billboards ──────────────────────────────────────────────────
    One roadside board for every ad slot, sold or not: lamps along the top,

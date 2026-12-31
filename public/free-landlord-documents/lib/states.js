@@ -17,8 +17,9 @@ export function findStates(states, query) {
   return found.length ? found : states.filter((s) => words(s).includes(q));
 }
 
-/** Where a document is for a state: 'pdf', 'app', or 'none' (no such form there). `missing` is the states a PDF, or the app's form, leaves out. */
-export function whereIs(kind, missing, state) {
+/** Where a document is for a state: 'pdf', 'app', 'none' (no such form there) or 'held' (on hold, tools/docs/holds.json). `missing` is the states a PDF, or the app's form, leaves out. */
+export function whereIs(kind, missing, state, held = []) {
+  if (state && held.includes(state)) return 'held';
   if (!state || !missing.includes(state)) return kind;
   return kind === 'pdf' ? 'app' : 'none';
 }
@@ -28,11 +29,14 @@ export const wordsFor = (where, name) => ({
   pdf: `Download for ${name}`,
   app: `Made in the app for ${name}`,
   none: `Not made for ${name}`,
+  held: `Being updated for ${name}`,
 }[where]);
 
 /** "Arkansas: 3 to download, 5 in the app." */
-export const summary = (name, places) =>
-  `${name}: ${places.filter((p) => p === 'pdf').length} to download, ${places.filter((p) => p === 'app').length} in the app.`;
+export function summary(name, places) {
+  const n = (where) => places.filter((p) => p === where).length;
+  return `${name}: ${n('pdf')} to download, ${n('app')} in the app${n('held') ? `, ${n('held')} being updated` : ''}.`;
+}
 
 /** Whether a card shows under a filter chip: 'all', 'pdf' or 'app'. */
 export const shows = (filter, where) => filter === 'all' || filter === where;
