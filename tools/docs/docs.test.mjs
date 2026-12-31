@@ -80,7 +80,7 @@ test('statutes.json: a row for every one of the server’s documents in every st
       // Given out: its version and a print of its words. Held: the server's reason.
       assert.equal(/^[0-9a-f]{12}$/.test(x.words ?? ''), x.pdf, `${x.state} ${d.slug}`);
       assert.equal(typeof x.reason === 'string' && x.reason.length > 0, !x.pdf, `${x.state} ${d.slug}`);
-      if (x.pdf) assert.match(x.version, new RegExp(`^US(-${x.state})?/[A-Z_]+@\\d{4}-\\d{2}-\\d{2}$`));
+      if (x.pdf) assert.match(x.version, new RegExp(`^US(-${x.state})?/[A-Z_]+(-GENERAL)?@\\d{4}-\\d{2}-\\d{2}$`));
       assert.ok(Array.isArray(x.citations) && Array.isArray(x.sources));
       // The app's own form of that kind, where the catalog has one.
       assert.equal(Boolean(x.form), Boolean(d.type), `${x.state} ${d.slug}`);
@@ -182,7 +182,8 @@ test('every listed document has its own page, in the sitemap, with a plain title
     assert.equal(waiting, info.type ? 0 : 51 - pdfCount(d), d);
   }
   assert.equal(titles.size, single.length);
-  assert.ok(pdfCount('fixed-term-lease') < 51 && single.find(([d]) => d === 'fixed-term-lease')[1].includes('<tr data-state="arkansas" data-when="Being confirmed."><th scope="row">Arkansas</th><td>Being confirmed</td></tr>') === !statutes.find((x) => x.state === 'AR' && x.document === 'fixed-term-lease').pdf);
+  // Every state has a lease (the general one where the state's rules aren't confirmed twice).
+  assert.ok(pdfCount('fixed-term-lease') === 51 && single.find(([d]) => d === 'fixed-term-lease')[1].includes('<tr data-state="arkansas" data-when="Being confirmed."><th scope="row">Arkansas</th><td>Being confirmed</td></tr>') === !statutes.find((x) => x.state === 'AR' && x.document === 'fixed-term-lease').pdf);
 });
 
 test('a hold takes that state’s blank form off the pages, and nothing else', () => {
@@ -409,7 +410,7 @@ test('a state’s own page: one for every state-specific paper given out, fixed 
   const slugOf = (n) => n.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
   const names = new Map([...hub.matchAll(/<option value="([^"]+)" data-code="([A-Z]{2})">/g)].map((m) => [m[2], m[1]]));
   const rows = statutes.filter((x) => x.pdf && !x.version.startsWith('US/'));
-  assert.equal(rows.length, 300);
+  assert.equal(rows.length, 356);
   const sitemap = read('sitemap.xml');
   for (const x of rows) {
     const url = `${DIR}${x.document}/${names.get(x.state)}/`;
