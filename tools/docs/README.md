@@ -1,22 +1,30 @@
 # The PDFs on /free-landlord-documents/
 
 **No PDF is in this repo, and none may be put in `public/`**: one there opens
-without agreeing. The server draws each form when someone who agreed asks for it
-(nohm-backend `src/modules/legal-forms/blank-forms.ts`; how it is given out:
-`docs/architecture/document-terms.md` there): NOHM's own state legal forms, the
-app's words, statutes and drawing code, with a blank wherever the app would fill
-something in. At the foot of every page: the landlord agrees to NOHM's document
-terms by using it; who downloaded it, when, and the month the forms were last
-refreshed; and that it's a general template, not legal advice, that NOHM doesn't
-send or serve.
+without agreeing. The server draws each document when someone who agreed asks for
+it (nohm-backend `src/modules/legal-forms/public-documents/`; how it is given
+out: `docs/architecture/document-terms.md` there). It has 16: NOHM's own state
+forms and notices with a blank wherever the app would fill something in, papers
+that are the same in every state, and leases with a state's rules in a schedule
+at the back. Each is given out only in the states where the server's own checks
+pass (`held.ts` there); anywhere else it answers with a reason. Every paper
+starts with a sheet of instructions for the landlord. At the foot of every page:
+the form's number and the page; who downloaded it, when, under NOHM's document
+terms, and the month the forms were last refreshed; and that it's a general
+template, not legal advice, that NOHM doesn't send or serve.
+
+- `documents.json` is the list the pages show: the five groups, each document's
+  name, line and page title, and which kind of form in the app it is, if any.
+  A document that no state has yet is in it and on no page.
 
 - `make-pdfs.mjs` asks that code for everything it gives out: one sample of every
-  form in a folder of yours, `statutes.json` (every form's version and the law it
-  cites, the forms made in the app too, and which states have a blank form: the
-  pages' lists come from it) and today in `refreshed.json`.
-- `check-pdfs.mjs` opens every sample: fields to type in, the lines on every page,
-  nothing on top of them.
-- `holds.json` stops one state's blank form: `law-check.md`, "Holds".
+  paper in a folder of yours, `statutes.json` (a row for each of the 16 in every
+  state: given out or not, its version, a print of its words and the law it
+  cites, or the server's reason for holding it; and the forms made only in the
+  app. The pages' lists come from it) and today in `refreshed.json`.
+- `check-pdfs.mjs` opens every sample: fields to type in, the three lines at the
+  foot of every page, nothing on top of them.
+- `holds.json` stops one state's document: `law-check.md`, "Holds".
 - `server-status.mjs` copies the dates and the holds into the server's code
   (`blank-forms.status.ts`): it prints the dates and refuses what is on hold.
 - `refresh.mjs` does all of it.
@@ -69,14 +77,18 @@ deployed, its forms still say the month before. In order, it:
 6. prints, or commits, "Free landlord documents: monthly refresh <Month YYYY>",
    with how many forms changed and which in the body.
 
-**Did anything change?** The commit's first line of body: "0 of 145 blank forms
-changed" means only the dates moved. It compares a print of each form's words
+**Did anything change?** The commit's first line of body: "0 of N documents
+changed" (N is the rows of `statutes.json` with `"pdf":true`) means only the
+dates moved. It compares a print of each form's words
 (`words` in `statutes.json`). Read a few of the changed ones before pushing.
 
 **It stops and puts every file back**, in both repos, if a check or a suite
-fails, or if the list of blank forms is not the one it had (145 on 2026-12-31): a
-state that gains or loses its blank form is a person's decision. The server's own
-test (`blank-forms.spec.ts`) holds the same list. If the change is right, change
-that test, run `make-pdfs.mjs`, `check-pdfs.mjs`, `server-status.mjs`,
-`tools/seo/build.mjs` and the suites by hand and commit; the next refresh goes on
-from there.
+fails, or if the documents and states with `"pdf":true` in `statutes.json` are
+not the ones it had: a state that gains or loses a document is a person's
+decision (the pages then say "Download", "Made in the app" or "Being confirmed"
+for it). The server's own tests (`public-documents.spec.ts`) cover the same list.
+If the change is right, run `make-pdfs.mjs`, `check-pdfs.mjs`,
+`server-status.mjs`, `tools/seo/build.mjs` and the suites by hand (with
+`NOHM_BACKEND=<nohm-backend>` set, `docs.test.mjs` asks the server's code for
+every document and state) and commit; the next refresh goes on from there. A new
+document also needs its entry in `documents.json`, in the server's order.

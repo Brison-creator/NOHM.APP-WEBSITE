@@ -2,7 +2,7 @@
 //
 //   node tools/docs/refresh.mjs <nohm-backend checkout> [--commit]
 //
-// Draws every form again from the server's current code, checks them, gives the
+// Draws every document again from the server's current code, checks them, gives the
 // server and the pages today's date and runs every suite. It stops, and puts the
 // files back in both checkouts, if anything is wrong. README.md, "Monthly refresh".
 import fs from 'node:fs';
@@ -43,7 +43,7 @@ function refreshCopy() {
   return true;
 }
 
-// Which blank forms the server gives out, the ones on hold too, and a print of each one's words.
+// Which documents the server gives out in which states, the ones on hold too, and a print of each one's words.
 const blanks = () => Object.fromEntries(JSON.parse(fs.readFileSync(path.join(SITE, 'tools/docs/statutes.json'), 'utf8')).filter((x) => x.pdf).map((x) => [`${x.state} ${x.document}`, x.words]));
 
 const before = blanks();
@@ -53,8 +53,8 @@ try {
   node('tools/docs/make-pdfs.mjs', BACKEND, samples);
   const after = blanks();
   const gone = Object.keys(before).filter((f) => !(f in after)), added = Object.keys(after).filter((f) => !(f in before));
-  // A state that lost or gained its blank form is a decision for a person.
-  if (gone.length || added.length) throw new Error(`The list of blank forms changed. Gone: ${gone.join(', ') || 'none'}. New: ${added.join(', ') || 'none'}. Read README.md, "Monthly refresh".`);
+  // A state that lost or gained a document is a decision for a person.
+  if (gone.length || added.length) throw new Error(`The list of documents changed. Gone: ${gone.join(', ') || 'none'}. New: ${added.join(', ') || 'none'}. Read README.md, "Monthly refresh".`);
   const bad = await checkPdfs(BACKEND, samples);
   if (bad.length) throw new Error(bad.join('\n'));
   writeStatus(BACKEND);
@@ -62,7 +62,8 @@ try {
   node('tools/site/home.mjs');
   const suites = fs.readdirSync(path.join(SITE, 'tools')).map((d) => path.join('tools', d)).filter((d) => fs.statSync(path.join(SITE, d)).isDirectory())
     .flatMap((d) => fs.readdirSync(path.join(SITE, d)).filter((f) => f.endsWith('.test.mjs')).map((f) => path.join(d, f)));
-  if (spawnSync(process.execPath, ['--test', ...suites], { cwd: SITE, stdio: 'inherit' }).status) throw new Error('A suite failed (above).');
+  // NOHM_BACKEND: docs.test.mjs then asks the server's code itself, for every document and state.
+  if (spawnSync(process.execPath, ['--test', ...suites], { cwd: SITE, stdio: 'inherit', env: { ...process.env, NOHM_BACKEND: BACKEND } }).status) throw new Error('A suite failed (above).');
 
   const changed = Object.keys(after).filter((f) => after[f] !== before[f]);
   const { date } = JSON.parse(fs.readFileSync(path.join(SITE, 'public/free-landlord-documents/refreshed.json'), 'utf8'));
@@ -70,7 +71,7 @@ try {
   const month = new Date(`${date}T12:00:00Z`).toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' });
   const title = `Free landlord documents: monthly refresh ${month}`;
   const body = [
-    `${changed.length} of ${Object.keys(after).length} blank forms changed. The forms' words on the site ${words ? 'changed too' : 'did not change'}.${holds ? ` On hold: ${holds}.` : ''}`,
+    `${changed.length} of ${Object.keys(after).length} documents changed. The forms' words on the site ${words ? 'changed too' : 'did not change'}.${holds ? ` On hold: ${holds}.` : ''}`,
     `Made from nohm-backend ${execFileSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: BACKEND, encoding: 'utf8' }).trim()}.`,
     ...changed.map((f) => `- ${f}`),
   ].join('\n');

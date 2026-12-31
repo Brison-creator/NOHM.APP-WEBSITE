@@ -7,6 +7,8 @@ import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { build, refreshedLine } from '../seo/build.mjs';
 import { withStatus } from './server-status.mjs';
+import { footProblems } from './check-pdfs.mjs';
+import { execFileSync } from 'node:child_process';
 import { lawCheckGaps, logProblems } from './law-check.mjs';
 import { SPONSORS, AD_SLOTS_ON } from '../../public/free-landlord-documents/sponsors.js';
 import { SLOTS, LABEL, today, sponsorProblems, sponsorFor, fillSlots } from '../../public/free-landlord-documents/lib/slots.js';
@@ -14,7 +16,14 @@ import { SLOTS, LABEL, today, sponsorProblems, sponsorFor, fillSlots } from '../
 const PUBLIC = new URL('../../public/', import.meta.url);
 const DIR = 'free-landlord-documents/';
 const read = (p) => fs.readFileSync(new URL(p, PUBLIC), 'utf8');
-const DOCS = ['move-in-checklist', 'notice-of-entry', 'rent-increase-notice'];
+const json = (p) => JSON.parse(fs.readFileSync(new URL(p, import.meta.url), 'utf8'));
+const statutes = json('statutes.json');
+const LIST = json('documents.json');
+// The server's documents, and the ones a state has: only those are listed.
+const SERVER = LIST.documents.filter((d) => d.kind === 'pdf');
+const DOCS = SERVER.map((d) => d.slug).filter((d) => statutes.some((x) => x.pdf && x.document === d));
+const APP_ONLY = LIST.documents.filter((d) => d.kind === 'app');
+const pdfCount = (d) => statutes.filter((x) => x.pdf && x.document === d).length;
 const hub = read(`${DIR}index.html`);
 const single = DOCS.map((d) => [d, read(`${DIR}${d}/index.html`)]);
 const ads = read(`${DIR}advertise/index.html`);
@@ -30,9 +39,7 @@ test('no form on the page, no field but the state, and one file that talks to a 
   }
 });
 
-const json = (p) => JSON.parse(fs.readFileSync(new URL(p, import.meta.url), 'utf8'));
 const dates = JSON.parse(read(`${DIR}refreshed.json`));
-const statutes = json('statutes.json');
 
 test('the month the pages say is the month in refreshed.json, and only what was done', () => {
   const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -62,17 +69,120 @@ test('a law check is claimed only when the log has every state and every law cit
   if (dates.lastLawCheck) assert.deepEqual(lawCheckGaps(statutes, log, dates.lastLawCheck), []);
 });
 
-test('statutes.json: a version for all 145 blank forms and the forms made in the app, with the law they cite', () => {
-  const pdfs = statutes.filter((x) => x.pdf);
-  assert.equal(pdfs.length, 145);
-  for (const x of statutes) {
-    assert.match(x.version, new RegExp(`^US-${x.state}/${x.form}@\\d{4}-\\d{2}-\\d{2}$`));
-    assert.equal(/^[0-9a-f]{12}$/.test(x.words ?? ''), x.pdf);
+test('statutes.json: a row for every one of the server’s documents in every state, and the forms made only in the app', () => {
+  const states = [...new Set(statutes.map((x) => x.state))];
+  assert.equal(states.length, 51);
+  assert.equal(SERVER.length, 16);
+  for (const d of SERVER) {
+    const rows = statutes.filter((x) => x.document === d.slug);
+    assert.deepEqual(rows.map((x) => x.state), states, d.slug);
+    for (const x of rows) {
+      // Given out: its version and a print of its words. Held: the server's reason.
+      assert.equal(/^[0-9a-f]{12}$/.test(x.words ?? ''), x.pdf, `${x.state} ${d.slug}`);
+      assert.equal(typeof x.reason === 'string' && x.reason.length > 0, !x.pdf, `${x.state} ${d.slug}`);
+      if (x.pdf) assert.match(x.version, new RegExp(`^US(-${x.state})?/[A-Z_]+@\\d{4}-\\d{2}-\\d{2}$`));
+      assert.ok(Array.isArray(x.citations) && Array.isArray(x.sources));
+      // The app's own form of that kind, where the catalog has one.
+      assert.equal(Boolean(x.form), Boolean(d.type), `${x.state} ${d.slug}`);
+    }
   }
+  for (const x of statutes.filter((y) => y.form)) assert.match(x.version, new RegExp(`^US-${x.state}/[A-Z_]+@\\d{4}-\\d{2}-\\d{2}$`));
+  for (const d of APP_ONLY) assert.ok(statutes.filter((x) => x.document === d.slug && !x.pdf && x.form).length >= 50, d.slug);
+  assert.equal(new Set(statutes.map((x) => x.document)).size, SERVER.length + APP_ONLY.length);
   assert.deepEqual(statutes.find((x) => x.state === 'AR' && x.document === 'notice-of-entry').citations, ['Ark. Code Ann. § 18-17-602']);
   // Printed in Ohio's sentence, and not in the form's own list.
   assert.ok(statutes.find((x) => x.state === 'OH' && x.document === 'notice-of-entry').citations.includes('Ohio Rev. Code § 5321.05(B)'));
-  assert.equal(new Set(statutes.map((x) => x.document)).size, 8);
+  // A paper that is the same in every state says so in its version.
+  assert.match(statutes.find((x) => x.state === 'TX' && x.document === 'pet-addendum').version, /^US\/PET_ADDENDUM@/);
+});
+
+// With a nohm-backend checkout (NOHM_BACKEND=<path>): the server's own answer,
+// for all 16 documents and 51 states. tools/docs/refresh.mjs sets it.
+test('every row is what the server’s publicDocumentOr says', { skip: !process.env.NOHM_BACKEND && 'no NOHM_BACKEND checkout' }, () => {
+  const ASK = `const path = require('path'); const B = process.argv[1];
+require(path.join(B, 'node_modules/ts-node')).register({ transpileOnly: true, cwd: B, projectSearchDir: B });
+const f = path.join(B, 'src/modules/legal-forms');
+const { statesIndex } = require(path.join(f, 'forms/catalog.ts'));
+const { PUBLIC_DOCUMENT_IDS, publicDocumentOr } = require(path.join(f, 'public-documents/public-documents.ts'));
+const { PUBLIC_DOCUMENTS, PUBLIC_DOCUMENT_GROUPS } = require(path.join(f, 'public-documents/document-list.ts'));
+const status = { ...require(path.join(f, 'blank-forms.status.ts')).BLANK_FORMS_STATUS, holds: [] };
+const out = { groups: PUBLIC_DOCUMENT_GROUPS, list: PUBLIC_DOCUMENTS.map((d) => [d.id, d.group]), rows: [] };
+for (const s of statesIndex()) for (const id of PUBLIC_DOCUMENT_IDS) { const d = publicDocumentOr(id, s.code, status); out.rows.push([s.code, id, d.held ? d.reason : d.version]); }
+process.stdout.write(JSON.stringify(out));`;
+  const said = JSON.parse(execFileSync(process.execPath, ['-e', ASK, process.env.NOHM_BACKEND], { encoding: 'utf8', maxBuffer: 1 << 26 }));
+  assert.deepEqual(LIST.groups, said.groups);
+  assert.deepEqual(SERVER.map((d) => [d.slug, d.group]), said.list);
+  assert.equal(said.rows.length, 16 * 51);
+  for (const [state, id, word] of said.rows) {
+    const x = statutes.find((y) => y.state === state && y.document === id);
+    assert.equal(x.pdf ? x.version : x.reason, word, `${state} ${id}`);
+  }
+});
+
+test('the lines at the foot of a paper: all three on every page, the instructions first', () => {
+  const stamp = 'Downloaded from NOHM by Sample Landlord on December 30, 2026, under NOHM’s document terms (nohm.app/terms). Form refreshed December 2026.\nCurrent version at freelandlorddocuments.com.';
+  const note = 'General template, not legal advice. The landlord fills it in, checks state and local rules, delivers it and uses it at their own risk. NOHM does not send or serve it.';
+  const foot = (place, a = stamp, b = note) => `The paper.\nNOHM FORM AR-ENTRY · REV. 11/2026 ${place}\n${a}\n${b}`;
+  assert.deepEqual(footProblems([foot('INSTRUCTIONS'), foot('PAGE 1 OF 2'), foot('PAGE 2 OF 2')]), []);
+  assert.deepEqual(footProblems([foot('INSTRUCTIONS'), foot('PAGE 1 OF 1', stamp.replace('Form refreshed December 2026.', 'Form refreshed January 2027. Law check: January 2027.'))]), []);
+  // A line missing, on any page, is a problem.
+  assert.match(footProblems([foot('INSTRUCTIONS'), foot('PAGE 1 OF 1', stamp, '')]).join(), /page 2: "General template/);
+  assert.match(footProblems([foot('INSTRUCTIONS', 'Under NOHM’s document terms (nohm.app/terms).'), foot('PAGE 1 OF 1')]).join(), /page 1: .*Downloaded from NOHM/);
+  assert.match(footProblems([foot('INSTRUCTIONS'), 'The paper.']).join(), /page 2: the form's number and the page are missing/);
+  assert.match(footProblems([foot('INSTRUCTIONS'), foot('PAGE 1 OF 2')]).join(), /page 2: "PAGE 1 OF 2" is not its place/);
+  assert.match(footProblems([foot('PAGE 1 OF 1'), foot('INSTRUCTIONS')]).join(), /is not its place/);
+  assert.match(footProblems([foot('INSTRUCTIONS')]).join(), /no page of the form/);
+  // The old paper's words are not the new one's.
+  assert.ok(footProblems([foot('INSTRUCTIONS'), foot('PAGE 1 OF 1', stamp, 'General template, not legal advice. Fill it in, check it against your own state and local rules, and send it yourself. NOHM doesn’t send or serve it.')]).length);
+});
+
+test('the hub: the owner’s five groups in his order, each document in its group, none that no state has', () => {
+  const sec = hub.slice(hub.indexOf('aria-label="The documents"'), hub.indexOf('class="honest"'));
+  const groups = sec.split('<h2 class="docs__group">').slice(1).map((g) => [g.slice(0, g.indexOf('</h2>')).replace('&amp;', '&'), [...g.matchAll(/<h3>([^<]+)<\/h3>/g)].map((m) => m[1])]);
+  assert.deepEqual(groups.map((g) => g[0]), ['Screening and onboarding', 'Leases and core agreements', 'Addendums and disclosures', 'Routine management and notices', 'Violations, evictions and move-out']);
+  const listed = LIST.documents.filter((d) => d.kind === 'app' || DOCS.includes(d.slug));
+  assert.deepEqual(groups, LIST.groups.map((g) => [g, listed.filter((d) => d.group === g).map((d) => d.name)]));
+  // The two made only in the app come last.
+  assert.deepEqual(groups[4][1].slice(-2), ['Notice to end a tenancy', 'Abandoned property notice']);
+  for (const d of SERVER) assert.equal(hub.includes(`data-doc="${d.slug}"`), pdfCount(d.slug) > 0, d.slug);
+  assert.equal(pdfCount('short-term-agreement'), 0);
+  assert.doesNotMatch(hub, /[Ss]hort-term/);
+  assert.match(hub, /<title>Free Landlord Forms &amp; Documents \| All 50 States \| NOHM<\/title>/);
+  assert.match(hub, /<meta name="description" content="Find landlord forms, notices and checklists for all 50 states\. Download available free fillable PDFs or create documents in NOHM\." \/>/);
+  assert.match(hub, /<h1>Free landlord documents\.<\/h1>/);
+  // The app's catalog has a kind of form for every card that says "Made in the app".
+  const build_ = fs.readFileSync(new URL('../seo/build.mjs', import.meta.url), 'utf8');
+  for (const d of LIST.documents.filter((x) => x.type)) assert.ok(build_.includes(`{ slug: '${d.type}', keys:`), d.type);
+  for (const d of APP_ONLY) assert.ok(d.type, d.slug);
+});
+
+test('every listed document has its own page, in the sitemap, with a plain title', () => {
+  const titles = new Set();
+  for (const [d, p] of single) {
+    const info = LIST.documents.find((x) => x.slug === d);
+    const title = p.match(/<title>([^<]+)<\/title>/)[1].replace(/&amp;/g, '&');
+    assert.equal(title, info.title);
+    assert.ok(title.length <= 60 && /^Free .* PDF( by State| for Rentals)? \| NOHM$/.test(title), title);
+    titles.add(title);
+    assert.ok(read('sitemap.xml').includes(`<loc>https://nohm.app/${DIR}${d}/</loc>`), d);
+    assert.equal([...p.matchAll(/<tr data-state="/g)].length, 51, d);
+    assert.equal([...p.matchAll(/class="get"/g)].length, pdfCount(d), d);
+    const same = statutes.filter((x) => x.pdf && x.document === d).every((x) => x.version.startsWith('US/'));
+    assert.equal(p.includes('>The same form in all the states.</p>'), same, d);
+    assert.equal(/ by State \| NOHM$/.test(title), !same, d);
+    if (info.type) {
+      assert.match(p, /<h2>This document is in the NOHM app\.<\/h2>/, d);
+      assert.match(p, /<th scope="col">When to use it<\/th>/, d);
+    } else {
+      // Nothing about a state's rules, no link to them, and not said to be in the app.
+      assert.doesNotMatch(p, /What to know|When to use it|class="rules"|\/landlords\/forms\/[a-z-]+\/[a-z]|in the NOHM app|In the NOHM app|Made in the/, d);
+      assert.match(p, /<h2>Got rentals\? NOHM it\.<\/h2>\s*<p>Add your rentals\. We&rsquo;re excited to have you\.<\/p>/, d);
+    }
+    const waiting = [...p.matchAll(/<td>Being confirmed<\/td>/g)].length;
+    assert.equal(waiting, info.type ? 0 : 51 - pdfCount(d), d);
+  }
+  assert.equal(titles.size, single.length);
+  assert.ok(pdfCount('fixed-term-lease') < 51 && single.find(([d]) => d === 'fixed-term-lease')[1].includes('<tr data-state="arkansas" data-when="Being confirmed."><th scope="row">Arkansas</th><td>Being confirmed</td></tr>') === !statutes.find((x) => x.state === 'AR' && x.document === 'fixed-term-lease').pdf);
 });
 
 test('a hold takes that state’s blank form off the pages, and nothing else', () => {
@@ -85,12 +195,12 @@ test('a hold takes that state’s blank form off the pages, and nothing else', (
   const out = build(AD_SLOTS_ON, [{ state: 'arkansas', document: 'notice-of-entry', reason: 'Internal words', since: '2027-01-05' }]);
   build(); // the holds as they are again
   const at = (p) => out.get(fileURLToPath(new URL(`${DIR}${p}index.html`, PUBLIC)));
-  assert.match(at(''), /<li data-kind="pdf" data-missing="virginia" data-held="arkansas">/);
+  assert.match(at(''), /<li data-kind="pdf" data-missing="[a-z -]*" data-held="arkansas"><article class="doc doc--file"><h3>Notice of entry</);
   assert.equal([...at('').matchAll(/data-held="arkansas"/g)].length, 2); // the card and its button
   const doc = at('notice-of-entry/');
   assert.doesNotMatch(doc, /data-file="notice-of-entry\/arkansas"|Internal words/);
   assert.match(doc, /<tr data-state="arkansas" data-when="Being updated\."><th scope="row">Arkansas<\/th>.*<td>Being updated<\/td><\/tr>/);
-  assert.equal([...doc.matchAll(/class="get"/g)].length, 49);
+  assert.equal([...doc.matchAll(/class="get"/g)].length, pdfCount('notice-of-entry') - 1);
   assert.equal([...doc.matchAll(/<tr data-state="/g)].length, 51);
   assert.doesNotMatch(at('move-in-checklist/'), /data-held|Being updated/);
 });
@@ -108,7 +218,7 @@ test('no file on this site: every download asks the server, for exactly the stat
     const has = states.filter(([slug, code]) => statutes.some((x) => x.pdf && x.document === d && x.state === code) && !holds.some((h) => h.document === d && h.state === slug)).map(([slug]) => slug);
     assert.deepEqual([...p.matchAll(/<button type="button" class="get" data-file="([^"]+)"/g)].map((m) => m[1]), has.map((slug) => `${d}/${slug}`), d);
     // The states the script sends to the app instead are exactly the others.
-    const missing = [...p.match(/data-missing="([^"]*)"/)[1].split(' '), ...(p.match(/data-held="([^"]*)"/)?.[1].split(' ') ?? [])].filter(Boolean).sort();
+    const missing = [...p.match(/data-missing="([^"]*)"/)[1].split(' '), ...(p.match(/data-wait="([^"]*)"/)?.[1].split(' ') ?? []), ...(p.match(/data-held="([^"]*)"/)?.[1].split(' ') ?? [])].filter(Boolean).sort();
     assert.deepEqual(missing, states.map(([slug]) => slug).filter((slug) => !has.includes(slug)).sort(), d);
   }
 });
@@ -130,7 +240,10 @@ test('the honest lines, and none of the words the site never uses', () => {
     assert.match(p, /<a class="btn" href="\/join\/landlord\/\?from=free-docs">Sign up free<\/a>\s*<p class="price-line">Free to add your rentals\. Rent collection <span data-rental="plan">\$7\.99<\/span>\/mo, first month free\.<\/p>/, n);
     assert.equal([...p.matchAll(/class="btn"/g)].length, 1, `${n}: one blue button`);
   }
-  assert.match(hub, /NOHM doesn&rsquo;t write leases/);
+  // The leases are here now, and only the notices and checklists are said to be in the app.
+  assert.doesNotMatch(hub, /write leases|Looking for a lease|All of these documents/);
+  assert.match(hub, /<h2>The notices and checklists here are in the NOHM app too\.<\/h2>\s*<p>Add your rentals and fill them in on your phone\. We&rsquo;re excited to have you\.<\/p>/);
+  for (const [n, p] of [['hub', hub], ...single]) assert.doesNotMatch(p.replace(/<[^>]+>/g, ' '), /\b(official|verified|compliant|valid|guaranteed?|legally reviewed|up to date)\b/i, n);
   for (const [n, p] of all) {
     const words = p.slice(p.indexOf('<main>'), p.indexOf('</main>')).replace(/<[^>]+>/g, ' ');
     assert.doesNotMatch(words, /—|&mdash;|!|lawyer|attorney|free forever|always free|free for good|verif|income|cheapest|#1/i, n);

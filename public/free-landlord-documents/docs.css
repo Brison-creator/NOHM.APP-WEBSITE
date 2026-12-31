@@ -111,6 +111,11 @@ html:has(.sheet[open]) { overflow: hidden; }
 .opening--docs .sub { margin-bottom: 20px; }
 .sec.sec--docs { padding-top: 28px; }
 
+/* A group's name over its cards: the small label over the picker, as a heading. */
+.sec--docs .docs__group { margin: 32px 0 12px; padding: 0 12px; text-align: left; font-family: var(--font-text); font-size: 12px; line-height: 1.4; letter-spacing: 0.16em; word-spacing: normal; text-transform: uppercase; font-weight: var(--weight-ui-strong); color: #393c41; }
+.sec--docs .chips + .docs__group { margin-top: 8px; }
+.sec--docs > .docs__group:first-child { margin-top: 0; }
+.docs__group[hidden] { display: none; }
 .docs { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
 .docs > li { display: flex; flex-direction: column; }
 .doc { flex: 1; display: flex; flex-direction: column; padding: 24px 22px; border-radius: 4px; background: #f4f4f4; }

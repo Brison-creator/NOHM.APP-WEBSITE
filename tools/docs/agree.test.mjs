@@ -11,7 +11,8 @@ const PUBLIC = new URL('../../public/', import.meta.url);
 const DIR = 'free-landlord-documents/';
 const read = (p) => fs.readFileSync(new URL(p, PUBLIC), 'utf8');
 const print = (s) => createHash('sha256').update(s).digest('hex').slice(0, 12);
-const PAGES = ['', 'move-in-checklist/', 'notice-of-entry/', 'rent-increase-notice/'].map((p) => read(`${DIR}${p}index.html`));
+const hubPage = read(`${DIR}index.html`);
+const PAGES = ['', ...[...hubPage.matchAll(/data-doc="([a-z-]+)"/g)].map((m) => `${m[1]}/`)].map((p) => read(`${DIR}${p}index.html`));
 const agree = read(`${DIR}lib/agree.js`), page = read(`${DIR}page.js`), server = read(`${DIR}lib/server.js`);
 
 test('the words: own risk, no legal advice, and the ones the site never uses are not there', () => {
@@ -76,6 +77,10 @@ test('every way to a file goes through one door, and the door asks for the agree
   // An agreement the server no longer takes is asked for again.
   assert.match(door, /'AGREE_AGAIN'\) \{\s*agreement\.forget\(\);\s*agreement\.open\(/);
   assert.match(server, /post\('\/public\/document-terms\/download', \{ receipt, document, state \}\)/);
+  // The agreement's record takes one of the server's own four; a download names its document.
+  assert.equal(PAGES.length, 16);
+  assert.match(server, /const RECORDED = \['move-in-checklist', 'notice-of-entry', 'rent-increase-notice', 'all'\];/);
+  assert.match(server, /document: RECORDED\.includes\(document\) \? document : 'all'/);
 });
 
 test('nothing downloads until the server says so', () => {

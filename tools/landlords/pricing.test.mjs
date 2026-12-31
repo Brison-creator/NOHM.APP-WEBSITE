@@ -565,7 +565,9 @@ test('background and credit checks: said in those words, with no price, provider
   const files = (await walk('')).filter((f) => !f.startsWith('vendor/') && !f.startsWith('landlords/forms/') && !f.startsWith('landlords/guides/'));
   for (const f of files) {
     if (legal.has(f)) continue;
-    let page = await read(f);
+    // The free blank notice of that name (/free-landlord-documents/) is a paper the
+    // landlord fills in, under the server's own id for it. It says nothing of NOHM's checks.
+    let page = (await read(f)).replaceAll('adverse-action-notice', '');
     assert.doesNotMatch(page, NOT_SAID, f);
     for (const re of SAID) page = page.replace(re, '');
     assert.doesNotMatch(page, /background check|credit check/i, `${f}: said some other way`);

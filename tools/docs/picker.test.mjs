@@ -11,10 +11,12 @@ const read = (p) => fs.readFileSync(new URL(p, DIR), 'utf8');
 const hub = read('index.html');
 const states = [...hub.matchAll(/<option value="([a-z-]+)" data-code="([A-Z]{2})">([^<]+)<\/option>/g)].map(([, slug, code, name]) => ({ slug, code, name }));
 const names = (q) => findStates(states, q).map((s) => s.name);
-const cards = [...hub.matchAll(/<li data-kind="(pdf|app)" data-missing="([^"]*)"(?: data-held="([^"]*)")?>/g)].map(([, kind, missing, held = '']) => ({ kind, missing: missing.split(' '), held: held.split(' ') }));
-const places = (slug) => cards.map((c) => whereIs(c.kind, c.missing, slug, c.held));
+const cards = [...hub.matchAll(/<li data-kind="(pdf|app)" data-missing="([^"]*)"(?: data-wait="([^"]*)")?(?: data-held="([^"]*)")?><article class="doc doc--(?:file|app)"><h3>([^<]+)<\/h3>.*?(?:data-doc="([a-z-]+)"|<\/article>)/g)].map(([, kind, missing, wait = '', held = '', name, doc]) => ({ kind, missing: missing.split(' '), wait: wait.split(' '), held: held.split(' '), name, doc }));
+const places = (slug) => cards.map((c) => whereIs(c.kind, c.missing, slug, c.held, c.wait));
 // As if nothing were on hold (tools/docs/holds.json).
-const usual = (slug) => cards.map((c) => whereIs(c.kind, c.missing, slug));
+const usual = (slug) => cards.map((c) => whereIs(c.kind, c.missing, slug, [], c.wait));
+const json = (p) => JSON.parse(fs.readFileSync(new URL(p, import.meta.url), 'utf8'));
+const statutes = json('statutes.json'), LIST = json('documents.json').documents, holds = json('holds.json');
 
 test('the 50 states and DC, in order, found by the start of a word, a postal code or a piece', () => {
   assert.equal(states.length, 51);
@@ -32,29 +34,74 @@ test('the 50 states and DC, in order, found by the start of a word, a postal cod
 });
 
 test('every card says the state, and the count under the picker is true', () => {
-  assert.equal(summary('Arkansas', usual('arkansas')), 'Arkansas: 3 to download, 5 in the app.');
-  assert.equal(summary('Virginia', usual('virginia')), 'Virginia: 2 to download, 6 in the app.');
-  assert.equal(summary('Wisconsin', usual('wisconsin')), 'Wisconsin: 3 to download, 4 in the app.');
-  assert.equal(wordsFor('pdf', 'Arkansas'), 'Download for Arkansas');
-  assert.equal(wordsFor(places('virginia')[1], 'Virginia'), 'Made in the app for Virginia');
+  const count = (slug, where) => usual(slug).filter((w) => w === where).length;
+  for (const s of states) {
+    // What statutes.json (the server's own answer) says for each card.
+    const want = cards.map((c) => {
+      const info = LIST.find((d) => d.name === c.name);
+      if (c.kind === 'app') return statutes.some((x) => x.state === s.code && x.document === info.slug) ? 'app' : 'none';
+      if (statutes.some((x) => x.pdf && x.state === s.code && x.document === info.slug)) return 'pdf';
+      return info.type ? 'app' : 'wait';
+    });
+    assert.deepEqual(usual(s.slug), want, s.name);
+    assert.equal(summary(s.name, usual(s.slug)), `${s.name}: ${count(s.slug, 'pdf')} to download, ${count(s.slug, 'app')} in the app${count(s.slug, 'wait') ? `, ${count(s.slug, 'wait')} being confirmed` : ''}.`);
+  }
+  assert.equal(cards.length, 17);
+  assert.equal(summary('Arkansas', usual('arkansas')), 'Arkansas: 12 to download, 3 in the app, 2 being confirmed.');
+  assert.equal(summary('Iowa', usual('iowa')), 'Iowa: 15 to download, 2 in the app.');
+  // Abandoned property: the app has no such form in Wisconsin.
+  assert.equal(usual('wisconsin').at(-1), 'none');
+  assert.equal(wordsFor('none', 'Wisconsin'), 'Not made for Wisconsin');
+  const at = (slug, name) => usual(slug)[cards.findIndex((c) => c.name === name)];
+  // It has the PDF there: a download.
+  assert.equal(at('iowa', 'Residential lease'), 'pdf');
+  assert.equal(wordsFor('pdf', 'Iowa'), 'Download for Iowa');
+  // No PDF there, and the app's catalog has that kind of form: made in the app.
+  assert.equal(at('arkansas', 'Pay rent or quit notice'), 'app');
+  assert.equal(at('virginia', 'Notice of entry'), 'app');
+  assert.equal(wordsFor('app', 'Virginia'), 'Made in the app for Virginia');
+  // No PDF there and the app has no such form (the two leases): being confirmed.
+  assert.equal(at('arkansas', 'Residential lease'), 'wait');
+  assert.equal(at('arkansas', 'Month-to-month rental agreement'), 'wait');
+  assert.equal(wordsFor('wait', 'Arkansas'), 'Being confirmed for Arkansas');
+  assert.deepEqual(cards.filter((c) => c.wait.join('')).map((c) => c.name), ['Residential lease', 'Month-to-month rental agreement']);
+  assert.equal(whereIs('pdf', [], 'arkansas', [], ['arkansas']), 'wait');
+  assert.equal(whereIs('pdf', [], '', [], ['arkansas']), 'pdf');
+  assert.equal(whereIs('app', [], 'arkansas', [], ['arkansas']), 'app');
   // On hold: no download, and it isn't said to be anywhere else.
   assert.equal(whereIs('pdf', ['virginia'], 'arkansas', ['arkansas']), 'held');
+  assert.equal(whereIs('pdf', [], 'arkansas', ['arkansas'], ['arkansas']), 'held');
   assert.equal(whereIs('pdf', ['virginia'], 'texas', ['arkansas']), 'pdf');
   assert.equal(wordsFor('held', 'Arkansas'), 'Being updated for Arkansas');
   assert.equal(summary('Arkansas', ['pdf', 'held', 'pdf', 'app']), 'Arkansas: 2 to download, 1 in the app, 1 being updated.');
-  // A card says "Download" exactly where the document’s own page does.
-  const docs = ['move-in-checklist', 'notice-of-entry', 'rent-increase-notice'];
+  assert.equal(summary('Arkansas', ['pdf', 'held', 'wait', 'app']), 'Arkansas: 1 to download, 1 in the app, 1 being confirmed, 1 being updated.');
+  // A card says "Download" exactly where the document’s own page does, and where the server gives it.
   for (const s of states) {
-    docs.forEach((d, i) => assert.equal(places(s.slug)[i] === 'pdf', read(`${d}/index.html`).includes(`data-file="${d}/${s.slug}"`), `${s.name} ${d}`));
+    cards.forEach((c, i) => {
+      if (c.kind !== 'pdf') return;
+      const has = places(s.slug)[i] === 'pdf';
+      assert.equal(has, read(`${c.doc}/index.html`).includes(`data-file="${c.doc}/${s.slug}"`), `${s.name} ${c.doc}`);
+      assert.equal(has, statutes.some((x) => x.pdf && x.state === s.code && x.document === c.doc) && !holds.some((h) => h.document === c.doc && h.state === s.slug), `${s.name} ${c.doc}`);
+    });
     assert.ok(fs.existsSync(new URL(`../landlords/forms/${s.slug}/index.html`, DIR)), s.name);
   }
+  assert.equal(cards.filter((c) => c.kind === 'pdf').length, 15);
 });
 
 test('the filter: all, the ones to download, the ones in the app', () => {
   assert.deepEqual([...hub.matchAll(/data-filter="(\w+)" aria-pressed="(\w+)">([^<]+)</g)].map((m) => m.slice(1)), [['all', 'true', 'All'], ['pdf', 'false', 'Download now'], ['app', 'false', 'In the app']]);
   const count = (f, slug) => usual(slug).filter((w) => shows(f, w)).length;
-  assert.deepEqual(['all', 'pdf', 'app'].map((f) => count(f, '')), [8, 3, 5]);
-  assert.deepEqual(['all', 'pdf', 'app'].map((f) => count(f, 'virginia')), [8, 2, 6]);
+  // No state picked: every Download asks for the state first.
+  assert.deepEqual(['all', 'pdf', 'app'].map((f) => count(f, '')), [17, 15, 2]);
+  // Only what can be downloaded there, and only what is made in the app: one being confirmed is under neither.
+  assert.deepEqual(['all', 'pdf', 'app'].map((f) => count(f, 'arkansas')), [17, 12, 3]);
+  assert.deepEqual(['all', 'pdf', 'app'].map((f) => count(f, 'iowa')), [17, 15, 2]);
+  assert.equal(shows('pdf', 'wait') || shows('app', 'wait') || shows('pdf', 'held') || shows('app', 'none'), false);
+  const page = read('page.js');
+  // A button only for a download or the app's form; a group with nothing to show keeps no heading.
+  assert.match(page, /const words = where === 'held' \|\| where === 'wait';/);
+  assert.match(page, /else if \(words\) a\.removeAttribute\('href'\);/);
+  assert.match(page, /for \(const g of groups\) g\.hidden = /);
 });
 
 test('the pick is remembered as a state and nothing else, and a blocked store is fine', () => {
@@ -76,7 +123,7 @@ test('built to work without the script: a real select, and links to each list of
     assert.match(p, /<label for="state">Your state<\/label>\s*<select id="state">/);
     assert.match(p, /<noscript>/);
   }
-  for (const d of ['move-in-checklist', 'notice-of-entry', 'rent-increase-notice']) {
+  for (const d of cards.filter((c) => c.doc).map((c) => c.doc)) {
     assert.match(hub, new RegExp(`href="/free-landlord-documents/${d}/" data-doc="${d}"`));
     const page = read(`${d}/index.html`);
     assert.equal([...page.matchAll(/<tr data-state="/g)].length, 51, d);

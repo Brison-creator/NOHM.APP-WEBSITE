@@ -17,23 +17,26 @@ const store = () => window.localStorage;
 
 function start(select) {
   const states = [...select.options].filter((o) => o.value).map((o) => ({ slug: o.value, name: o.text, code: o.dataset.code }));
-  const cards = $$('[data-kind]').map((e) => ({ e, kind: e.dataset.kind, missing: e.dataset.missing.split(' '), held: (e.dataset.held || '').split(' ') }));
+  const list = (words) => (words || '').split(' ');
+  const cards = $$('[data-kind]').map((e) => ({ e, kind: e.dataset.kind, missing: list(e.dataset.missing), held: list(e.dataset.held), wait: list(e.dataset.wait) }));
+  const groups = $$('.docs__group');
   const links = $$('[data-doc]');
   const line = $('#picked');
   const unpicked = line.textContent;
   let state = null, filter = 'all';
 
-  const whereCard = (c) => whereIs(c.kind, c.missing, state?.slug, c.held);
+  const whereCard = (c) => whereIs(c.kind, c.missing, state?.slug, c.held, c.wait);
 
   function drawLink(a) {
-    const where = whereIs('pdf', a.dataset.missing.split(' '), state?.slug, (a.dataset.held || '').split(' '));
+    const where = whereIs('pdf', list(a.dataset.missing), state?.slug, list(a.dataset.held), list(a.dataset.wait));
     a.textContent = state ? wordsFor(where, state.name) : 'Download';
     if (state && where === 'pdf') a.dataset.file = `${a.dataset.doc}/${state.slug}`;
     else delete a.dataset.file;
     if (state) a.setAttribute('aria-label', `${a.dataset.name}: ${a.textContent}`);
-    a.classList.toggle('btn--held', where === 'held');
+    const words = where === 'held' || where === 'wait'; // words, not a button
+    a.classList.toggle('btn--held', words);
     if (!state || where === 'pdf') a.href = a.dataset.page; // the click downloads (below)
-    else if (where === 'held') a.removeAttribute('href'); // words, not a button
+    else if (words) a.removeAttribute('href');
     else a.href = `/landlords/forms/${state.slug}/`;
   }
   function drawCards() {
@@ -46,6 +49,8 @@ function start(select) {
       rules.href = `/landlords/forms/${state.slug}/`;
       rules.textContent = `The rules in ${state.name}`;
     }
+    // A group with nothing to show under a filter keeps no heading.
+    for (const g of groups) g.hidden = ![...g.nextElementSibling.children].some((li) => !li.hidden);
     // The board belongs to the whole list; a filter shows documents only.
     for (const ad of $$('.docs__ad')) ad.hidden = filter !== 'all';
     for (const chip of $$('[data-filter]')) chip.setAttribute('aria-pressed', String(chip.dataset.filter === filter));

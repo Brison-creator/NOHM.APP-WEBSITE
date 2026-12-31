@@ -1,0 +1,185 @@
+{
+ "_about": [
+  "Every document on /free-landlord-documents, in the order shown. tools/seo/build.mjs builds the hub and each document's own page from this list, statutes.json and holds.json; tools/docs/make-pdfs.mjs reads it too. Nothing about a state is typed here.",
+  "groups: the owner's five, in his order (the server's PUBLIC_DOCUMENT_GROUPS). Each document names its group.",
+  "kind 'pdf': one of the server's public documents (its id is the slug), a blank, fillable PDF the server makes. A state has it where statutes.json has a row for that document and state with pdf true and holds.json has none. One that no state has yet is not listed on the pages.",
+  "kind 'app': made in the NOHM app only. It is listed, and never offered as a download.",
+  "type: the kind of form in the app's catalog that this document is (FORM_TYPES in build.mjs). It gives each state's when-to-use line and the link to that state's rules page, and it is what lets a page say the document is in the NOHM app: a state with no PDF then says \"Made in the app\". Leave it out for a document the catalog doesn't have: its pages say nothing about a state's rules and don't say it is in the app, and a state with no PDF says \"Being confirmed\".",
+  "title, h1: the document's own page (kind 'pdf' only). line: one sentence on what it is for, on every card."
+ ],
+ "groups": [
+  "Screening and onboarding",
+  "Leases and core agreements",
+  "Addendums and disclosures",
+  "Routine management and notices",
+  "Violations, evictions and move-out"
+ ],
+ "documents": [
+  {
+   "slug": "rental-application",
+   "kind": "pdf",
+   "group": "Screening and onboarding",
+   "name": "Rental application",
+   "line": "What an applicant tells you about themselves, with their signed permission for a credit or background report.",
+   "title": "Free Rental Application PDF | NOHM",
+   "h1": "Free rental application."
+  },
+  {
+   "slug": "adverse-action-notice",
+   "kind": "pdf",
+   "group": "Screening and onboarding",
+   "name": "Adverse action notice",
+   "line": "The notice federal law has you give an applicant when a credit or background report counted against them.",
+   "title": "Free Adverse Action Notice PDF | NOHM",
+   "h1": "Free adverse action notice."
+  },
+  {
+   "slug": "co-signer-agreement",
+   "kind": "pdf",
+   "group": "Screening and onboarding",
+   "name": "Co-signer agreement",
+   "line": "Another person agrees to pay what your tenant owes under the lease.",
+   "title": "Free Co-Signer Agreement PDF | NOHM",
+   "h1": "Free co-signer agreement."
+  },
+  {
+   "slug": "fixed-term-lease",
+   "kind": "pdf",
+   "group": "Leases and core agreements",
+   "name": "Residential lease",
+   "line": "A lease with a start date and an end date. A general template, with your state’s rules printed in a schedule at the back.",
+   "title": "Free Residential Lease PDF by State | NOHM",
+   "h1": "Free residential lease."
+  },
+  {
+   "slug": "month-to-month-agreement",
+   "kind": "pdf",
+   "group": "Leases and core agreements",
+   "name": "Month-to-month rental agreement",
+   "line": "A rental that renews each month until one of you ends it. A general template, with your state’s rules printed in a schedule at the back.",
+   "title": "Free Month-to-Month Rental Agreement PDF by State | NOHM",
+   "h1": "Free month-to-month rental agreement."
+  },
+  {
+   "slug": "short-term-agreement",
+   "kind": "pdf",
+   "group": "Leases and core agreements",
+   "name": "Short-term rental agreement",
+   "line": "A stay of days or weeks, not a home.",
+   "title": "Free Short-Term Rental Agreement PDF by State | NOHM",
+   "h1": "Free short-term rental agreement."
+  },
+  {
+   "slug": "move-in-checklist",
+   "kind": "pdf",
+   "group": "Leases and core agreements",
+   "type": "move-in-checklist",
+   "name": "Move-in checklist",
+   "line": "Write down the condition of every room when a tenant moves in, signed by both of you.",
+   "title": "Free Move-In Checklist PDF by State | NOHM",
+   "h1": "Free move-in checklist."
+  },
+  {
+   "slug": "lead-paint-disclosure",
+   "kind": "pdf",
+   "group": "Addendums and disclosures",
+   "name": "Lead-based paint disclosure",
+   "line": "The federal disclosure for most homes built before 1978, signed before the lease.",
+   "title": "Free Lead-Based Paint Disclosure PDF | NOHM",
+   "h1": "Free lead-based paint disclosure."
+  },
+  {
+   "slug": "pet-addendum",
+   "kind": "pdf",
+   "group": "Addendums and disclosures",
+   "name": "Pet addendum",
+   "line": "Which pets may live there, and the rules for them.",
+   "title": "Free Pet Addendum PDF | NOHM",
+   "h1": "Free pet addendum."
+  },
+  {
+   "slug": "property-rules",
+   "kind": "pdf",
+   "group": "Addendums and disclosures",
+   "name": "Property rules",
+   "line": "Your house rules, and what your tenant agrees to about shared spaces like a pool, gym or yard.",
+   "title": "Free Property Rules PDF for Rentals | NOHM",
+   "h1": "Free property rules."
+  },
+  {
+   "slug": "lease-amendment",
+   "kind": "pdf",
+   "group": "Addendums and disclosures",
+   "name": "Lease amendment",
+   "line": "Changes a term of a lease you both already signed.",
+   "title": "Free Lease Amendment PDF | NOHM",
+   "h1": "Free lease amendment."
+  },
+  {
+   "slug": "notice-of-entry",
+   "kind": "pdf",
+   "group": "Routine management and notices",
+   "type": "notice-of-entry",
+   "name": "Notice of entry",
+   "line": "Tell your tenant the day, the time and the reason you’re coming in.",
+   "title": "Free Landlord Notice of Entry PDF by State | NOHM",
+   "h1": "Free notice of entry."
+  },
+  {
+   "slug": "rent-increase-notice",
+   "kind": "pdf",
+   "group": "Routine management and notices",
+   "type": "rent-increase-notice",
+   "name": "Rent increase notice",
+   "line": "Tell a month-to-month tenant what the new rent is and the day it starts.",
+   "title": "Free Rent Increase Notice PDF by State | NOHM",
+   "h1": "Free rent increase notice."
+  },
+  {
+   "slug": "pay-or-quit-notice",
+   "kind": "pdf",
+   "group": "Violations, evictions and move-out",
+   "type": "late-rent-notice",
+   "name": "Pay rent or quit notice",
+   "line": "For late rent. It states your state’s notice period and leaves the date and the amounts to you.",
+   "title": "Free Pay Rent or Quit Notice PDF by State | NOHM",
+   "h1": "Free pay rent or quit notice."
+  },
+  {
+   "slug": "cure-or-quit-notice",
+   "kind": "pdf",
+   "group": "Violations, evictions and move-out",
+   "type": "lease-violation-notice",
+   "name": "Cure or quit notice",
+   "line": "For a broken lease term. It states your state’s notice period and leaves the date to you.",
+   "title": "Free Cure or Quit Notice PDF by State | NOHM",
+   "h1": "Free cure or quit notice."
+  },
+  {
+   "slug": "deposit-itemization",
+   "kind": "pdf",
+   "group": "Violations, evictions and move-out",
+   "type": "security-deposit-itemization",
+   "name": "Security deposit itemization",
+   "line": "What you kept from the deposit, why, and what you’re sending back.",
+   "title": "Free Security Deposit Itemization PDF by State | NOHM",
+   "h1": "Free security deposit itemization."
+  },
+  {
+   "slug": "notice-to-end-tenancy",
+   "kind": "app",
+   "group": "Violations, evictions and move-out",
+   "type": "notice-to-end-tenancy",
+   "name": "Notice to end a tenancy",
+   "line": "Ends a month-to-month tenancy, with the days your state asks for."
+  },
+  {
+   "slug": "abandoned-property-notice",
+   "kind": "app",
+   "group": "Violations, evictions and move-out",
+   "type": "abandoned-property-notice",
+   "name": "Abandoned property notice",
+   "line": "Lists what a tenant left behind and how long you’ll hold it. All states except Wisconsin."
+  }
+ ]
+}

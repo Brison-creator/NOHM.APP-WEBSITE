@@ -8,9 +8,10 @@ the site may call it one.
 
 ## What to check
 
-`statutes.json` lists, for each state, the 8 documents on the page (the 3 blank
-forms and the 5 made in the app): the form's version, every citation on it, and
-the sources it was written from. For each state:
+`statutes.json` lists, for each state, every document on the page (the PDFs the
+server gives out and the forms made only in the app): its version, every
+citation on it, and the sources it was written from. A row with `"pdf":false`
+and a `reason` is one the server doesn't give out in that state. For each state:
 
 1. **Each citation.** Open that section at the state's own legislature or code
    site. Use `sources` as a starting point only: where it is a private copy
@@ -67,7 +68,7 @@ Add to `holds.json`:
 ```
 
 `state` is its name in small letters with hyphens (`new-york`), `document` one of
-the three page addresses; `reason` is for us and is on no page. Then:
+the documents' page addresses (`slug` in `documents.json`); `reason` is for us and is on no page. Then:
 
 ```
 node tools/docs/server-status.mjs <nohm-backend>   # commit it there

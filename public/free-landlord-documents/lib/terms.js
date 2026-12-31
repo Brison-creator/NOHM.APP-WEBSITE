@@ -19,7 +19,7 @@ export const HONEST = 'These are general templates, not legal advice. You fill t
 export const CODE_NOTE = 'We email you a code to confirm it’s you.';
 export const DISCLOSURE = 'We keep your name and email with this agreement, and we may email you about NOHM for landlords. Unsubscribe any time.';
 
-/** Said beside the name: the server prints it (nohm-backend legal-forms/blank-forms.ts, stampLine). */
+/** Said beside the name: the server prints it (nohm-backend legal-forms/public-documents/public-documents.ts, publicDocumentPdf). */
 export const STAMP_NOTE = 'Your name and the date go at the foot of every page you download.';
 
 export const NAME_MAX = 100;
