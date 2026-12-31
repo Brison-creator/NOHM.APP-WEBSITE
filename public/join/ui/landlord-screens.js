@@ -24,7 +24,7 @@ import {
   landlordSource, adTag, stepPing, startPing, SETUP_STEPS, VARIANT, stepCount, countWords, adLine, planPriceWords, pickRental, landlordStepFor, rentOf,
   rentInput, detailsInput, listingBody, photosFailedWords, ordinal, BEDS, BATHS, bedsWords, bathsWords,
   DESCRIPTION_MIN, DESCRIPTION_MAX, dollars, roughDollars, streetOf, ymdWords, longDate, shortDate,
-  offerFor, needsCell, offerWords, planStartedBy, valueFor, lawHighlights, stateCodeOf,
+  offerFor, needsCell, offerWords, yearlyWords, planStartedBy, valueFor, lawHighlights, stateCodeOf,
   QUESTIONS, questionLeft, backExample, managerExample, answersFrom, answerPing, signupPing,
 } from '../lib/landlord.js';
 
@@ -975,6 +975,20 @@ export function offerScreen(a) {
       h('p.b-small', 'Rent paid by bank has a $7 fee per payment, paid by your tenant unless you choose to cover it.'),
     );
     const start = button('Start my free week', { key: 'offer-start' });
+    // Monthly with its free week, or the year paid today (when the server offers it).
+    if (offer.yearly) {
+      const y = yearlyWords(offer.yearly);
+      const pick = (yearly, title, sub) => h('button.b-choice.lp-plan', { type: 'button', role: 'radio', 'aria-checked': 'false', dataset: { plan: yearly ? 'yearly' : 'monthly' }, onClick: () => choose(yearly) }, [h('span', [h('b', title), h('small', sub)])]);
+      const monthly = pick(false, 'Pay by the month', `First 7 days free, then ${dollars(offer.priceCents)} a month.`);
+      const yearly = pick(true, y.name, y.line);
+      const choose = (on) => {
+        ll.yearly = on;
+        for (const [b, is] of [[monthly, !on], [yearly, on]]) { b.classList.toggle('on', is); b.setAttribute('aria-checked', String(is)); }
+        start.textContent = on ? 'Continue with the year' : 'Start my free week';
+      };
+      wrap.append(h('div.b-choices', { role: 'radiogroup', 'aria-label': 'How to pay' }, [monthly, yearly]));
+      choose(ll.yearly === true);
+    } else ll.yearly = false;
     start.addEventListener('click', async () => {
       start.busy(true);
       const cfg = await a.webConfig();
@@ -1011,11 +1025,14 @@ export function checkoutScreen(a) {
   if (!offer || offer.kind !== 'trial') { queueMicrotask(() => a.go('offer')); return h('div'); }
   const rent = rentOf(ll.planned) || {};
   const w = offerWords(offer, { now: a.now(), dueDay: rent.dueDay, startsOn: rent.startsOn });
+  // The year paid today instead of the free week (the landlord's pick on the offer).
+  const year = ll.yearly === true && offer.yearly ? offer.yearly : null;
+  const y = year ? yearlyWords(year) : null;
   const err = h('p.b-err', { role: 'alert' });
   const host = h('div.b-cardhost.lp-cardhost', { id: 'card-host' });
   const agree = h('input', { type: 'checkbox', id: 'f-agree', name: 'agree' });
-  const terms = h('details.lp-terms', [h('summary', 'Read the NOHM Rental plan terms'), h('ul', offer.termsLines.map((t) => h('li', t)))]);
-  const go = button('Start my free week', { key: 'checkout-start', disabled: true });
+  const terms = h('details.lp-terms', [h('summary', 'Read the NOHM Rental plan terms'), h('ul', (year ? year.termsLines : offer.termsLines).map((t) => h('li', t)))]);
+  const go = button(y ? y.button : 'Start my free week', { key: 'checkout-start', disabled: true });
   const hasCard = Boolean(ll.plans && ll.plans.hasRentalCard);
   let form = null;
   const ready = () => { go.disabled = !((hasCard || (form && form.complete)) && agree.checked); };
@@ -1037,7 +1054,7 @@ export function checkoutScreen(a) {
 
   go.addEventListener('click', async () => {
     err.textContent = '';
-    go.busy(true, 'Starting your free week…');
+    go.busy(true, year ? 'Starting your plan…' : 'Starting your free week…');
     try {
       if (!hasCard && !(ll.plans && ll.plans.hasRentalCard)) {
         await form.confirm();
@@ -1046,7 +1063,9 @@ export function checkoutScreen(a) {
       const changes = [{ propertyId: ll.rental.id, plan: 'FINANCIAL' }];
       const preview = await a.api.rentals.planPreview(changes);
       const total = preview && preview.after ? preview.after.monthlyTotalCents : offer.priceCents;
-      const res = await a.api.rentals.enroll({ changes, expectedMonthlyTotalCents: total, agreed: true, termsVersion: offer.termsVersion });
+      const res = await a.api.rentals.enroll(year
+        ? { changes, expectedMonthlyTotalCents: total, agreed: true, termsVersion: year.termsVersion, yearly: true, expectedYearlyCents: year.cents }
+        : { changes, expectedMonthlyTotalCents: total, agreed: true, termsVersion: offer.termsVersion });
       if (!planStartedBy(res)) throw new Error('Your plan didn’t start. Try again, or start it in the app.');
       ll.plans = res;
       countStep('offer_started');
@@ -1061,13 +1080,12 @@ export function checkoutScreen(a) {
 
   return screen('checkout', [
     counter('checkout'),
-    h('h1.b-h1', 'Start your free week.'),
-    h('p.b-sub', w.charge),
-    h('dl.lp-bill', [
-      h('dt', 'Today'), h('dd', '$0'),
-      h('dt', `From ${shortDate(offer.trialEnds)}`), h('dd', `${dollars(offer.priceCents)}/mo`),
-    ]),
-    h('p.b-small', offer.locked ? 'Founding price, locked for 24 months. Cancel anytime in the app.' : 'Cancel anytime in the app.'),
+    h('h1.b-h1', year ? 'Start your yearly plan.' : 'Start your free week.'),
+    h('p.b-sub', year ? y.line : w.charge),
+    h('dl.lp-bill', year
+      ? [h('dt', 'Today'), h('dd', dollars(year.cents)), h('dt', 'Then each year'), h('dd', dollars(year.cents))]
+      : [h('dt', 'Today'), h('dd', '$0'), h('dt', `From ${shortDate(offer.trialEnds)}`), h('dd', `${dollars(offer.priceCents)}/mo`)]),
+    h('p.b-small', year ? y.cancel : offer.locked ? 'Founding price, locked for 24 months. Cancel anytime in the app.' : 'Cancel anytime in the app.'),
     hasCard ? h('p.b-line', 'Your rental card is on file.') : h('div.b-field.lp-card', [h('span.b-label', 'Card'), host]),
     terms,
     h('label.b-check', { htmlFor: 'f-agree' }, [agree, h('span', ['I agree to the NOHM Rental plan terms.', h('small', 'Cancel any time in the app, in Fees & billing.')])]),
@@ -1108,7 +1126,8 @@ export function doneScreen(a) {
       ll.rental ? did('Rental added', streetOf(ll.rental)) : null,
       rent ? did('Rent set', `${dollars(rent.rentCents)} a month, due the ${ordinal(rent.dueDay)}`) : null,
       ll.listing ? did('Details saved', 'Your listing, as a draft') : null,
-      started ? did('Free week started', ll.offer && ll.offer.trialEnds ? `Free until ${shortDate(ll.offer.trialEnds)}` : null) : null,
+      started && ll.plans && ll.plans.yearly && ll.plans.yearly.on ? did('Yearly plan started', ll.plans.yearly.paidCents ? `${dollars(ll.plans.yearly.paidCents)} a year` : null)
+        : started ? did('Free week started', ll.offer && ll.offer.trialEnds ? `Free until ${shortDate(ll.offer.trialEnds)}` : null) : null,
     ]),
     h('h2.lp-h2', 'Next, in the app'),
     h('ul.lp-checklist', [

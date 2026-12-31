@@ -533,6 +533,33 @@ export function offerFor(view, now) {
     trialEnds: trialEndsAt(now),
     termsVersion: view.terms.version,
     termsLines: view.terms.lines,
+    yearly: yearlyFor(view),
+  };
+}
+
+/**
+ * The plan paid by the year, when the server offers it to this account
+ * (view.yearly: its price, what that is a month, the months it saves and
+ * its own terms); null otherwise. Nothing here is the site's own figure.
+ */
+export function yearlyFor(view) {
+  const y = view && view.yearly;
+  if (!y || y.offered !== true || !y.terms || !y.terms.version || !Array.isArray(y.terms.lines)) return null;
+  const cents = Number(y.yearlyCents);
+  const perMonthCents = Number(y.perMonthCents);
+  if (!(cents > 0) || !(perMonthCents > 0)) return null;
+  return { cents, perMonthCents, monthsFree: Number(y.monthsFree) || 0, termsVersion: y.terms.version, termsLines: y.terms.lines };
+}
+
+/** The yearly plan's words: "$6.58 a month, billed $79 a year. 2 months free." */
+export function yearlyWords(y) {
+  const year = dollars(y.cents);
+  return {
+    name: 'Pay for the year',
+    line: `${dollars(y.perMonthCents)} a month, billed ${year} a year.${y.monthsFree > 0 ? ` ${y.monthsFree} months free.` : ''}`,
+    today: `${year} today, then ${year} a year. No free week on the yearly plan.`,
+    cancel: 'Cancel anytime in the app. The year you paid for isn’t refunded.',
+    button: `Pay ${year} and start`,
   };
 }
 

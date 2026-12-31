@@ -283,6 +283,8 @@ body[data-join="landlord"] .b-tab { height: 44px; }
 .b-choice::before { content: ''; flex: none; width: 22px; height: 22px; border: 2px solid #86868b; border-radius: 50%; box-sizing: border-box; }
 .b-choice.on { border-color: #356ca3; box-shadow: 0 0 0 3px rgba(53,108,163,.18); }
 .b-choice.on::before { border: 7px solid #356ca3; }
+.lp-plan b { display: block; }
+.lp-plan small { display: block; margin-top: 2px; font: 400 14.5px/1.35 var(--font-text); color: #393c41; }
 .b-choice:focus-visible { outline: 3px solid rgba(53,108,163,.5); outline-offset: 2px; }
 .b-pledge-yes { margin: 18px 0 0; }
 .b-pledge-yes[hidden] { display: none; }

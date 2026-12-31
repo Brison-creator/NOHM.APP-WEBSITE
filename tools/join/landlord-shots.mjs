@@ -68,6 +68,12 @@ const AR = {
   ],
 };
 
+const YEARLY_TERMS = [
+  'NOHM Rental plan, yearly: $79 a year per account, for as many rentals as you add. That comes to $6.58 a month; paid by the month the plan is $7.99 a month.',
+  'Your card is charged $79 the day you start the yearly plan, then every year on that date, until you cancel. The yearly plan has no free days.',
+  'Cancel any time in Fees & billing. Your plan stays on to the end of the year you paid for, and nothing more is charged. The year already paid for is not refunded.',
+];
+
 /** A NOHM server in memory, with the shapes the real controllers return. */
 function mockServer(opts = {}) {
   const w = { role: 'PROPERTY_MANAGER', user: null, rental: null, planned: null, listing: null, card: false, enrolled: false, fail: opts.fail || {}, heads: [], calls: [] };
@@ -81,6 +87,8 @@ function mockServer(opts = {}) {
     terms: { version: 'rental-plans-2026-12-15', lines: TERMS, acceptedVersion: w.enrolled ? 'rental-plans-2026-12-15' : null, acceptedAt: null, current: w.enrolled },
     hasRentalCard: w.card, subscription: w.enrolled ? { status: 'trialing', paidUp: true, nextChargeAt: '2027-01-20T16:00:00.000Z', endsAt: null } : null,
     cancelRequested: false, cancellation: null,
+    // The plan paid by the year, as the server offers it to an account with no plan yet.
+    yearly: w.enrolled ? (w.yearly ? { offered: false, on: true, paidCents: 7900, yearlyCents: 7900, perMonthCents: 658, monthlyCents: 799, monthsFree: 2, terms: null } : null) : { offered: true, on: false, paidCents: null, yearlyCents: 7900, perMonthCents: 658, monthlyCents: 799, monthsFree: 2, terms: { version: 'rental-plans-yearly-2026-12-31', lines: YEARLY_TERMS } },
   });
   function answer(method, full, body) {
     w.calls.push({ method, p: full, body });
@@ -113,7 +121,7 @@ function mockServer(opts = {}) {
     if (p === '/landlord-law/states/AR') return opts.noLaw ? no(404, 'Not found') : ok(AR);
     if (p === '/rentals/plans' && method === 'GET') return ok(plansView());
     if (p.startsWith('/rentals/plans/preview')) return ok({ current: { monthlyTotalCents: 0 }, after: { monthlyTotalCents: 799 }, needs: { agreement: true, card: !w.card } });
-    if (p === '/rentals/plans' && method === 'POST') { if (!w.card) return no(400, 'Add the card for your rentals before enrolling a rental.', 'RENTAL_CARD_REQUIRED'); w.enrolled = true; return ok({ ...plansView(), applied: [{ propertyId: 'r-104', from: 'FREE', to: 'FINANCIAL', direction: 'UPGRADE' }], subscriptionStatus: 'trialing' }); }
+    if (p === '/rentals/plans' && method === 'POST') { if (!w.card) return no(400, 'Add the card for your rentals before enrolling a rental.', 'RENTAL_CARD_REQUIRED'); w.enrolled = true; w.yearly = body.yearly === true; return ok({ ...plansView(), applied: [{ propertyId: 'r-104', from: 'FREE', to: 'FINANCIAL', direction: 'UPGRADE' }], subscriptionStatus: 'trialing' }); }
     if (p.startsWith('/stripe/customer/setup-intent')) return ok({ clientSecret: 'seti_webplay_secret', ephemeralKey: 'ek', customerId: 'cus_webplay' });
     if (p.startsWith('/stripe/customer/confirm-card')) { w.card = true; return ok({ last4: '4242', brand: 'visa' }); }
     return no(404, `no mock for ${method} ${p}`);
@@ -454,6 +462,48 @@ try {
     await shot(page, 'later-390-done-not-now');
     await ctx.close();
     console.log('✓ Value and rules missing: left out silently; plans down: Try again or Skip, then done');
+  }
+  // The year instead of the free week: picked on the offer, paid on the card step.
+  {
+    const mock = mockServer();
+    const { ctx, page } = await newPage(390, 844, { mock });
+    await signUp(page);
+    await page.fill('#f-address', '104 Oak');
+    await page.clock.runFor(400);
+    await page.click('.b-match');
+    await page.click('[data-key=add-rental]');
+    await page.waitForSelector('[data-ll-step=rent]');
+    await page.fill('#f-rent', '1450');
+    await page.fill('#f-start', '2027-01-01');
+    await page.click('[data-key=save-rent]');
+    await page.waitForSelector('[data-ll-step=details]');
+    await page.selectOption('#f-beds', '3');
+    await page.selectOption('#f-baths', '2');
+    await page.fill('#f-desc', 'Bright 3-bedroom brick home on a quiet street, fenced yard.');
+    await page.click('[data-key=save-details]');
+    await page.click('[data-key=payoff-next]');
+    await page.waitForSelector('[data-plan=yearly]');
+    assert.equal(await page.getAttribute('[data-plan=monthly]', 'aria-checked'), 'true', 'the free week is the pick until the landlord changes it');
+    await page.click('[data-plan=yearly]');
+    assert.match(await page.textContent('[data-plan=yearly]'), /\$6\.58 a month, billed \$79 a year\. 2 months free\./);
+    await shot(page, 'yearly-390-offer');
+    await shot(page, 'yearly-390-offer-full', { full: true });
+    await page.click('[data-key=offer-start]');
+    await page.waitForSelector('[data-ll-step=checkout]');
+    await page.waitForSelector('.fake-card');
+    await page.check('#f-agree');
+    const text = await page.textContent('main');
+    assert.match(text, /Today\$79Then each year\$79/);
+    assert.doesNotMatch(text, /\$0|free week\./i, 'no free week and no $0 on the yearly card step');
+    await shot(page, 'yearly-390-checkout-full', { full: true });
+    await page.click('[data-key=checkout-start]');
+    await page.waitForSelector('[data-ll-step=done]');
+    assert.match(await page.textContent('main'), /Yearly plan started\$79 a year/);
+    assert.doesNotMatch(await page.textContent('main'), /Free week started/);
+    const sent = mock.w.calls.find((c) => c.p === '/rentals/plans' && c.method === 'POST').body;
+    assert.deepEqual(sent, { changes: [{ propertyId: 'r-104', plan: 'FINANCIAL' }], expectedMonthlyTotalCents: 799, agreed: true, termsVersion: 'rental-plans-yearly-2026-12-31', yearly: true, expectedYearlyCents: 7900 });
+    await ctx.close();
+    console.log('✓ Yearly: picked on the offer, $79 today on the card step, sent with its own terms and price');
   }
   // "Not now" on the offer, and no card form on the web: the plan is the app's.
   {

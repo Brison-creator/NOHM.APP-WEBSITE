@@ -268,3 +268,19 @@ test('the ad report reads the same steps the page counts', () => {
   assert.ok(m, 'report.py SETUP_STEPS');
   assert.deepEqual(m[1].split(',').map((x) => x.trim().replace(/'/g, '')).filter(Boolean), COUNTED_STEPS);
 });
+
+test('the yearly plan is offered only as the server sends it, and said as it is sold', async () => {
+  const { offerFor, yearlyFor, yearlyWords } = await import('../../public/join/lib/landlord.js');
+  const y = { offered: true, yearlyCents: 7900, perMonthCents: 658, monthsFree: 2, terms: { version: 'rental-plans-yearly-2026-12-31', lines: ['a'] } };
+  assert.deepEqual(yearlyFor({ yearly: y }), { cents: 7900, perMonthCents: 658, monthsFree: 2, termsVersion: 'rental-plans-yearly-2026-12-31', termsLines: ['a'] });
+  // Not offered, no terms, or no price from the server: nothing is sold.
+  for (const bad of [null, {}, { yearly: null }, { yearly: { ...y, offered: false } }, { yearly: { ...y, terms: null } }, { yearly: { ...y, yearlyCents: 0 } }]) assert.equal(yearlyFor(bad), null);
+  const w = yearlyWords(yearlyFor({ yearly: y }));
+  assert.equal(w.line, '$6.58 a month, billed $79 a year. 2 months free.');
+  assert.equal(w.button, 'Pay $79 and start');
+  assert.match(w.today, /^\$79 today, then \$79 a year\. No free week/);
+  assert.match(w.cancel, /isn’t refunded/);
+  const view = { enabled: true, pricingModel: 'PLANS_V2', prices: { baseCents: 799 }, rentals: [], terms: { version: 'v', lines: ['x'] }, yearly: y };
+  assert.equal(offerFor(view, new Date('2026-12-31T18:00:00Z')).yearly.cents, 7900);
+  assert.equal(offerFor({ ...view, yearly: undefined }, new Date('2026-12-31T18:00:00Z')).yearly, null);
+});
