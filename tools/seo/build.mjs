@@ -920,7 +920,10 @@ function board(id, link = true) {
 const SPONSOR_RULE = 'Sponsors pay for their space. NOHM doesn’t check or endorse them.';
 const adNote = `      <p class="adnote">${html(SPONSOR_RULE)} <a href="${AD_URL}">Advertise here</a>.</p>`;
 
-function docsOpening({ trail, h1, sub, pick = true }) {
+// `pick`: the line under the picker before a state is picked, or null for no
+// picker. page.js puts the sheet (lib/picker.js) in the select's place; the
+// noscript line is for a browser where a pick can't change the page.
+function docsOpening({ trail, h1, sub, pick = null, after = '' }) {
   return `    <section class="opening opening--text opening--docs">
       <div class="copy">
         ${crumbs(trail)}
@@ -930,13 +933,19 @@ function docsOpening({ trail, h1, sub, pick = true }) {
           <label for="state">Your state</label>
           <select id="state">
             <option value="">Pick your state</option>
-${FORMS.map((st) => `            <option value="${slugOf(st.name)}">${html(st.name)}</option>`).join('\n')}
+${FORMS.map((st) => `            <option value="${slugOf(st.name)}" data-code="${st.code}">${html(st.name)}</option>`).join('\n')}
           </select>
+          <noscript><p class="picked">Without JavaScript, find your state in each document&rsquo;s own list.</p></noscript>
+          <p class="picked" id="picked" role="status">${html(pick)}</p>${after}
         </div>` : ''}
       </div>
     </section>`;
 }
-const getLink = (d, href, label) => `<a class="btn btn--light" href="${href}" data-doc="${d.slug}" data-page="${href}" data-label="${attr(label)}" data-missing="${missingFrom(d.slug).map((st) => slugOf(st.name)).join(' ')}">${html(label)}</a>`;
+const slugs = (list) => list.map((st) => slugOf(st.name)).join(' ');
+const getLink = (d, href, label) => `<a class="btn btn--light" href="${href}" data-doc="${d.slug}" data-name="${attr(d.name)}" data-page="${href}" data-missing="${slugs(missingFrom(d.slug))}">${html(label)}</a>`;
+// The states where the app has no form of a type (Wisconsin's abandoned property).
+const notInApp = (slug) => { const have = rowsOf(typeBySlug(slug)).map((r) => r.st); return FORMS.filter((st) => !have.includes(st)); };
+const FILTERS = [['all', 'All'], ['pdf', 'Download now'], ['app', 'In the app']];
 const honest = `      <p class="honest" role="note">${html(HONEST)} <a href="/terms/#g-1">Terms</a></p>`;
 
 // The one place these pages speak about NOHM (owner, 2026-12-31: "all the
@@ -959,13 +968,14 @@ const docsPage = (o) => [o.url, page({ ...o, ogImage: FORMS_OG[0], ogAlt: FORMS_
 function docsHubPage() {
   const trail = [['/', 'Home'], ['/landlords/', 'Landlords'], [null, 'Free landlord documents']];
   const items = [
-    ...DOCS.map((d) => `        <li><article class="doc doc--file"><h2>${html(d.name)}</h2><p>${html(d.line)}</p>${getLink(d, `${DOCS_URL}${d.slug}/`, 'Download')}</article></li>`),
-    ...APP_DOCS.map((d) => `        <li><article class="doc doc--app"><h2>${html(d.name)}</h2><p>${html(d.line)}</p><p class="where"><b>Made in the NOHM app</b><a href="/landlords/forms/${d.slug}/">The rules, state by state</a></p></article></li>`),
+    ...DOCS.map((d) => `        <li data-kind="pdf" data-missing="${slugs(missingFrom(d.slug))}"><article class="doc doc--file"><h2>${html(d.name)}</h2><p>${html(d.line)}</p>${getLink(d, `${DOCS_URL}${d.slug}/`, 'Download')}</article></li>`),
+    ...APP_DOCS.map((d) => `        <li data-kind="app" data-missing="${slugs(notInApp(d.slug))}"><article class="doc doc--app"><h2>${html(d.name)}</h2><p>${html(d.line)}</p><p class="where"><b>Made in the NOHM app</b><a href="/landlords/forms/${d.slug}/">The rules, state by state</a></p></article></li>`),
   ];
   items.splice(4, 0, `        <li class="docs__ad">${board('card')}</li>`);
   const body = [
-    docsOpening({ trail, h1: 'Free landlord documents.', sub: 'Pick your state, download, and type right in the PDF or print it. Nothing to sign up for.' }),
+    docsOpening({ trail, h1: 'Free landlord documents.', sub: 'Pick your state, download, and type right in the PDF or print it. Nothing to sign up for.', pick: 'Each state has its own version.' }),
     `    <section class="sec sec--docs wrap" aria-label="The documents">
+      <div class="chips" role="group" aria-label="Show">${FILTERS.map(([k, l]) => `<button type="button" class="chip" data-filter="${k}" aria-pressed="${k === 'all'}">${l}</button>`).join('')}</div>
       <ul class="docs">
 ${items.join('\n')}
       </ul>
@@ -992,22 +1002,23 @@ function docPage(d) {
   const not = rows.filter((r) => !hasPdf(d.slug, r.st));
   const trail = [['/', 'Home'], [DOCS_URL, 'Free landlord documents'], [null, d.name]];
   const body = [
-    docsOpening({ trail, h1: d.h1, sub: `${d.line} A fillable PDF for ${placeCount(have)}. Nothing to sign up for.` }),
+    docsOpening({ trail, h1: d.h1, sub: `${d.line} A fillable PDF for ${placeCount(have)}. Nothing to sign up for.`, pick: 'Each state has its own version.', after: `
+          ${getLink(d, '#states', 'See all the states')}` }),
     `    <section class="sec sec--docs wrap">
-      <div class="pick" style="margin: -8px 12px 40px">${getLink(d, '#states', 'See all the states')}</div>
       ${board('page')}
 ${adNote}
 ${honest}
     </section>`,
     `    <section class="sec wrap" id="states">
-      <h2>All the states.</h2>
+      <h2 tabindex="-1">All the states.</h2>
       <table class="ftable ftable--docs">
         <thead><tr><th scope="col">State</th><th scope="col">When to use it</th><th scope="col">The PDF</th></tr></thead>
         <tbody>
-${have.map(({ st, f }) => `          <tr><th scope="row">${html(st.name)}</th><td>${html(f.when)} <a class="rules" href="${formUrl(st, f)}">What to know</a></td><td><a class="get" href="${pdfUrl(d.slug, st)}" download aria-label="${attr(`Download the ${st.name} ${inline(d.name)}`)}">Download</a></td></tr>`).join('\n')}
-${not.map(({ st, f }) => `          <tr><th scope="row">${html(st.name)}</th><td>${html(f.when)} <a class="rules" href="${formUrl(st, f)}">What to know</a></td><td>In the NOHM app</td></tr>`).join('\n')}
+${have.map(({ st, f }) => `          <tr data-state="${slugOf(st.name)}" data-when="${attr(f.when)}"><th scope="row">${html(st.name)}</th><td>${html(f.when)} <a class="rules" href="${formUrl(st, f)}">What to know</a></td><td><a class="get" href="${pdfUrl(d.slug, st)}" download aria-label="${attr(`Download the ${st.name} ${inline(d.name)}`)}">Download</a></td></tr>`).join('\n')}
+${not.map(({ st, f }) => `          <tr data-state="${slugOf(st.name)}" data-when="${attr(f.when)}"><th scope="row">${html(st.name)}</th><td>${html(f.when)} <a class="rules" href="${formUrl(st, f)}">What to know</a></td><td>In the NOHM app</td></tr>`).join('\n')}
         </tbody>
-      </table>${not.length ? `
+      </table>
+      <p class="every" id="every" hidden><button type="button">Show all the states</button></p>${not.length ? `
       <p class="note">${html(`Why no PDF for ${not.map((r) => r.st.name).join(', ').replace(/, ([^,]+)$/, not.length > 2 ? ', and $1' : ' and $1')}? What this notice has to say there depends on your rental, so a blank one could leave something out.`)}</p>` : ''}
     </section>`,
     more('More free documents.', [...DOCS.filter((o) => o !== d).map((o) => [`${DOCS_URL}${o.slug}/`, o.name, 'Fillable PDF by state']), [DOCS_URL, 'All the documents', 'Free landlord documents'], [`/landlords/forms/${d.slug}/`, `${d.name} rules`, 'State by state']]),
@@ -1021,7 +1032,7 @@ function advertisePage() {
   const trail = [['/', 'Home'], [DOCS_URL, 'Free landlord documents'], [null, 'Advertise']];
   const mail = 'mailto:admin@nohm.app?subject=Advertise%20on%20the%20landlord%20documents%20page';
   const body = [
-    docsOpening({ trail, h1: 'Advertise here.', sub: 'The people on these pages are landlords looking for forms. There are three billboards. An empty one could be yours.', pick: false }),
+    docsOpening({ trail, h1: 'Advertise here.', sub: 'The people on these pages are landlords looking for forms. There are three billboards. An empty one could be yours.' }),
     `    <section class="sec wrap">
       <h2>The three sizes.</h2>
       <div class="sizes">

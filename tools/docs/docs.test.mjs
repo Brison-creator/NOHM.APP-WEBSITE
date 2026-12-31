@@ -21,7 +21,9 @@ test('nothing stands between a visitor and a download: no form, no field but the
     assert.doesNotMatch(p, /<form|<input|<textarea|<dialog/i, n);
     assert.doesNotMatch(p, /to continue|enter your (email|phone|cell)/i, n);
   }
-  assert.doesNotMatch(read(`${DIR}page.js`), /fetch\(|XMLHttpRequest|sendBeacon|localStorage|sessionStorage|cookie|innerHTML/);
+  for (const f of ['page.js', 'lib/picker.js', 'lib/states.js', 'lib/slots.js']) {
+    assert.doesNotMatch(read(DIR + f), /fetch\(|XMLHttpRequest|sendBeacon|sessionStorage|\bcookie|innerHTML|["'`]https?:/, f);
+  }
 });
 
 test('every PDF is linked from its page, every link is a real PDF', () => {
@@ -31,7 +33,7 @@ test('every PDF is linked from its page, every link is a real PDF', () => {
     assert.deepEqual(linked, files, d);
     for (const f of files) assert.equal(fs.readFileSync(new URL(`${DIR}files/${d}/${f}`, PUBLIC)).subarray(0, 5).toString(), '%PDF-', f);
     // The states the script sends to the app instead are exactly those with no file.
-    const states = [...p.matchAll(/<option value="([a-z-]+)">/g)].map((m) => m[1]);
+    const states = [...p.matchAll(/<option value="([a-z-]+)" data-code="[A-Z]{2}">/g)].map((m) => m[1]);
     assert.equal(states.length, 51);
     const missing = p.match(/data-missing="([^"]*)"/)[1].split(' ').filter(Boolean).sort();
     assert.deepEqual(missing, states.filter((s) => !files.includes(`${s}-${d}.pdf`)).sort(), d);

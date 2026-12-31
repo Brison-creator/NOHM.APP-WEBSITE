@@ -1,0 +1,50 @@
+// What a picked state means on /free-landlord-documents, with no page in it:
+// the search, the words on each card, the count and the filter. Runs in Node
+// too (tools/docs/picker.test.mjs).
+
+const plain = (s) => s.toLowerCase().replace(/[^a-z ]+/g, '').replace(/\s+/g, ' ').trim();
+// What people type for a place whose name is something else.
+const ALSO = { DC: ' washington dc' };
+
+/** The states a search finds: a postal code or the start of a word first, then anywhere in the name. */
+export function findStates(states, query) {
+  const q = plain(query);
+  if (!q) return states;
+  const words = (s) => ` ${plain(s.name)}${ALSO[s.code] || ''}`;
+  const code = states.filter((s) => s.code.toLowerCase() === q);
+  const start = states.filter((s) => !code.includes(s) && words(s).includes(` ${q}`));
+  const found = [...code, ...start];
+  return found.length ? found : states.filter((s) => words(s).includes(q));
+}
+
+/** Where a document is for a state: 'pdf', 'app', or 'none' (no such form there). `missing` is the states a PDF, or the app's form, leaves out. */
+export function whereIs(kind, missing, state) {
+  if (!state || !missing.includes(state)) return kind;
+  return kind === 'pdf' ? 'app' : 'none';
+}
+
+/** The words on a document's button or line. */
+export const wordsFor = (where, name) => ({
+  pdf: `Download for ${name}`,
+  app: `Made in the app for ${name}`,
+  none: `Not made for ${name}`,
+}[where]);
+
+/** "Arkansas: 3 to download, 5 in the app." */
+export const summary = (name, places) =>
+  `${name}: ${places.filter((p) => p === 'pdf').length} to download, ${places.filter((p) => p === 'app').length} in the app.`;
+
+/** Whether a card shows under a filter chip: 'all', 'pdf' or 'app'. */
+export const shows = (filter, where) => filter === 'all' || filter === where;
+
+// The pick is kept in this browser only, and only as the state's name.
+const KEY = 'nohm-docs-state';
+export function savedState(states, store) {
+  try {
+    const slug = store().getItem(KEY);
+    return states.find((s) => s.slug === slug) || null;
+  } catch { return null; }
+}
+export function saveState(state, store) {
+  try { store().setItem(KEY, state.slug); } catch { /* a private window: the pick lasts for this page */ }
+}

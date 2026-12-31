@@ -44,73 +44,76 @@
           <label for="state">Your state</label>
           <select id="state">
             <option value="">Pick your state</option>
-            <option value="alabama">Alabama</option>
-            <option value="alaska">Alaska</option>
-            <option value="arizona">Arizona</option>
-            <option value="arkansas">Arkansas</option>
-            <option value="california">California</option>
-            <option value="colorado">Colorado</option>
-            <option value="connecticut">Connecticut</option>
-            <option value="delaware">Delaware</option>
-            <option value="district-of-columbia">District of Columbia</option>
-            <option value="florida">Florida</option>
-            <option value="georgia">Georgia</option>
-            <option value="hawaii">Hawaii</option>
-            <option value="idaho">Idaho</option>
-            <option value="illinois">Illinois</option>
-            <option value="indiana">Indiana</option>
-            <option value="iowa">Iowa</option>
-            <option value="kansas">Kansas</option>
-            <option value="kentucky">Kentucky</option>
-            <option value="louisiana">Louisiana</option>
-            <option value="maine">Maine</option>
-            <option value="maryland">Maryland</option>
-            <option value="massachusetts">Massachusetts</option>
-            <option value="michigan">Michigan</option>
-            <option value="minnesota">Minnesota</option>
-            <option value="mississippi">Mississippi</option>
-            <option value="missouri">Missouri</option>
-            <option value="montana">Montana</option>
-            <option value="nebraska">Nebraska</option>
-            <option value="nevada">Nevada</option>
-            <option value="new-hampshire">New Hampshire</option>
-            <option value="new-jersey">New Jersey</option>
-            <option value="new-mexico">New Mexico</option>
-            <option value="new-york">New York</option>
-            <option value="north-carolina">North Carolina</option>
-            <option value="north-dakota">North Dakota</option>
-            <option value="ohio">Ohio</option>
-            <option value="oklahoma">Oklahoma</option>
-            <option value="oregon">Oregon</option>
-            <option value="pennsylvania">Pennsylvania</option>
-            <option value="rhode-island">Rhode Island</option>
-            <option value="south-carolina">South Carolina</option>
-            <option value="south-dakota">South Dakota</option>
-            <option value="tennessee">Tennessee</option>
-            <option value="texas">Texas</option>
-            <option value="utah">Utah</option>
-            <option value="vermont">Vermont</option>
-            <option value="virginia">Virginia</option>
-            <option value="washington">Washington</option>
-            <option value="west-virginia">West Virginia</option>
-            <option value="wisconsin">Wisconsin</option>
-            <option value="wyoming">Wyoming</option>
+            <option value="alabama" data-code="AL">Alabama</option>
+            <option value="alaska" data-code="AK">Alaska</option>
+            <option value="arizona" data-code="AZ">Arizona</option>
+            <option value="arkansas" data-code="AR">Arkansas</option>
+            <option value="california" data-code="CA">California</option>
+            <option value="colorado" data-code="CO">Colorado</option>
+            <option value="connecticut" data-code="CT">Connecticut</option>
+            <option value="delaware" data-code="DE">Delaware</option>
+            <option value="district-of-columbia" data-code="DC">District of Columbia</option>
+            <option value="florida" data-code="FL">Florida</option>
+            <option value="georgia" data-code="GA">Georgia</option>
+            <option value="hawaii" data-code="HI">Hawaii</option>
+            <option value="idaho" data-code="ID">Idaho</option>
+            <option value="illinois" data-code="IL">Illinois</option>
+            <option value="indiana" data-code="IN">Indiana</option>
+            <option value="iowa" data-code="IA">Iowa</option>
+            <option value="kansas" data-code="KS">Kansas</option>
+            <option value="kentucky" data-code="KY">Kentucky</option>
+            <option value="louisiana" data-code="LA">Louisiana</option>
+            <option value="maine" data-code="ME">Maine</option>
+            <option value="maryland" data-code="MD">Maryland</option>
+            <option value="massachusetts" data-code="MA">Massachusetts</option>
+            <option value="michigan" data-code="MI">Michigan</option>
+            <option value="minnesota" data-code="MN">Minnesota</option>
+            <option value="mississippi" data-code="MS">Mississippi</option>
+            <option value="missouri" data-code="MO">Missouri</option>
+            <option value="montana" data-code="MT">Montana</option>
+            <option value="nebraska" data-code="NE">Nebraska</option>
+            <option value="nevada" data-code="NV">Nevada</option>
+            <option value="new-hampshire" data-code="NH">New Hampshire</option>
+            <option value="new-jersey" data-code="NJ">New Jersey</option>
+            <option value="new-mexico" data-code="NM">New Mexico</option>
+            <option value="new-york" data-code="NY">New York</option>
+            <option value="north-carolina" data-code="NC">North Carolina</option>
+            <option value="north-dakota" data-code="ND">North Dakota</option>
+            <option value="ohio" data-code="OH">Ohio</option>
+            <option value="oklahoma" data-code="OK">Oklahoma</option>
+            <option value="oregon" data-code="OR">Oregon</option>
+            <option value="pennsylvania" data-code="PA">Pennsylvania</option>
+            <option value="rhode-island" data-code="RI">Rhode Island</option>
+            <option value="south-carolina" data-code="SC">South Carolina</option>
+            <option value="south-dakota" data-code="SD">South Dakota</option>
+            <option value="tennessee" data-code="TN">Tennessee</option>
+            <option value="texas" data-code="TX">Texas</option>
+            <option value="utah" data-code="UT">Utah</option>
+            <option value="vermont" data-code="VT">Vermont</option>
+            <option value="virginia" data-code="VA">Virginia</option>
+            <option value="washington" data-code="WA">Washington</option>
+            <option value="west-virginia" data-code="WV">West Virginia</option>
+            <option value="wisconsin" data-code="WI">Wisconsin</option>
+            <option value="wyoming" data-code="WY">Wyoming</option>
           </select>
+          <noscript><p class="picked">Without JavaScript, find your state in each document&rsquo;s own list.</p></noscript>
+          <p class="picked" id="picked" role="status">Each state has its own version.</p>
         </div>
       </div>
     </section>
 
     <section class="sec sec--docs wrap" aria-label="The documents">
+      <div class="chips" role="group" aria-label="Show"><button type="button" class="chip" data-filter="all" aria-pressed="true">All</button><button type="button" class="chip" data-filter="pdf" aria-pressed="false">Download now</button><button type="button" class="chip" data-filter="app" aria-pressed="false">In the app</button></div>
       <ul class="docs">
-        <li><article class="doc doc--file"><h2>Move-in checklist</h2><p>Write down the condition of every room when a tenant moves in, signed by both of you.</p><a class="btn btn--light" href="/free-landlord-documents/move-in-checklist/" data-doc="move-in-checklist" data-page="/free-landlord-documents/move-in-checklist/" data-label="Download" data-missing="">Download</a></article></li>
-        <li><article class="doc doc--file"><h2>Notice of entry</h2><p>Tell your tenant the day, the time and the reason you&rsquo;re coming in.</p><a class="btn btn--light" href="/free-landlord-documents/notice-of-entry/" data-doc="notice-of-entry" data-page="/free-landlord-documents/notice-of-entry/" data-label="Download" data-missing="virginia">Download</a></article></li>
-        <li><article class="doc doc--file"><h2>Rent increase notice</h2><p>Tell a month-to-month tenant what the new rent is and the day it starts.</p><a class="btn btn--light" href="/free-landlord-documents/rent-increase-notice/" data-doc="rent-increase-notice" data-page="/free-landlord-documents/rent-increase-notice/" data-label="Download" data-missing="california district-of-columbia maine maryland new-york oregon washington">Download</a></article></li>
-        <li><article class="doc doc--app"><h2>Late rent notice</h2><p>Your state&rsquo;s notice for unpaid rent. The deadline is counted from the day you serve it, so NOHM works out the dates.</p><p class="where"><b>Made in the NOHM app</b><a href="/landlords/forms/late-rent-notice/">The rules, state by state</a></p></article></li>
+        <li data-kind="pdf" data-missing=""><article class="doc doc--file"><h2>Move-in checklist</h2><p>Write down the condition of every room when a tenant moves in, signed by both of you.</p><a class="btn btn--light" href="/free-landlord-documents/move-in-checklist/" data-doc="move-in-checklist" data-name="Move-in checklist" data-page="/free-landlord-documents/move-in-checklist/" data-missing="">Download</a></article></li>
+        <li data-kind="pdf" data-missing="virginia"><article class="doc doc--file"><h2>Notice of entry</h2><p>Tell your tenant the day, the time and the reason you&rsquo;re coming in.</p><a class="btn btn--light" href="/free-landlord-documents/notice-of-entry/" data-doc="notice-of-entry" data-name="Notice of entry" data-page="/free-landlord-documents/notice-of-entry/" data-missing="virginia">Download</a></article></li>
+        <li data-kind="pdf" data-missing="california district-of-columbia maine maryland new-york oregon washington"><article class="doc doc--file"><h2>Rent increase notice</h2><p>Tell a month-to-month tenant what the new rent is and the day it starts.</p><a class="btn btn--light" href="/free-landlord-documents/rent-increase-notice/" data-doc="rent-increase-notice" data-name="Rent increase notice" data-page="/free-landlord-documents/rent-increase-notice/" data-missing="california district-of-columbia maine maryland new-york oregon washington">Download</a></article></li>
+        <li data-kind="app" data-missing=""><article class="doc doc--app"><h2>Late rent notice</h2><p>Your state&rsquo;s notice for unpaid rent. The deadline is counted from the day you serve it, so NOHM works out the dates.</p><p class="where"><b>Made in the NOHM app</b><a href="/landlords/forms/late-rent-notice/">The rules, state by state</a></p></article></li>
         <li class="docs__ad"><a class="board board--card" data-slot="card" href="/free-landlord-documents/advertise/" aria-label="Ad space available: advertise here"><span class="board__lamps" aria-hidden="true"><svg viewBox="0 0 30 30" focusable="false"><path d="M15 30V10a5 5 0 0 1 5-5" fill="none" stroke="#6e6e73" stroke-width="2.5"/><path d="M12 2.5 25 6l-3 8.5L9 11z" fill="#393c41"/></svg><svg viewBox="0 0 30 30" focusable="false"><path d="M15 30V10a5 5 0 0 1 5-5" fill="none" stroke="#6e6e73" stroke-width="2.5"/><path d="M12 2.5 25 6l-3 8.5L9 11z" fill="#393c41"/></svg></span><span class="board__frame"><span class="board__face" style="--lamps: 2"><b>YOUR AD HERE</b><span>Reach landlords on this page</span></span></span><span class="board__label"></span><span class="board__posts" aria-hidden="true"><i></i></span></a></li>
-        <li><article class="doc doc--app"><h2>Lease violation notice</h2><p>For a tenant who broke the lease in some way other than rent.</p><p class="where"><b>Made in the NOHM app</b><a href="/landlords/forms/lease-violation-notice/">The rules, state by state</a></p></article></li>
-        <li><article class="doc doc--app"><h2>Notice to end a tenancy</h2><p>Ends a month-to-month tenancy, with the days your state asks for.</p><p class="where"><b>Made in the NOHM app</b><a href="/landlords/forms/notice-to-end-tenancy/">The rules, state by state</a></p></article></li>
-        <li><article class="doc doc--app"><h2>Security deposit itemization</h2><p>What you kept from the deposit and why, with the refund added up for you.</p><p class="where"><b>Made in the NOHM app</b><a href="/landlords/forms/security-deposit-itemization/">The rules, state by state</a></p></article></li>
-        <li><article class="doc doc--app"><h2>Abandoned property notice</h2><p>Lists what a tenant left behind and how long you&rsquo;ll hold it. All states except Wisconsin.</p><p class="where"><b>Made in the NOHM app</b><a href="/landlords/forms/abandoned-property-notice/">The rules, state by state</a></p></article></li>
+        <li data-kind="app" data-missing=""><article class="doc doc--app"><h2>Lease violation notice</h2><p>For a tenant who broke the lease in some way other than rent.</p><p class="where"><b>Made in the NOHM app</b><a href="/landlords/forms/lease-violation-notice/">The rules, state by state</a></p></article></li>
+        <li data-kind="app" data-missing=""><article class="doc doc--app"><h2>Notice to end a tenancy</h2><p>Ends a month-to-month tenancy, with the days your state asks for.</p><p class="where"><b>Made in the NOHM app</b><a href="/landlords/forms/notice-to-end-tenancy/">The rules, state by state</a></p></article></li>
+        <li data-kind="app" data-missing=""><article class="doc doc--app"><h2>Security deposit itemization</h2><p>What you kept from the deposit and why, with the refund added up for you.</p><p class="where"><b>Made in the NOHM app</b><a href="/landlords/forms/security-deposit-itemization/">The rules, state by state</a></p></article></li>
+        <li data-kind="app" data-missing="wisconsin"><article class="doc doc--app"><h2>Abandoned property notice</h2><p>Lists what a tenant left behind and how long you&rsquo;ll hold it. All states except Wisconsin.</p><p class="where"><b>Made in the NOHM app</b><a href="/landlords/forms/abandoned-property-notice/">The rules, state by state</a></p></article></li>
       </ul>
       <p class="honest" role="note">These are general templates, not legal advice. You fill them in, check them against your own state and local rules, and send them yourself. NOHM doesn&rsquo;t send or serve them. You use them at your own risk. <a href="/terms/#g-1">Terms</a></p>
     </section>
