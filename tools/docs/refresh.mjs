@@ -2,30 +2,29 @@
 //
 //   node tools/docs/refresh.mjs <nohm-backend checkout> [--commit]
 //
-// Makes every PDF again from the server's current forms, checks them, rebuilds
-// the pages with today's date and runs every suite. It stops, and puts the
-// files back, if anything is wrong. README.md, "Monthly refresh".
+// Draws every form again from the server's current code, checks them, gives the
+// server and the pages today's date and runs every suite. It stops, and puts the
+// files back in both checkouts, if anything is wrong. README.md, "Monthly refresh".
 import fs from 'node:fs';
 import path from 'node:path';
-import { createHash } from 'node:crypto';
+import os from 'node:os';
 import { createRequire } from 'node:module';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { checkPdfs } from './check-pdfs.mjs';
+import { STATUS_FILE, writeStatus } from './server-status.mjs';
 
 const SITE = fileURLToPath(new URL('../../', import.meta.url));
-const FILES = path.join(SITE, 'public/free-landlord-documents/files');
 const COPY = path.join(SITE, 'tools/seo/legal-forms.json');
 const [where, flag] = process.argv.slice(2);
 const BACKEND = where && path.resolve(where);
 if (!BACKEND || !fs.existsSync(path.join(BACKEND, 'src/modules/legal-forms')) || !fs.existsSync(path.join(BACKEND, 'node_modules/ts-node')))
   throw new Error('Usage: node tools/docs/refresh.mjs <nohm-backend checkout with its packages installed> [--commit]');
 
-const git = (...args) => execFileSync('git', args, { cwd: SITE, encoding: 'utf8' });
-if (git('status', '--porcelain').trim()) throw new Error('Commit or put away the changes in this checkout first.');
+const gitIn = (cwd) => (...args) => execFileSync('git', args, { cwd, encoding: 'utf8' });
+const git = gitIn(SITE), server = gitIn(BACKEND);
+if (git('status', '--porcelain').trim() || server('status', '--porcelain').trim()) throw new Error('Commit or put away the changes in both checkouts first.');
 const node = (...args) => execFileSync(process.execPath, args, { cwd: SITE, stdio: 'inherit' });
-const list = () => Object.fromEntries(fs.readdirSync(FILES, { recursive: true }).filter((f) => f.endsWith('.pdf')).sort()
-  .map((f) => [f, createHash('sha256').update(fs.readFileSync(path.join(FILES, f))).digest('hex')]));
 
 // The site's copy of the forms' words (tools/seo/export-legal-forms.md). Its
 // date moves only when a word did: the forms pages show it as "Updated".
@@ -44,21 +43,21 @@ function refreshCopy() {
   return true;
 }
 
-// Which blank PDFs there should be, the ones on hold too (they have no file).
-const wanted = () => JSON.parse(fs.readFileSync(path.join(SITE, 'tools/docs/statutes.json'), 'utf8')).filter((x) => x.pdf).map((x) => `${x.state} ${x.document}`);
+// Which blank forms the server gives out, the ones on hold too, and a print of each one's words.
+const blanks = () => Object.fromEntries(JSON.parse(fs.readFileSync(path.join(SITE, 'tools/docs/statutes.json'), 'utf8')).filter((x) => x.pdf).map((x) => [`${x.state} ${x.document}`, x.words]));
 
-const before = list(), had = wanted();
+const before = blanks();
+const samples = fs.mkdtempSync(path.join(os.tmpdir(), 'nohm-forms-'));
 try {
   const words = refreshCopy();
-  fs.rmSync(FILES, { recursive: true });
-  node('tools/docs/make-pdfs.mjs', BACKEND, FILES);
-  const after = list();
-  const has = wanted();
-  const gone = had.filter((f) => !has.includes(f)), added = has.filter((f) => !had.includes(f));
-  // A state that lost or gained its PDF is a decision for a person.
-  if (gone.length || added.length) throw new Error(`The list of PDFs changed. Gone: ${gone.join(', ') || 'none'}. New: ${added.join(', ') || 'none'}. Read README.md, "Monthly refresh".`);
-  const bad = await checkPdfs(BACKEND, FILES);
+  node('tools/docs/make-pdfs.mjs', BACKEND, samples);
+  const after = blanks();
+  const gone = Object.keys(before).filter((f) => !(f in after)), added = Object.keys(after).filter((f) => !(f in before));
+  // A state that lost or gained its blank form is a decision for a person.
+  if (gone.length || added.length) throw new Error(`The list of blank forms changed. Gone: ${gone.join(', ') || 'none'}. New: ${added.join(', ') || 'none'}. Read README.md, "Monthly refresh".`);
+  const bad = await checkPdfs(BACKEND, samples);
   if (bad.length) throw new Error(bad.join('\n'));
+  writeStatus(BACKEND);
   node('tools/seo/build.mjs');
   node('tools/site/home.mjs');
   const suites = fs.readdirSync(path.join(SITE, 'tools')).map((d) => path.join('tools', d)).filter((d) => fs.statSync(path.join(SITE, d)).isDirectory())
@@ -66,24 +65,29 @@ try {
   if (spawnSync(process.execPath, ['--test', ...suites], { cwd: SITE, stdio: 'inherit' }).status) throw new Error('A suite failed (above).');
 
   const changed = Object.keys(after).filter((f) => after[f] !== before[f]);
-  const { date } = JSON.parse(fs.readFileSync(path.join(FILES, '../refreshed.json'), 'utf8'));
+  const { date } = JSON.parse(fs.readFileSync(path.join(SITE, 'public/free-landlord-documents/refreshed.json'), 'utf8'));
   const holds = JSON.parse(fs.readFileSync(path.join(SITE, 'tools/docs/holds.json'), 'utf8')).length;
   const month = new Date(`${date}T12:00:00Z`).toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' });
   const title = `Free landlord documents: monthly refresh ${month}`;
   const body = [
-    `${changed.length} of ${Object.keys(after).length} PDFs changed. The forms' words on the site ${words ? 'changed too' : 'did not change'}.${holds ? ` On hold: ${holds}.` : ''}`,
+    `${changed.length} of ${Object.keys(after).length} blank forms changed. The forms' words on the site ${words ? 'changed too' : 'did not change'}.${holds ? ` On hold: ${holds}.` : ''}`,
     `Made from nohm-backend ${execFileSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: BACKEND, encoding: 'utf8' }).trim()}.`,
     ...changed.map((f) => `- ${f}`),
   ].join('\n');
   console.log(`\n${title}\n\n${body}`);
   if (flag === '--commit') {
     git('add', '-A');
+    // The server's side first: it is the one that prints the date.
+    if (server('status', '--porcelain').trim()) server('commit', '-q', '-m', title, '--', STATUS_FILE);
     if (git('status', '--porcelain').trim()) git('commit', '-q', '-m', title, '-m', body);
     else console.log('Refreshed today already: nothing to commit.');
   }
 } catch (e) {
   git('checkout', '--', '.');
   git('clean', '-fdq', 'public', 'tools');
+  server('checkout', '--', STATUS_FILE);
   console.error(`\nNothing was changed. ${e.message}`);
   process.exitCode = 1;
+} finally {
+  fs.rmSync(samples, { recursive: true, force: true });
 }

@@ -1,14 +1,14 @@
 // /free-landlord-documents: pick a state once and every card, or a document's
 // own page, is about that state. The pick stays in this browser (lib/states.js).
 // Before the first download the agreement opens (lib/agree.js): it sends the
-// name, the email, the document and the state to NOHM, and nothing else does.
-// Without this script the plain select and the links to each document's list of
-// states are what the page was built with.
+// name, the email, the document and the state to NOHM. Then every download asks
+// NOHM for a one-time link, and the browser goes to it: there is no file on
+// this site. Without this script there is no download, and the pages say so.
 import { SPONSORS } from './sponsors.js';
 import { fillSlots } from './lib/slots.js';
 import { whereIs, wordsFor, summary, shows, savedState, saveState } from './lib/states.js';
 import { makePicker } from './lib/picker.js';
-import { docFrom } from './lib/terms.js';
+import { problem } from './lib/terms.js';
 import { makeAgreement } from './lib/agree.js';
 
 const $ = (s) => document.querySelector(s);
@@ -28,12 +28,12 @@ function start(select) {
   function drawLink(a) {
     const where = whereIs('pdf', a.dataset.missing.split(' '), state?.slug, (a.dataset.held || '').split(' '));
     a.textContent = state ? wordsFor(where, state.name) : 'Download';
-    a.toggleAttribute('download', Boolean(state) && where === 'pdf');
+    if (state && where === 'pdf') a.dataset.file = `${a.dataset.doc}/${state.slug}`;
+    else delete a.dataset.file;
     if (state) a.setAttribute('aria-label', `${a.dataset.name}: ${a.textContent}`);
     a.classList.toggle('btn--held', where === 'held');
-    if (!state) a.href = a.dataset.page;
+    if (!state || where === 'pdf') a.href = a.dataset.page; // the click downloads (below)
     else if (where === 'held') a.removeAttribute('href'); // words, not a button
-    else if (where === 'pdf') a.href = `/free-landlord-documents/files/${a.dataset.doc}/${state.slug}-${a.dataset.doc}.pdf`;
     else a.href = `/landlords/forms/${state.slug}/`;
   }
   function drawCards() {
@@ -84,32 +84,50 @@ function start(select) {
     a.addEventListener('click', (e) => {
       if (state) return;
       e.preventDefault();
-      picker.open(a, () => { if (a.hasAttribute('download')) a.click(); });
+      picker.open(a, () => { if (a.dataset.file) a.click(); });
     });
   }
   for (const chip of $$('[data-filter]')) chip.addEventListener('click', () => { filter = chip.dataset.filter; drawCards(); });
   $('#every button')?.addEventListener('click', () => { drawTable(true); $('#states h2').focus(); });
 
-  // The agreement: every link to a PDF goes through it, once per browser and
-  // version of the terms.
+  // The agreement, once per browser and version of the terms, then the file.
   const agreedLine = $('#agreed');
   const drawAgreed = (a) => {
     agreedLine.hidden = !a;
     if (a) agreedLine.querySelector('b').textContent = a.name;
   };
-  const agreement = makeAgreement(drawAgreed);
+  const agreement = makeAgreement(drawAgreed, (about) => download(about, null));
   const codeOf = (slug) => states.find((s) => s.slug === slug)?.code || null;
-  function gate(e) {
-    if (e.defaultPrevented || e.button > 1 || agreement.agreed()) return;
-    const a = e.target.closest?.('a[href]');
-    const file = a && docFrom(a.href);
-    if (!file) return;
-    e.preventDefault();
-    agreement.open({ document: file.document, state: codeOf(file.state), href: a.getAttribute('href') }, () => a.click(), a);
+
+  /** `about`: { document, state }. `from`: what was tapped, or null. */
+  async function download(about, from) {
+    const kept = agreement.agreed();
+    if (!kept) return agreement.open(about, () => download(about, from), from);
+    if (from?.getAttribute('aria-busy') === 'true') return;
+    const said = $('#file-said');
+    said.textContent = '';
+    from?.after(said); // said where they tapped
+    from?.setAttribute('aria-busy', 'true');
+    try {
+      const { fileLink } = await import('./lib/server.js');
+      window.location.assign(await fileLink(about, kept.receipt));
+    } catch (ex) {
+      // The server wants the agreement again: it is old, or its words changed.
+      if (ex?.code === 'AGREE_AGAIN') {
+        agreement.forget();
+        agreement.open(about, () => download(about, from), from);
+      } else said.textContent = problem(ex);
+    }
+    from?.removeAttribute('aria-busy');
   }
-  document.addEventListener('click', gate);
-  document.addEventListener('auxclick', gate); // a middle click opens it in a tab
-  agreedLine.querySelector('button').addEventListener('click', (e) => agreement.open({ document: 'all', state: state?.code || null, href: null }, null, e.target));
+  document.addEventListener('click', (e) => {
+    const from = !e.defaultPrevented && e.target.closest?.('[data-file]');
+    if (!from) return;
+    e.preventDefault();
+    const [doc, slug] = from.dataset.file.split('/');
+    download({ document: doc, state: codeOf(slug) }, from);
+  });
+  agreedLine.querySelector('button').addEventListener('click', (e) => agreement.open({ document: 'all', state: state?.code || null }, null, e.target));
   drawAgreed(agreement.agreed());
 
   // Back from a document's page, where the state may have been changed.

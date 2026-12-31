@@ -95,7 +95,7 @@ html:has(.sheet[open]) { overflow: hidden; }
 .agree button:focus-visible, .agree a:focus-visible, .agreed button:focus-visible { outline: 3px solid #004990; outline-offset: 2px; }
 /* Without scripts nobody can agree, so the lists offer no download. */
 .noscript { margin: 0 auto 20px; max-width: 760px; padding: 0 12px; font-size: 17px; line-height: 1.5; color: #171a20; }
-@media (scripting: none) { .ftable a.get { display: none !important; } }
+@media (scripting: none) { .ftable .get { display: none !important; } }
 
 /* The filter: one of three. */
 .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 16px; }
@@ -132,10 +132,13 @@ html:has(.sheet[open]) { overflow: hidden; }
 .inapp .price-line { margin: 10px 0 16px; font-size: 14px; color: #6e6e73; }
 
 /* A document's own page: every state, one tap each. */
-.ftable a.get { color: #356CA3; font-weight: var(--weight-ui-strong); white-space: nowrap; }
+.ftable .get { padding: 0; border: 0; background: none; font: inherit; font-weight: var(--weight-ui-strong); color: #356CA3; text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; cursor: pointer; }
+[data-file][aria-busy="true"] { opacity: 0.6; cursor: progress; }
+.file-said { margin: 0; font-size: 16px; line-height: 1.5; color: #9b1c1c; }
+.file-said:not(:empty) { margin-top: 12px; }
 .ftable .rules { color: #6e6e73; }
 @media (max-width: 699px) {
-  .ftable a.get { display: inline-block; padding: 8px 0; }
+  .ftable .get { display: inline-block; padding: 12px 0; }
   .ftable--docs td:last-child { color: #393c41; }
 }
 

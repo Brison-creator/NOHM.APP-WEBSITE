@@ -877,11 +877,11 @@ ${FORM_TYPES.map((t) => `        <li><a href="/landlords/forms/${t.slug}/">${htm
 // to be easy", with ad space he sells himself. No NOHM account; since the same
 // day, one agreement before the first download (lib/agree.js: a typed name and a
 // confirmed email). The PDFs are the app's own state legal forms left
-// blank (tools/docs/make-pdfs.mts), only in the states where a blank one is
+// blank (the server draws each one as it is asked for: tools/docs/README.md), only in the states where a blank one is
 // honest; the other kinds need NOHM's date counting or sums, so they are
 // listed as made in the app. NOHM writes no lease: the page says so.
 const DOCS_URL = '/free-landlord-documents/';
-// refreshed.json: the day the PDFs were last made (tools/docs/make-pdfs.mjs
+// refreshed.json: the day the forms were last refreshed (tools/docs/refresh.mjs
 // writes it) and the day the last law check was finished (tools/docs/law-check.md),
 // or null while there has been none.
 const DOCS_DATES = JSON.parse(fs.readFileSync(path.join(ROOT, DOCS_URL, 'refreshed.json'), 'utf8'));
@@ -911,8 +911,9 @@ const APP_DOCS = [
   { slug: 'abandoned-property-notice', name: 'Abandoned property notice', line: 'Lists what a tenant left behind and how long you’ll hold it. All states except Wisconsin.' },
 ];
 const typeBySlug = (slug) => FORM_TYPES.find((t) => t.slug === slug);
-const pdfUrl = (slug, st) => `${DOCS_URL}files/${slug}/${slugOf(st.name)}-${slug}.pdf`;
-const hasPdf = (slug, st) => fs.existsSync(path.join(ROOT, pdfUrl(slug, st)));
+// The states the server gives a blank form for (tools/docs/make-pdfs.mjs asks its code).
+const DOC_STATES = new Set(JSON.parse(fs.readFileSync(new URL('../docs/statutes.json', import.meta.url), 'utf8')).filter((x) => x.pdf).map((x) => `${x.document}/${x.state}`));
+const hasPdf = (slug, st) => DOC_STATES.has(`${slug}/${st.code}`) && !isHeld(slug, st);
 const missingFrom = (slug) => FORMS.filter((st) => !hasPdf(slug, st) && !isHeld(slug, st));
 const heldIn = (slug) => { const list = FORMS.filter((st) => isHeld(slug, st)); return list.length ? ` data-held="${slugs(list)}"` : ''; };
 
@@ -971,8 +972,9 @@ function docsOpening({ trail, h1, sub, pick = null, after = '' }) {
             <option value="">Pick your state</option>
 ${FORMS.map((st) => `            <option value="${slugOf(st.name)}" data-code="${st.code}">${html(st.name)}</option>`).join('\n')}
           </select>
-          <noscript><p class="picked">Without JavaScript, find your state in each document&rsquo;s own list.</p></noscript>
+          <noscript><p class="picked">Downloading needs JavaScript. Turn it on and reload this page.</p></noscript>
           <p class="picked" id="picked" role="status">${html(pick)}</p>${after}
+          <p class="file-said" id="file-said" role="alert"></p>
           <p class="agreed" id="agreed" hidden>Agreed to the document terms as <span><b></b>.</span> <button type="button">Change</button></p>
         </div>` : ''}
       </div>
@@ -1057,7 +1059,7 @@ ${ads ? `      ${board('page')}\n${adNote}\n` : ''}${honest}
       <table class="ftable ftable--docs">
         <thead><tr><th scope="col">State</th><th scope="col">When to use it</th><th scope="col">The PDF</th></tr></thead>
         <tbody>
-${have.map(({ st, f }) => `          <tr data-state="${slugOf(st.name)}" data-when="${attr(f.when)}"><th scope="row">${html(st.name)}</th><td>${html(f.when)} <a class="rules" href="${formUrl(st, f)}">What to know</a></td><td><a class="get" href="${pdfUrl(d.slug, st)}" download aria-label="${attr(`Download the ${st.name} ${inline(d.name)}`)}">Download</a></td></tr>`).join('\n')}
+${have.map(({ st, f }) => `          <tr data-state="${slugOf(st.name)}" data-when="${attr(f.when)}"><th scope="row">${html(st.name)}</th><td>${html(f.when)} <a class="rules" href="${formUrl(st, f)}">What to know</a></td><td><button type="button" class="get" data-file="${d.slug}/${slugOf(st.name)}" aria-label="${attr(`Download the ${st.name} ${inline(d.name)}`)}">Download</button></td></tr>`).join('\n')}
 ${not.map(({ st, f }) => `          <tr data-state="${slugOf(st.name)}" data-when="${attr(f.when)}"><th scope="row">${html(st.name)}</th><td>${html(f.when)} <a class="rules" href="${formUrl(st, f)}">What to know</a></td><td>In the NOHM app</td></tr>`).join('\n')}
 ${held.map(({ st, f }) => `          <tr data-state="${slugOf(st.name)}" data-when="Being updated."><th scope="row">${html(st.name)}</th><td>${html(f.when)} <a class="rules" href="${formUrl(st, f)}">What to know</a></td><td>Being updated</td></tr>`).join('\n')}
         </tbody>

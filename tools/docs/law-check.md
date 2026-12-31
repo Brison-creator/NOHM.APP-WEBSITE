@@ -9,7 +9,7 @@ the site may call it one.
 ## What to check
 
 `statutes.json` lists, for each state, the 8 documents on the page (the 3 blank
-PDFs and the 5 made in the app): the form's version, every citation on it, and
+forms and the 5 made in the app): the form's version, every citation on it, and
 the sources it was written from. For each state:
 
 1. **Each citation.** Open that section at the state's own legislature or code
@@ -66,18 +66,21 @@ Add to `holds.json`:
 [{ "state": "arkansas", "document": "notice-of-entry", "reason": "§ 18-17-602 now asks for 48 hours", "since": "2027-02-01" }]
 ```
 
-`state` is the name in the PDF's address, `document` one of the three folders;
-`reason` is for us and is on no page. Then take the file away and build:
+`state` is its name in small letters with hyphens (`new-york`), `document` one of
+the three page addresses; `reason` is for us and is on no page. Then:
 
 ```
-git rm public/free-landlord-documents/files/notice-of-entry/arkansas-notice-of-entry.pdf
-node tools/seo/build.mjs
+node tools/docs/server-status.mjs <nohm-backend>   # commit it there
+node tools/seo/build.mjs                           # commit it here
 ```
 
-The card and the document's page say "Being updated for Arkansas" with no
-download, and the file's own address stops working. Refreshes skip it. Lift a
-hold only when a form change a person approved is live on the server: delete the
-entry and run the refresh, which makes the file again from the new form.
+**The server's deploy is what stops it**, for everyone, links already made too, so
+it goes first. The site's then says "Being updated for Arkansas" on the card and
+the document's page, with no download. In between, a tap says the document isn't
+available for that state right now. Copies already downloaded can't be called back:
+each one's stamp says where the current version is. Lift a hold only when a form
+change a person approved is live on the server: delete the entry and run the
+refresh.
 
 ## Finishing
 
@@ -87,9 +90,11 @@ entry and run the refresh, which makes the file again from the new form.
    today. The pages then say "Rebuilt every month from NOHM's current forms, and
    checked each month for state law changes. Last checked <Month YYYY>." A test
    refuses a date the log doesn't cover.
-3. `node tools/seo/build.mjs`, then `for d in tools/*/; do node --test $d*.test.mjs; done`.
-4. Commit "Free landlord documents: law check <Month YYYY>", with how many
+3. `node tools/docs/server-status.mjs <nohm-backend>`: every form then also says
+   "Law check: <Month YYYY>." Commit and deploy it there first.
+4. `node tools/seo/build.mjs`, then `for d in tools/*/; do node --test $d*.test.mjs; done`.
+5. Commit "Free landlord documents: law check <Month YYYY>", with how many
    sections were read, what changed and what is on hold in the body.
 
-If a month is missed, set `lastLawCheck` back to `null` and build: the line says
-"each month".
+If a month is missed, set `lastLawCheck` back to `null`, run `server-status.mjs`
+and build: the line says "each month".

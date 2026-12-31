@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { build, refreshedLine } from '../seo/build.mjs';
+import { withStatus } from './server-status.mjs';
 import { lawCheckGaps, logProblems } from './law-check.mjs';
 import { SPONSORS, AD_SLOTS_ON } from '../../public/free-landlord-documents/sponsors.js';
 import { SLOTS, LABEL, today, sponsorProblems, sponsorFor, fillSlots } from '../../public/free-landlord-documents/lib/slots.js';
@@ -61,15 +62,12 @@ test('a law check is claimed only when the log has every state and every law cit
   if (dates.lastLawCheck) assert.deepEqual(lawCheckGaps(statutes, log, dates.lastLawCheck), []);
 });
 
-test('statutes.json: a version for all 145 PDFs and the forms made in the app, with the law they cite', () => {
+test('statutes.json: a version for all 145 blank forms and the forms made in the app, with the law they cite', () => {
   const pdfs = statutes.filter((x) => x.pdf);
   assert.equal(pdfs.length, 145);
-  const slug = new Map([...hub.matchAll(/<option value="([a-z-]+)" data-code="([A-Z]{2})">/g)].map((m) => [m[2], m[1]]));
-  const holds = json('holds.json');
   for (const x of statutes) {
     assert.match(x.version, new RegExp(`^US-${x.state}/${x.form}@\\d{4}-\\d{2}-\\d{2}$`));
-    const held = holds.some((h) => h.state === slug.get(x.state) && h.document === x.document);
-    assert.equal(fs.existsSync(new URL(`${DIR}files/${x.document}/${slug.get(x.state)}-${x.document}.pdf`, PUBLIC)), x.pdf && !held, `${x.state} ${x.document}: a form on hold has no file (git rm it)`);
+    assert.equal(/^[0-9a-f]{12}$/.test(x.words ?? ''), x.pdf);
   }
   assert.deepEqual(statutes.find((x) => x.state === 'AR' && x.document === 'notice-of-entry').citations, ['Ark. Code Ann. § 18-17-602']);
   // Printed in Ohio's sentence, and not in the form's own list.
@@ -90,25 +88,40 @@ test('a hold takes that state’s blank form off the pages, and nothing else', (
   assert.match(at(''), /<li data-kind="pdf" data-missing="virginia" data-held="arkansas">/);
   assert.equal([...at('').matchAll(/data-held="arkansas"/g)].length, 2); // the card and its button
   const doc = at('notice-of-entry/');
-  assert.doesNotMatch(doc, /arkansas-notice-of-entry\.pdf|Internal words/);
+  assert.doesNotMatch(doc, /data-file="notice-of-entry\/arkansas"|Internal words/);
   assert.match(doc, /<tr data-state="arkansas" data-when="Being updated\."><th scope="row">Arkansas<\/th>.*<td>Being updated<\/td><\/tr>/);
   assert.equal([...doc.matchAll(/class="get"/g)].length, 49);
   assert.equal([...doc.matchAll(/<tr data-state="/g)].length, 51);
   assert.doesNotMatch(at('move-in-checklist/'), /data-held|Being updated/);
 });
 
-test('every PDF is linked from its page, every link is a real PDF', () => {
+test('no file on this site: every download asks the server, for exactly the states it has', () => {
+  const found = fs.readdirSync(new URL(DIR, PUBLIC), { recursive: true }).filter((f) => /\.pdf$/i.test(f));
+  assert.deepEqual(found, [], 'a PDF here opens without agreeing');
+  for (const [n, p] of all) assert.doesNotMatch(p, /\.pdf["?#]|<a[^>]* download/, n);
+  for (const f of ['page.js', 'lib/agree.js', 'lib/terms.js', 'lib/server.js']) assert.doesNotMatch(read(DIR + f), /\.pdf\b/, f);
+  assert.doesNotMatch(read('sitemap.xml'), /\.pdf|free-landlord-documents\/files/);
+  const holds = json('holds.json');
   for (const [d, p] of single) {
-    const linked = [...p.matchAll(/class="get" href="\/([^"]+\.pdf)" download/g)].map((m) => m[1].split('/').pop()).sort();
-    const files = fs.readdirSync(new URL(`${DIR}files/${d}/`, PUBLIC)).sort();
-    assert.deepEqual(linked, files, d);
-    for (const f of files) assert.equal(fs.readFileSync(new URL(`${DIR}files/${d}/${f}`, PUBLIC)).subarray(0, 5).toString(), '%PDF-', f);
-    // The states the script sends to the app instead are exactly those with no file.
-    const states = [...p.matchAll(/<option value="([a-z-]+)" data-code="[A-Z]{2}">/g)].map((m) => m[1]);
+    const states = [...p.matchAll(/<option value="([a-z-]+)" data-code="([A-Z]{2})">/g)].map((m) => [m[1], m[2]]);
     assert.equal(states.length, 51);
+    const has = states.filter(([slug, code]) => statutes.some((x) => x.pdf && x.document === d && x.state === code) && !holds.some((h) => h.document === d && h.state === slug)).map(([slug]) => slug);
+    assert.deepEqual([...p.matchAll(/<button type="button" class="get" data-file="([^"]+)"/g)].map((m) => m[1]), has.map((slug) => `${d}/${slug}`), d);
+    // The states the script sends to the app instead are exactly the others.
     const missing = [...p.match(/data-missing="([^"]*)"/)[1].split(' '), ...(p.match(/data-held="([^"]*)"/)?.[1].split(' ') ?? [])].filter(Boolean).sort();
-    assert.deepEqual(missing, states.filter((s) => !files.includes(`${s}-${d}.pdf`)).sort(), d);
+    assert.deepEqual(missing, states.map(([slug]) => slug).filter((slug) => !has.includes(slug)).sort(), d);
   }
+});
+
+test('the server is told the date, the law check and the holds, and nothing that isn’t one', () => {
+  const file = `export interface X {}\n\nexport const BLANK_FORMS_STATUS: BlankFormsStatus = {\n  refreshed: '2026-12-31',\n  lastLawCheck: null,\n  holds: [],\n};\n`;
+  assert.equal(withStatus(file, { date: '2026-12-31', lastLawCheck: null }, []), file);
+  const told = withStatus(file, { date: '2027-02-01', lastLawCheck: '2027-02-02' }, [{ state: 'new-york', document: 'notice-of-entry', reason: 'Internal', since: '2027-02-02' }]);
+  assert.match(told, /refreshed: '2027-02-01',\n  lastLawCheck: '2027-02-02',\n  holds: \[\n    \{ state: 'new-york', document: 'notice-of-entry' \},\n  \],\n\};\n$/);
+  assert.doesNotMatch(told, /Internal/);
+  assert.equal(withStatus(told, { date: '2026-12-31', lastLawCheck: null }, []), file);
+  assert.throws(() => withStatus(file, { date: "'; x", lastLawCheck: null }, []));
+  assert.throws(() => withStatus('something else', { date: '2027-02-01', lastLawCheck: null }, []));
 });
 
 test('the honest lines, and none of the words the site never uses', () => {

@@ -2,7 +2,7 @@
 // by Google, Apple or a code. A modal <dialog> like the state picker's. The
 // server and the sign-in scripts load when it first opens, never before.
 import { h, clear } from '/nohm/dom.js';
-import { AGREE, CODE_NOTE, DISCLOSURE, DOC_TERMS_VERSION, HONEST, NAME_MAX, codeFrom, emailFrom, nameFrom, problem, saveAgreement, savedAgreement } from './terms.js';
+import { AGREE, CODE_NOTE, DISCLOSURE, DOC_TERMS_VERSION, HONEST, NAME_MAX, STAMP_NOTE, codeFrom, emailFrom, forgetAgreement, nameFrom, problem, saveAgreement, savedAgreement } from './terms.js';
 
 const RESEND_SECONDS = 30;
 const PENDING = 'nohm-docs-agreeing'; // this tab, while the page is at Apple
@@ -10,11 +10,12 @@ const local = () => window.localStorage;
 const out = (href, text) => h('a', { href, target: '_blank', rel: 'noopener' }, text);
 
 /**
- * `onChange(agreement)` runs when someone has agreed. Returns
- * { agreed(), open(about, after, from), resume() }: `about` is
- * { document, state, href }, `after` runs once they have.
+ * `onChange(agreement)` runs when someone has agreed, and with null when it is
+ * forgotten. `download(about)` gets the file, for resume(). Returns
+ * { agreed(), forget(), open(about, after, from), resume(), recall() }: `about`
+ * is { document, state }, `after` runs once they have.
  */
-export function makeAgreement(onChange) {
+export function makeAgreement(onChange, download) {
   let kept = savedAgreement(local), about = null, after = null, opener = null, timer = 0, server = null;
   const load = () => (server ??= import('./server.js').catch((ex) => { server = null; throw ex; }));
 
@@ -82,6 +83,7 @@ export function makeAgreement(onChange) {
       send.textContent = 'Email me a code';
     } }, [
       name.el,
+      h('p.agree__note', STAMP_NOTE),
       h('p.agree__note', [DISCLOSURE, ' ', out('/privacy/', 'Privacy')]),
       ways(needName, wayErr),
       email.el,
@@ -207,9 +209,10 @@ export function makeAgreement(onChange) {
     } catch { /* nothing to finish */ }
     const name = nameFrom(was?.name);
     if (!back || !name || !was.about) return;
-    const file = was.about.href;
+    const file = was.about.document !== 'all';
     about = was.about;
-    after = file ? () => download(file) : null;
+    const get = () => download(was.about);
+    after = file ? get : null;
     opener = null;
     if (!sheet.open) sheet.showModal();
     if (back.error || was.version !== DOC_TERMS_VERSION) return first({ name }, back.error === 'cancelled' ? '' : APPLE_ENDED);
@@ -218,18 +221,17 @@ export function makeAgreement(onChange) {
       const { receipt } = await (await load()).checkProvider({ ...about, name }, { provider: 'apple', handoff: back.handoff, verifier: back.verifier });
       agreed(name, receipt);
       if (!file) return sheet.close();
-      screen('You’re all set', h('p.agree__note', `Agreed as ${name}.`), h('a.b-btn', { href: file, download: '', onClick: () => setTimeout(() => sheet.close()) }, 'Download'));
+      screen('You’re all set', h('p.agree__note', `Agreed as ${name}.`), h('button.b-btn', { type: 'button', onClick: () => { sheet.close(); get(); } }, 'Download'));
     } catch (ex) { first({ name }, problem(ex)); }
-  }
-  function download(href) {
-    const a = h('a', { href, download: '', hidden: true });
-    document.body.append(a);
-    a.click();
-    a.remove();
   }
 
   return {
     agreed: () => kept,
+    forget() {
+      kept = null;
+      forgetAgreement(local);
+      onChange(null);
+    },
     open(what, next = null, from = null) {
       about = what;
       after = next;

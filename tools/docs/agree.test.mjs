@@ -17,7 +17,7 @@ const agree = read(`${DIR}lib/agree.js`), page = read(`${DIR}page.js`), server =
 test('the words: own risk, no legal advice, and the ones the site never uses are not there', () => {
   assert.match(T.AGREE, /at your own risk, that you are responsible for what you serve and file, and you agree not to hold NOHM/);
   assert.match(T.DISCLOSURE, /we may email you about NOHM for landlords\. Unsubscribe any time\.$/);
-  for (const words of [T.AGREE, T.HONEST, T.CODE_NOTE, T.DISCLOSURE]) assert.doesNotMatch(words, /—|!|lawyer|attorney|free forever/i);
+  for (const words of [T.AGREE, T.HONEST, T.CODE_NOTE, T.DISCLOSURE, T.STAMP_NOTE]) assert.doesNotMatch(words, /—|!|lawyer|attorney|free forever/i);
   // Every page's own line is the sheet's.
   for (const p of PAGES) assert.ok(p.includes(`<p class="honest" role="note">${T.HONEST.replace(/’/g, '&rsquo;')} <a href="/terms/#g-2">Terms</a></p>`));
 });
@@ -47,13 +47,15 @@ test('an email and a code, as they are sent', () => {
 
 test('agreed once per browser and version of the terms, not per document', () => {
   const kept = new Map();
-  const store = () => ({ getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v) });
+  const store = () => ({ getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v), removeItem: (k) => kept.delete(k) });
   assert.equal(T.savedAgreement(store), null);
   const mine = { name: 'Ava Ng', version: T.DOC_TERMS_VERSION, date: '2026-12-31', receipt: 'a.b' };
   T.saveAgreement(mine, store);
   assert.deepEqual(T.savedAgreement(store), mine);
   assert.equal(T.savedAgreement(store, '2027-02-01'), null); // new terms: asked again
   assert.equal([...kept.values()].some((v) => v.includes('@')), false);
+  T.forgetAgreement(store);
+  assert.equal(kept.size, 0);
   for (const bad of ['', '{', 'null', '7', '{}', JSON.stringify({ ...mine, name: '1' }), JSON.stringify({ ...mine, receipt: '' }), JSON.stringify({ ...mine, receipt: 1 })]) {
     kept.set('nohm-docs-agreed', bad);
     assert.equal(T.savedAgreement(store), null, bad);
@@ -61,22 +63,19 @@ test('agreed once per browser and version of the terms, not per document', () =>
   const blocked = () => { throw new Error('blocked'); };
   assert.equal(T.savedAgreement(blocked), null);
   assert.doesNotThrow(() => T.saveAgreement(mine, blocked));
+  assert.doesNotThrow(() => T.forgetAgreement(blocked));
 });
 
-test('every link to a PDF is one the gate knows', () => {
-  let n = 0;
-  for (const p of PAGES) for (const [, href] of p.matchAll(/href="([^"]+\.pdf)"/g)) {
-    const { document, state } = T.docFrom(`https://nohm.app${href}`);
-    assert.ok(p.includes(`<option value="${state}"`) && href.endsWith(`/${document}/${state}-${document}.pdf`), href);
-    n += 1;
-  }
-  assert.equal(n, 145 - JSON.parse(fs.readFileSync(new URL('holds.json', import.meta.url), 'utf8')).length);
-  // The cards' links are drawn by page.js at the same addresses.
-  assert.match(page, /files\/\$\{a\.dataset\.doc\}\/\$\{state\.slug\}-\$\{a\.dataset\.doc\}\.pdf/);
-  assert.equal(T.docFrom('/landlords/forms/texas/'), null);
-  // Heard on the whole page, a middle click too, so no link can be missed.
-  assert.match(page, /document\.addEventListener\('click', gate\)/);
-  assert.match(page, /document\.addEventListener\('auxclick', gate\)/);
+test('every way to a file goes through one door, and the door asks for the agreement', () => {
+  // One listener for every download button, one function that gets a file.
+  assert.match(page, /document\.addEventListener\('click', \(e\) => \{\s*const from = !e\.defaultPrevented && e\.target\.closest\?\.\('\[data-file\]'\)/);
+  const door = page.slice(page.indexOf('async function download('), page.indexOf("document.addEventListener('click'"));
+  assert.ok(door.indexOf('if (!kept) return agreement.open(') > 0);
+  assert.ok(door.indexOf('if (!kept) return agreement.open(') < door.indexOf('fileLink(about, kept.receipt)'));
+  for (const f of [page, agree]) assert.equal([...f.matchAll(/fileLink\(/g)].length, f === page ? 1 : 0);
+  // An agreement the server no longer takes is asked for again.
+  assert.match(door, /'AGREE_AGAIN'\) \{\s*agreement\.forget\(\);\s*agreement\.open\(/);
+  assert.match(server, /post\('\/public\/document-terms\/download', \{ receipt, document, state \}\)/);
 });
 
 test('nothing downloads until the server says so', () => {
@@ -88,7 +87,7 @@ test('nothing downloads until the server says so', () => {
 
 test('the sheet: nothing ticked for anyone, the name never filled in, a code field phones know', () => {
   assert.doesNotMatch(agree, /checkbox|innerHTML|given_name|firstName|fullName/);
-  for (const s of ["'Full name', h('span', 'Type it to agree')", "autocomplete: 'one-time-code'", "inputmode: 'numeric'", "'Email me a code'", "'Use a different email'", "'Send a new code'", 'RESEND_SECONDS = 30', 'DISCLOSURE', "out('/terms/#g-2', 'Read the full terms')", "out('/privacy/', 'Privacy')"]) assert.ok(agree.includes(s), s);
+  for (const s of ["'Full name', h('span', 'Type it to agree')", "autocomplete: 'one-time-code'", "inputmode: 'numeric'", "'Email me a code'", "'Use a different email'", "'Send a new code'", 'RESEND_SECONDS = 30', 'STAMP_NOTE', 'DISCLOSURE', "out('/terms/#g-2', 'Read the full terms')", "out('/privacy/', 'Privacy')"]) assert.ok(agree.includes(s), s);
   // The line about email comes before all three ways to confirm one.
   assert.ok(agree.indexOf('[DISCLOSURE,') < agree.indexOf('ways(needName, wayErr),'));
   // Google and Apple are /join's own, and wait for the sheet.
@@ -111,5 +110,10 @@ test('the Terms and the Privacy Policy say it too', () => {
   const terms = read('terms/index.html'), privacy = read('privacy/index.html');
   assert.match(terms, /<h3 id="g-2">G\.2 Free Landlord Documents on nohm\.app<\/h3>/);
   assert.match(terms, /Your typed name is your agreement to this Section/);
+  // Files are only given after agreeing; there is none to open directly.
+  assert.match(terms, /The documents are given only after you agree: each one is made when you download it, with your name and the date at the foot of every page/);
+  assert.doesNotMatch(terms, /opening its file directly/);
+  assert.match(terms, /If you get one of these documents from someone else, you use it on these same terms\./);
+  assert.match(privacy, /We also keep which documents you download and when, and print your name and the date on them\./);
   assert.match(privacy, /We may email you about NOHM for landlords, and you can unsubscribe at any time\./);
 });

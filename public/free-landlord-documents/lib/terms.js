@@ -19,6 +19,9 @@ export const HONEST = 'These are general templates, not legal advice. You fill t
 export const CODE_NOTE = 'We email you a code to confirm it’s you.';
 export const DISCLOSURE = 'We keep your name and email with this agreement, and we may email you about NOHM for landlords. Unsubscribe any time.';
 
+/** Said beside the name: the server prints it (nohm-backend legal-forms/blank-forms.ts, stampLine). */
+export const STAMP_NOTE = 'Your name and the date go at the foot of every page you download.';
+
 export const NAME_MAX = 100;
 const line = (s) => String(s ?? '').replace(/\s+/g, ' ').trim();
 
@@ -38,12 +41,6 @@ export function codeFrom(typed) {
   return code.length === 6 ? code : '';
 }
 
-/** Which document and state a PDF's address is: { document, state } with the state's slug, or null. */
-export function docFrom(href) {
-  const m = String(href).match(/\/free-landlord-documents\/files\/([a-z-]+)\/([a-z-]+)\.pdf(?:[?#].*)?$/);
-  return m && m[2].endsWith(`-${m[1]}`) ? { document: m[1], state: m[2].slice(0, -m[1].length - 1) } : null;
-}
-
 // Kept in this browser: the name shown under the picker, and the server's
 // receipt. Never the email.
 const KEY = 'nohm-docs-agreed';
@@ -58,13 +55,18 @@ export function saveAgreement(agreement, store) {
   try { store().setItem(KEY, JSON.stringify(agreement)); } catch { /* a private window: it lasts for this page */ }
 }
 
-/** A failed send or check, in the page's words. */
+export function forgetAgreement(store) {
+  try { store().removeItem(KEY); } catch { /* nothing was kept */ }
+}
+
+/** A failed send, check or download, in the page's words. */
 export function problem(ex) {
   const said = {
     CODE_WRONG: 'That code isn’t right. Check the email and try again.',
     CODE_EXPIRED: 'That code has expired. Send a new one.',
     CODE_TRIES: 'Too many tries. Send a new code.',
     APPLE_SIGN_IN_ENDED: 'That Apple sign-in ran out. Try again, or use a code by email.',
+    NOT_AVAILABLE: 'That document isn’t available for that state right now.',
     EMAIL_NOT_PROVEN: 'That sign-in didn’t confirm an email. Use a code by email.',
   }[ex && ex.code];
   if (said) return said;

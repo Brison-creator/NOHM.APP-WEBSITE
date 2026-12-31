@@ -42,10 +42,10 @@ test('every card says the state, and the count under the picker is true', () => 
   assert.equal(whereIs('pdf', ['virginia'], 'texas', ['arkansas']), 'pdf');
   assert.equal(wordsFor('held', 'Arkansas'), 'Being updated for Arkansas');
   assert.equal(summary('Arkansas', ['pdf', 'held', 'pdf', 'app']), 'Arkansas: 2 to download, 1 in the app, 1 being updated.');
-  // A card says "Download" exactly where the file is.
+  // A card says "Download" exactly where the document’s own page does.
   const docs = ['move-in-checklist', 'notice-of-entry', 'rent-increase-notice'];
   for (const s of states) {
-    docs.forEach((d, i) => assert.equal(places(s.slug)[i] === 'pdf', fs.existsSync(new URL(`files/${d}/${s.slug}-${d}.pdf`, DIR)), `${s.name} ${d}`));
+    docs.forEach((d, i) => assert.equal(places(s.slug)[i] === 'pdf', read(`${d}/index.html`).includes(`data-file="${d}/${s.slug}"`), `${s.name} ${d}`));
     assert.ok(fs.existsSync(new URL(`../landlords/forms/${s.slug}/index.html`, DIR)), s.name);
   }
 });
@@ -87,7 +87,7 @@ test('built to work without the script: a real select, and links to each list of
 });
 
 test('without scripts the lists show no download', () => {
-  assert.match(read('docs.css'), /@media \(scripting: none\) \{ \.ftable a\.get \{ display: none !important; \} \}/);
+  assert.match(read('docs.css'), /@media \(scripting: none\) \{ \.ftable \.get \{ display: none !important; \} \}/);
 });
 
 test('the sheet is a dialog with a combobox and a listbox', () => {
