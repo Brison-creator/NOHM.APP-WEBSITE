@@ -874,7 +874,7 @@ ${FORM_TYPES.map((t) => `        <li><a href="/landlords/forms/${t.slug}/">${htm
 // Owner, 2026-12-31: a page of free landlord documents, "not pushy, I want it
 // to be easy", with ad space he sells himself. No form, no sign-up and no
 // pop-up before a download. The PDFs are the app's own state legal forms left
-// blank (tools/docs/make-pdfs.ts), only in the states where a blank one is
+// blank (tools/docs/make-pdfs.mts), only in the states where a blank one is
 // honest; the other kinds need NOHM's date counting or sums, so they are
 // listed as made in the app. NOHM writes no lease: the page says so.
 const DOCS_URL = '/free-landlord-documents/';

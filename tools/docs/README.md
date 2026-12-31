@@ -12,7 +12,7 @@ installed:
 
 ```
 rm -r public/free-landlord-documents/files
-npx tsx tools/docs/make-pdfs.ts <nohm-backend> public/free-landlord-documents/files
+npx tsx tools/docs/make-pdfs.mts <nohm-backend> public/free-landlord-documents/files
 node tools/seo/build.mjs
 node --test tools/docs/*.test.mjs tools/seo/*.test.mjs tools/site/*.test.mjs
 ```

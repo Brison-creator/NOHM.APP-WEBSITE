@@ -4,7 +4,7 @@
 // values, its own `paper()` writes the sentences, and each stand-in is then
 // taken out and left as a blank to type in. How to run it: README.md.
 //
-//   tsx make-pdfs.ts <backend checkout with node_modules> <site>/public/free-landlord-documents/files
+//   tsx make-pdfs.mts <backend checkout with node_modules> <site>/public/free-landlord-documents/files
 //
 // A state is left out where a blank paper would not be honest:
 //  - the form asks for something the blank can't show (a choice that changes
