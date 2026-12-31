@@ -15,8 +15,8 @@ const role = await read('for/landlords/index.html');
 
 // The landlord plan (owner, 2026-11-16: "7.99 a month to add as many rentals
 // as you want then we keep all the other fees in place the same way ok that
-// makes sense also first month is free"). One price per landlord account per
-// month, however many rentals, with the first month free; the tenant's bank
+// makes sense also first 7 days are free"). One price per landlord account per
+// month, however many rentals, with the first 7 days free; the tenant's bank
 // payment fee, the walkthrough and Autopilot are as they were. Applying is
 // free for the renter, and background checks (Certn) are not live for renters
 // (2026-11-19): a page may say they are coming soon and nothing more, never a
@@ -53,7 +53,7 @@ const LOCK = `locked for 24 months when you join before ${D}`;
 // The card on file is charged for booked work, for NOHM Autopilot (the server
 // bills it to the rental card even when the plan was bought in a store) and,
 // on the web, for the plan. Never "charged only for".
-const CARD_LINE = /We ask for a card on file to keep fake accounts out\. It&rsquo;s charged for work you book, and for NOHM Autopilot if you turn it on\. If you start your plan on the web, it is also charged for the plan after your free month\./;
+const CARD_LINE = /We ask for a card on file to keep fake accounts out\. It&rsquo;s charged for work you book, and for NOHM Autopilot if you turn it on\. If you start your plan on the web, it is also charged for the plan after your 7 free days\./;
 
 // Every built page under /landlords/ (topics, forms, guides) and the
 // hand-written landlord pages. The privacy, terms and SMS pages are left out
@@ -71,12 +71,12 @@ async function walk(dir) {
 const BUILT = await walk('landlords/');
 const HAND = ['go/landlords/index.html', 'go/landlords/old/index.html', 'for/landlords/index.html', 'join/landlord/index.html', 'start/index.html', 'ig/index.html', 'landlords/index.html'];
 
-test('pricing.js has the plan: $7.99 a month, 30 days free, and no "free" key for rentals', () => {
+test('pricing.js has the plan: $7.99 a month, 7 days free, and no "free" key for rentals', () => {
   assert.equal(PLAN, 7.99);
   assert.equal(REGULAR, 14.99);
   assert.match(pricing, /regularFrom:\s*'2027-03-20'/);
   assert.match(pricing, /data-rental-date/);
-  assert.match(pricing, /trialDays:\s*30/);
+  assert.match(pricing, /trialDays:\s*7/);
   assert.doesNotMatch(pricing, /^\s*free:/m);
   assert.doesNotMatch(pricing, /incomeCheck:|membership|manager:|\bfounding[A-Za-z]*:/i);
   // Everything else is as it was.
@@ -115,7 +115,7 @@ test('no landlord page offers the closed founding-partner program, or says rent 
   for (const f of HAND) assert.doesNotMatch(await read(f), COUNT, f);
   // The one "free" that may attach to rent collection (the paid plan) is its first month.
   for (const [name, page] of [['/landlords', landlords], ['/for/landlords', role], ['/go/landlords', ad], ['/go/landlords/old', adOld]]) {
-    assert.match(page, /first month (is )?free|free month/i, name);
+    assert.match(page, /first 7 days (are )?free/i, name);
     assert.doesNotMatch(page, /free to use/i, name);
   }
 });
@@ -143,7 +143,7 @@ test('the plan is on every landlord page that prices things, from pricing.js, wi
 test('/landlords, /for/landlords and /go/landlords say what the plan is, how it is billed and that the payment fees are unchanged', () => {
   for (const [name, page] of [['/landlords', landlords], ['/for/landlords', role], ['/go/landlords', ad]]) {
     assert.match(page, /for as many rentals as you add/i, name);
-    assert.match(page, /First month free|first month is free|Your first month is free/i, name);
+    assert.match(page, /First 7 days free|first 7 days are free|Your first 7 days are free/i, name);
     assert.match(page, /cancel any time/i, name);
     assert.match(page, /billed by the App Store or Google Play when you (buy it )?in the app/i, name);
     assert.match(page, /(to|on) your card (when you buy it )?on the web/i, name);
@@ -156,7 +156,7 @@ test('/landlords, /for/landlords and /go/landlords say what the plan is, how it 
   }
   for (const [name, page] of [['/landlords', landlords], ['/for/landlords', role], ['/go/landlords', ad], ['/go/landlords/old', adOld]]) {
     assert.doesNotMatch(page, /charged only for (work|repairs)/i, name);
-    assert.match(page, /NOHM Autopilot if you turn it on\. If you start your plan on the web, it is also charged for the plan after your free month\./, name);
+    assert.match(page, /NOHM Autopilot if you turn it on\. If you start your plan on the web, it is also charged for the plan after your 7 free days\./, name);
   }
   for (const [name, page] of [['/landlords', landlords], ['/go/landlords', ad]]) assert.match(page, /Schedule E/, name);
   assert.match(landlords, CARD_LINE);
@@ -181,13 +181,13 @@ test('/landlords, /for/landlords and /go/landlords say what the plan is, how it 
   assert.doesNotMatch(landlords + role + ad, /you pay neither|not yours|never sell|don&rsquo;t sell|do not sell/i);
 });
 
-test('"What does it cost?": the plan, the free month, cancel any time, and the unchanged fees in one short list', () => {
+test('"What does it cost?": the plan, the free week, cancel any time, and the unchanged fees in one short list', () => {
   for (const [name, page] of [['/landlords', landlords], ['/go/landlords', ad]]) {
     const at = page.indexOf('<summary>What does ');
     assert.ok(at > 0, name);
     const faq = page.slice(at, page.indexOf('</details>', at));
     assert.match(faq, /What does (NOHM|it) cost\?/, name);
-    assert.match(faq, new RegExp(`${P} a month per landlord account, ${LOCK} \\(the founding price\\), then ${R} a month, for as many rentals as you add\\. Your first month is free, and you can cancel any time\\.`), name);
+    assert.match(faq, new RegExp(`${P} a month per landlord account, ${LOCK} \\(the founding price\\), then ${R} a month, for as many rentals as you add\\. Your first 7 days are free, and you can cancel any time\\.`), name);
     assert.match(faq, new RegExp(`<li>The plan: ${P} a month, ${LOCK} \\(then ${R}\\), however many rentals\\.`), name);
     assert.match(faq, /<li>Your tenant&rsquo;s bank payment: <span data-(rental|price)="(achFee|ACH_RENT_FEE)">\$7<\/span> each time, paid by the tenant or covered by you\./, name);
     assert.match(faq, /<li>Applications: free\. Background and credit checks: paid by the applicant\.<\/li>/, name);
@@ -207,8 +207,8 @@ test('"What does it cost?": the plan, the free month, cancel any time, and the u
 // plan); rent collection is the paid plan, and its price is said in the same
 // view as every "free".
 const FREE_LED = /sign up free|free landlord app|free to add your rentals|create your free account/i;
-const HERO_NOTE = `Free to add your rentals, take applications, message tenants and track repairs\\. Rent collection is ${P}/mo, first month free\\.`;
-const TOP_NOTE = `Free to add your rentals\\. Rent collection ${P}/mo, first month free\\.`;
+const HERO_NOTE = `Free to add your rentals, take applications, message tenants and track repairs\\. Rent collection is ${P}/mo, first 7 days free\\.`;
+const TOP_NOTE = `Free to add your rentals\\. Rent collection ${P}/mo, first 7 days free\\.`;
 const HOME_NOTE = `<b class="top-start__club">NOHM Landlord Founders Club</b>Try NOHM for a month\\. If you like how it works, we&rsquo;ll make you a Founding Landlord: your first year of the ${P}/mo plan on us, and the badge\\. For the first 50 landlords\\. Founding Landlords are also eligible for exclusive invites to Formula 1 events, concerts and NOHM events\\.`;
 
 test('the ad pages: the button says "Sign up free", and the sign-up tags stay', () => {
@@ -219,7 +219,7 @@ test('the ad pages: the button says "Sign up free", and the sign-up tags stay', 
     assert.match(adOld, new RegExp(`<a class="btn" href="/join/landlord/\\?from=${from}">Sign up free</a>`), from);
   }
   assert.match(ad, /<h1>Rent paid straight to your bank\. Every rental run from your phone\.<\/h1>/);
-  assert.match(adOld, /<h1>Rental software\. <span data-rental="plan">\$7\.99<\/span> a month, first month free\.<\/h1>/);
+  assert.match(adOld, /<h1>Rental software\. <span data-rental="plan">\$7\.99<\/span> a month, first 7 days free\.<\/h1>/);
   assert.match(adOld, /<meta name="robots" content="noindex, follow" \/>/);
   assert.match(ad, /<meta name="robots" content="noindex, follow" \/>/);
   // No button anywhere still says the old words.
@@ -234,8 +234,8 @@ test('the top of the ad page leads with free: the kicker, the headline, ONE butt
   assert.equal([...hero.matchAll(/<a /g)].length, 1, 'one link at the top');
   assert.doesNotMatch(hero, /store-badge|store-cta/);
   // The head says the same: free first, the price with it.
-  assert.match(ad, /<title>Free landlord app\. Rent collection \$7\.99 a month, first month free \| NOHM<\/title>/);
-  assert.match(ad, /<meta name="description" content="Free to add your rentals, take applications, message tenants and track repairs\. Rent collection is \$7\.99 a month, first month free, locked for 24 months when you join before March 20, 2027 \(then \$14\.99\)\./);
+  assert.match(ad, /<title>Free landlord app\. Rent collection \$7\.99 a month, first 7 days free \| NOHM<\/title>/);
+  assert.match(ad, /<meta name="description" content="Free to add your rentals, take applications, message tenants and track repairs\. Rent collection is \$7\.99 a month, first 7 days free, locked for 24 months when you join before March 20, 2027 \(then \$14\.99\)\./);
 });
 
 test('the home page and /landlords: the blue button says "Join today", the founding-membership line under it, the price in the link below', async () => {
@@ -259,7 +259,7 @@ test('the home page and /landlords: the blue button says "Join today", the found
   assert.match(start, /<script src="\/pricing\.js"><\/script>/);
 });
 
-test('wherever a landlord page says "free" about signing up, the same page says the rent-collection price and that only its first month is free', async () => {
+test('wherever a landlord page says "free" about signing up, the same page says the rent-collection price and that only its first 7 days are free', async () => {
   let said = 0;
   for (const f of [...HAND, ...BUILT, 'index.html']) {
     const page = await read(f);
@@ -267,7 +267,7 @@ test('wherever a landlord page says "free" about signing up, the same page says 
     if (!FREE_LED.test(body)) continue;
     said += 1;
     assert.match(body, /data-rental="plan">\$7\.99</, `${f}: says free without the rent-collection price`);
-    assert.match(body, /first month (is )?free/i, `${f}: says free without "first month free"`);
+    assert.match(body, /first 7 days (are )?free/i, `${f}: says free without "first 7 days free"`);
     // Every "Sign up free" has the price within the same block (a few hundred characters), not somewhere down the page.
     for (const m of body.matchAll(/Sign up free(?!\.&rdquo;)/g)) {
       const near = body.slice(Math.max(0, m.index - 900), m.index + 900);
@@ -279,10 +279,10 @@ test('wherever a landlord page says "free" about signing up, the same page says 
   // The sign-up itself (/join/landlord): its head, and the account screen's own words.
   const join = await read('join/landlord/index.html');
   assert.match(join, /<title>Landlords: sign up free \| NOHM<\/title>/);
-  assert.match(join, /<meta name="description" content="Free to add your rentals[^"]*Rent collection is \$7\.99\/month, first month free/);
+  assert.match(join, /<meta name="description" content="Free to add your rentals[^"]*Rent collection is \$7\.99\/month, first 7 days free/);
   assert.match(join, /<script src="\/pricing\.js"><\/script>/, 'the account screen reads the price from pricing.js');
   const app = await read('join/app.js');
-  assert.match(app, /signupTitle: 'Create your free account',\s*signupSub: 'Free to add your rentals\. No card needed to sign up\.',\s*signupNote: `Rent collection is optional: \$\{planPriceWords\(window\.NOHM_PRICING, new Date\(\)\)\}\/mo, first month free\.`,/);
+  assert.match(app, /signupTitle: 'Create your free account',\s*signupSub: 'Free to add your rentals\. No card needed to sign up\.',\s*signupNote: `Rent collection is optional: \$\{planPriceWords\(window\.NOHM_PRICING, new Date\(\)\)\}\/mo, first 7 days free\.`,/);
   for (const f of ['join/app.js', 'join/ui/landlord-screens.js', 'join/lib/landlord.js']) {
     assert.doesNotMatch((await read(f)).replace(/^\s*\/\/.*$/gm, ''), /free for good|forever|rent collection is free|free rent collection|no card (needed|required)\.'/i, f);
   }
@@ -301,7 +301,7 @@ test('the ad page: "What you get" split into Free and With rent collection ($7.9
   const cols = [...what.matchAll(/<h3>([\s\S]*?)<\/h3>\s*<ul>([\s\S]*?)<\/ul>/g)].map((m) => [m[1], [...m[2].matchAll(/<li>([\s\S]*?)<\/li>/g)].map((x) => x[1])]);
   assert.deepEqual(cols.map((c) => c[0]), ['Free', 'With rent collection (<span data-rental="plan">$7.99</span>/mo)']);
   assert.deepEqual(cols[0][1], ['Add and keep your rentals', 'Publish listings', 'Take inquiries and applications', 'Invite your tenants', 'Repair requests from your tenants', 'Messages with your tenants', 'Emergency reports', 'Your state&rsquo;s landlord notices, filled in for you', 'NOHM reads your lease for you', 'Landlord laws for your state']);
-  assert.deepEqual(cols[1][1], ['Rent by bank, straight to your account', 'Rent tracking: paid up, due or late', 'Payment reminders sent for you', 'Ledgers and financial records', 'Financial reports, your Schedule E report included', 'One price for as many rentals as you add', 'First month free. Cancel any time']);
+  assert.deepEqual(cols[1][1], ['Rent by bank, straight to your account', 'Rent tracking: paid up, due or late', 'Payment reminders sent for you', 'Ledgers and financial records', 'Financial reports, your Schedule E report included', 'One price for as many rentals as you add', 'First 7 days free. Cancel any time']);
   // Rent collection and the books are never in the Free column.
   assert.doesNotMatch(cols[0][1].join(' '), /rent (by bank|collection|tracking)|ledger|financial|Schedule E|reminder/i);
   assert.match(what, new RegExp(`<p class="founding">${UNTIL}</p>`));
@@ -320,7 +320,7 @@ test('the ad page: a property manager beside NOHM, with the same sourced figures
   const pm = '8&ndash;12% of the rent, plus a leasing fee for each new tenant: about 71% of a month&rsquo;s rent on average, about $1,024.';
   assert.ok(cmp.includes(`<p class="big">$116&ndash;$174/mo</p>\n          <p>${pm}</p>`), 'the property manager figures');
   assert.ok(landlords.includes(`<b class="big">$116&ndash;$174/mo</b><span class="cmp-note">${pm}</span>`), 'the same words as /landlords');
-  assert.match(cmp, new RegExp(`<p class="big">${P}/mo <s><span class="sr">Regular price </span>${R}</s></p>\\s*<p>For rent collection, however many rentals you have\\. Join before ${D}: locked 24 months, then ${R}/mo\\. First month free\\.</p>`));
+  assert.match(cmp, new RegExp(`<p class="big">${P}/mo <s><span class="sr">Regular price </span>${R}</s></p>\\s*<p>For rent collection, however many rentals you have\\. Join before ${D}: locked 24 months, then ${R}/mo\\. First 7 days free\\.</p>`));
   assert.match(cmp, /<span data-price="ACH_RENT_FEE">\$7<\/span> fee a payment: your tenant pays it, or you cover it\./);
   const note = cmp.match(/<p class="sources">([\s\S]*?)<\/p>/)[1];
   assert.match(note, /^Property manager range from .* and .*, Dec 2026\.$/);
@@ -329,7 +329,7 @@ test('the ad page: a property manager beside NOHM, with the same sourced figures
 });
 
 test('the role page and /landlords: "One plan. Every rental.", the plan card, and the vent box with no perk wording', () => {
-  assert.match(role, new RegExp(`<p class="sub">${P}/month, ${LOCK} \\(then ${R}\\)\\. Unlimited rentals\\. First month free\\.</p>`));
+  assert.match(role, new RegExp(`<p class="sub">${P}/month, ${LOCK} \\(then ${R}\\)\\. Unlimited rentals\\. First 7 days free\\.</p>`));
   assert.match(role, new RegExp(`<p class="price">${P}<span class="mo">/mo</span> <s><span class="sr">Regular price </span>${R}</s></p>\\s*<p class="per until">${UNTIL}</p>`));
   assert.match(role, /<h2>One plan\.<br \/>Every rental\.<\/h2>/);
   assert.match(role, /<p class="name">Your plan<\/p>/);
@@ -342,7 +342,7 @@ test('the role page and /landlords: "One plan. Every rental.", the plan card, an
 });
 
 test('the landlord topic pages and every forms and guide page end on the plan, built from pricing.js', async () => {
-  const ASK = `<p><span data-rental="plan">${PLAN_TEXT}</span>/month, locked for 24 months when you join before <span data-rental-date="regularFrom">March 20, 2027</span> (then <span data-rental="regular">$${REGULAR}</span>). Unlimited rentals. First month free.</p>`;
+  const ASK = `<p><span data-rental="plan">${PLAN_TEXT}</span>/month, locked for 24 months when you join before <span data-rental-date="regularFrom">March 20, 2027</span> (then <span data-rental="regular">$${REGULAR}</span>). Unlimited rentals. First 7 days free.</p>`;
   for (const slug of ['rent-collection', 'tenant-screening', 'lease-signing', 'rental-listings', 'maintenance', 'accounting', 'autopilot']) {
     const page = await read(`landlords/${slug}/index.html`);
     assert.ok(page.includes(ASK), slug);
@@ -351,7 +351,7 @@ test('the landlord topic pages and every forms and guide page end on the plan, b
   for (const slug of ['rent-collection', 'accounting']) {
     const page = await read(`landlords/${slug}/index.html`);
     assert.match(page, /<h2>One plan\. Every rental\.<\/h2>/, slug);
-    assert.match(page, new RegExp(`<p class="lede">${P} a month per landlord account, ${LOCK} \\(then ${R}\\), for as many rentals as you add\\. First month free\\. Cancel any time\\.</p>`), slug);
+    assert.match(page, new RegExp(`<p class="lede">${P} a month per landlord account, ${LOCK} \\(then ${R}\\), for as many rentals as you add\\. First 7 days free\\. Cancel any time\\.</p>`), slug);
     assert.match(page, /<p class="name">Your tenant pays<\/p>/, slug);
     assert.match(page, /About \$5 of it is the bank processor&rsquo;s cost\. NOHM keeps about \$2\./, slug);
   }
@@ -424,7 +424,7 @@ test('the comparison: NOHM, a property manager and three apps, feature by featur
   const row = (name) => rows.find((m) => m[1] === name)[2];
   // NOHM's price: the founding price big, the regular price struck through
   // and explained beside it, from /pricing.js.
-  assert.match(row('Monthly price'), new RegExp(`<b class="big">${P}/mo</b> <s><span class="sr">Regular price </span>${R}</s><span class="cmp-note">Join before ${D}: locked 24 months, then ${R}/mo\\. First month free\\.</span>`));
+  assert.match(row('Monthly price'), new RegExp(`<b class="big">${P}/mo</b> <s><span class="sr">Regular price </span>${R}</s><span class="cmp-note">Join before ${D}: locked 24 months, then ${R}/mo\\. First 7 days free\\.</span>`));
   // A property manager on a $1,450 rent: 8-12% is $116-$174, the leasing fee about 71%.
   assert.match(row('Monthly price'), /\$116&ndash;\$174\/mo<\/b><span class="cmp-note">8&ndash;12% of the rent, plus a leasing fee for each new tenant: about 71% of a month&rsquo;s rent on average, about \$1,024\./);
   assert.match(compare, /example rent of \$1,450 a month/);
@@ -606,5 +606,5 @@ test('no landlord page claims to list every cost', () => {
   }
   assert.match(ad, /<h2>What&rsquo;s the catch\?<\/h2>\s*<p>Here is how NOHM gets paid, and what you pay NOHM\.<\/p>/);
   assert.match(ad, /<meta name="description" content="[^"]*No cut of your rent\. Here is how NOHM gets paid\." \/>/);
-  assert.match(landlords, /Your first month is free, and you can cancel any time\. Here is how NOHM gets paid, and what you pay NOHM\.<\/p>/);
+  assert.match(landlords, /Your first 7 days are free, and you can cancel any time\. Here is how NOHM gets paid, and what you pay NOHM\.<\/p>/);
 });

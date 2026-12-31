@@ -26,7 +26,7 @@ function loadStripeJs() {
  * Mount Stripe's card element into `host`. Returns { confirm(), destroy() }.
  * `confirm()` creates the SetupIntent, confirms it with the card the
  * person typed, then tells the server. Resolves to { last4, brand }.
- * `forWhat` 'rentals': a landlord's rental card (/join/landlord's free month).
+ * `forWhat` 'rentals': a landlord's rental card (/join/landlord's free week).
  */
 export async function mountCardForm({ host, publishableKey, api, name, forWhat }) {
   const Stripe = await loadStripeJs();

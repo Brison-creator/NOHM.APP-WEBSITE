@@ -30,7 +30,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../p
 const HOST = 'https://nohm.app';
 
 // The rental plan's monthly price, read from /pricing.js so a page never types
-// it (owner, 2026-11-16: $7.99 a month, first month free). PLAN_SPAN is the
+// it (owner, 2026-11-16: $7.99 a month, first 7 days free). PLAN_SPAN is the
 // price as pricing.js renders it, with its typed fallback.
 const PLAN = fs.readFileSync(path.join(ROOT, 'pricing.js'), 'utf8').match(/^\s*plan:\s*(\d+(?:\.\d+)?)/m)[1];
 const PLAN_SPAN = `<span data-rental="plan">$${PLAN}</span>`;
@@ -88,7 +88,7 @@ const QUOTES = {
 // ── Landlord topics ───────────────────────────────────────────────
 // Each says only what /landlords and /for/landlords say.
 // The ask at the foot of every landlord page.
-const PLAN_ASK = `${PLAN_UNTIL}. Unlimited rentals. First month free.`;
+const PLAN_ASK = `${PLAN_UNTIL}. Unlimited rentals. First 7 days free.`;
 
 const LANDLORD = [
   {
@@ -530,17 +530,17 @@ function landlordPage(t) {
     </section>`);
   if (t.speeds) parts.push(section(t.specsTitle, SPEEDS));
   // The plan, as /landlords says it (owner, 2026-11-16): one price per landlord
-  // account however many rentals, first month free, and the tenant's bank fee
+  // account however many rentals, first 7 days free, and the tenant's bank fee
   // unchanged. "Free" attaches to a landlord only as the first month; no
   // Founding Partner wording (the program is closed).
-  const PLAN_LEDE = `${PLAN_SPAN} a month per landlord account, ${LOCK} (then ${REGULAR_SPAN}), for as many rentals as you add. First month free. Cancel any time.`;
+  const PLAN_LEDE = `${PLAN_SPAN} a month per landlord account, ${LOCK} (then ${REGULAR_SPAN}), for as many rentals as you add. First 7 days free. Cancel any time.`;
   if (t.price === 'rent' || t.price === 'books') {
     parts.push(section('One plan. Every rental.', `      <ul class="plans plans--2">
         <li class="plan plan--lead">
           <p class="name">Your plan</p>
           <p class="price">${PLAN_SPAN}</p>
           <p class="per">a month, unlimited rentals. ${FOUNDING_LINE}</p>
-          <p>Rent collection and tracking, ledgers and financial records, payment reminders and financial reporting on every rental you add. Your first month is free.</p>
+          <p>Rent collection and tracking, ledgers and financial records, payment reminders and financial reporting on every rental you add. Your first 7 days are free.</p>
         </li>
         <li class="plan">
           <p class="name">Your tenant pays</p>
@@ -566,7 +566,7 @@ function landlordPage(t) {
           <p class="name">Your plan</p>
           <p class="price">${PLAN_SPAN}</p>
           <p class="per">a month, unlimited rentals. ${FOUNDING_LINE}</p>
-          <p>Rent collection and tracking, ledgers, reminders and reports. Your first month is free. Autopilot is on top, on the rentals you choose.</p>
+          <p>Rent collection and tracking, ledgers, reminders and reports. Your first 7 days are free. Autopilot is on top, on the rentals you choose.</p>
         </li>
       </ul>
       <p class="pm-line">A property manager takes about 10% of the rent: $150 a month on a $1,500 home. Autopilot is <span data-rental="autopilot">$19.99</span>, about <span data-rental-share="autopilot" data-share-of="1500">1.3%</span>.</p>
@@ -1003,9 +1003,9 @@ const honest = `      <p class="honest" role="note">${html(HONEST)} <a href="/te
 // one of those), so the hub says which.
 const inApp = `    <section class="sec wrap inapp">
       <h2>The state notices and checklists here are in the NOHM app too.</h2>
-      <p>Add your rentals and fill them in on your phone. We&rsquo;re excited to have you.</p>
+      <p>Add your rentals and NOHM fills them in for you from the lease: the names, the address, the rent and the dates. We&rsquo;re excited to have you.</p>
       <a class="btn" href="/join/landlord/?from=free-docs">Sign up free</a>
-      <p class="price-line">Free to add your rentals. Rent collection ${PLAN_SPAN}/mo, first month free.</p>
+      <p class="price-line">Free to add your rentals. Rent collection ${PLAN_SPAN}/mo, first 7 days free.</p>
       ${BADGES(false).replace('class="store-cta"', 'class="store-cta store-cta--center"')}
     </section>`;
 
@@ -1105,8 +1105,8 @@ ${[
     </section>`,
     more('More free documents.', [...DOCS.filter((o) => o !== d).map((o) => [`${DOCS_URL}${o.slug}/`, o.name, sameEverywhere(o) ? 'Fillable PDF' : 'Fillable PDF by state']), [DOCS_URL, 'All the documents', 'Free landlord documents'], ...(t ? [[`/landlords/forms/${t.slug}/`, `${t.name} rules`, 'State by state']] : [])]),
     t
-      ? inApp.replace('The state notices and checklists here are in the NOHM app too.', 'This document is in the NOHM app.').replace('fill them in', 'fill it in')
-      : inApp.replace('The state notices and checklists here are in the NOHM app too.', 'Got rentals? NOHM it.').replace('Add your rentals and fill them in on your phone. ', 'Add your rentals. '),
+      ? inApp.replace('The state notices and checklists here are in the NOHM app too.', 'This document is in the NOHM app.').replace('fills them in', 'fills it in')
+      : inApp.replace('The state notices and checklists here are in the NOHM app too.', 'Got rentals? NOHM it.').replace('Add your rentals and NOHM fills them in for you from the lease: the names, the address, the rent and the dates. ', 'Add your rentals. '),
     DOCS_SCRIPT,
   ].join('\n\n');
   return docsPage({ url: `${DOCS_URL}${d.slug}/`, title: d.title, desc: clip(`${d.h1} ${d.line} A fillable PDF for ${placeCount(have)}. No account needed.`), trail, body, top: !ads && house ? houseBar : '' });
@@ -1162,7 +1162,9 @@ ${f.notes.map((n) => `        <li>${html(n)}</li>`).join('\n')}
       </ul>
     </section>` : '',
     more(`More free ${st.name} documents.`, [...here.map((o) => [stateDocUrl(o, st), o.name, `Fillable PDF for ${st.name}`]), ...general.map((o) => [`${DOCS_URL}${o.slug}/`, o.name, 'Fillable PDF']), [DOCS_URL, 'All the documents', 'Free landlord documents'], [stateUrl(st), `${st.name} landlord forms and rules`, 'Notices and forms']]),
-    inApp.replace('The state notices and checklists here are in the NOHM app too.', 'Got rentals? NOHM it.').replace('Add your rentals and fill them in on your phone. ', 'Add your rentals. '),
+    t
+      ? inApp.replace('The state notices and checklists here are in the NOHM app too.', 'This document is in the NOHM app.').replace('fills them in', 'fills it in')
+      : inApp.replace('The state notices and checklists here are in the NOHM app too.', 'Got rentals? NOHM it.').replace('Add your rentals and NOHM fills them in for you from the lease: the names, the address, the rent and the dates. ', 'Add your rentals. '),
     DOCS_SCRIPT,
   ].filter(Boolean).join('\n\n');
   const desc = clip(`Free ${st.name} ${name}, a fillable PDF. ${f ? `When: ${inline(f.when)} ` : ''}${cites.length ? `The law: ${cites[0]}. ` : ''}No account needed.`);

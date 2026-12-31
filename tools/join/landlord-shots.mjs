@@ -11,7 +11,7 @@
 //   SHOTS=/tmp/shots node tools/join/landlord-shots.mjs
 //
 // The clock is held at Monday, December 21, 2026, 10:00 AM Central, so
-// the free month reads "until Wednesday, January 20, 2027". Stripe.js is
+// the free week reads "until Wednesday, January 20, 2027". Stripe.js is
 // stood in for by a small fake (no network to js.stripe.com): the card
 // field is drawn as a plain box and "confirms" at once.
 
@@ -50,7 +50,7 @@ const TERMS = [
   'NOHM Rental plan: $7.99 a month per account, for as many rentals as you add. Includes Financial Management on every rental you enroll: rent collection and tracking, ledgers and financial records, payment reminders and financial reporting. One account fee, nothing more per rental.',
   'NOHM Autopilot: $19.99 a month for each Autopilot rental, optional. Includes Financial Management on that rental.',
   'You choose which rentals to enroll. Rentals you do not enroll stay free.',
-  'Your first month is free, once per account. Your card is charged $7.99 when the 30-day free month ends, then every month on that date. Cancel before it ends and you are never charged.',
+  'Your first 7 days are free, once per account. Your card is charged $7.99 when the 30-day free week ends, then every month on that date. Cancel before it ends and you are never charged.',
   'Founding price: if you start your plan before March 20, 2027, it is $7.99 a month for 24 months from your start date. After that it is $14.99 a month. NOHM emails you at least 30 days before your price changes. You can cancel any time.',
   'Putting a rental on NOHM Autopilot, or taking it off, changes your next charge by the part of the month it applied.',
   'When no rental is enrolled, the monthly charges stop.',
@@ -231,7 +231,7 @@ async function walk(width, height, { prefix, keyboard = false, zoomName } = {}) 
   await page.goto(`http://localhost:${PORT}/join/landlord/?api=${encodeURIComponent(API)}&from=lp-hero`);
   await page.waitForSelector('[data-key=start-create]');
   await page.waitForSelector('.fake-google');
-  assert.match(await page.textContent('main'), /^Free landlord app.*Free to sign up, no card\.Rent collection is optional: \$7\.99\/mo, first month free\./s);
+  assert.match(await page.textContent('main'), /^Free landlord app.*Free to sign up, no card\.Rent collection is optional: \$7\.99\/mo, first 7 days free\./s);
   await shot(page, P('00-first-screen'));
   await shot(page, P('00-first-screen-full'), { full: true });
   await page.click('[data-key=see-app]');
@@ -308,11 +308,11 @@ try {
   const at = (p) => m390.w.calls.findIndex((c) => c.method !== 'GET' && c.p === p);
   assert.ok(at('/auth/landlord-signup') < at('/auth/send-phone-otp') && at('/auth/verify-phone-otp') < at('/properties/check-type'), 'the phone after the account, before the rental');
   assert.ok(!JSON.stringify(m390.w.calls).includes('zelle'), 'the answers are not sent to the server');
-  // No card before the free month: the card form is asked for only on its own step.
+  // No card before the free week: the card form is asked for only on its own step.
   const firstCard = m390.w.calls.findIndex((c) => c.p.startsWith('/stripe/customer/setup-intent'));
   const offerSeen = m390.w.calls.findIndex((c) => c.p === '/rentals/plans' && c.method === 'GET');
   assert.ok(offerSeen >= 0 && firstCard > offerSeen, 'no card is asked before the free-month step');
-  console.log('✓ 390: the first screen, the app’s screens, the account from a name and an email, their cell, every step, the app’s routes with the right bodies, counted first_seen → q_pay, no card before the free month');
+  console.log('✓ 390: the first screen, the app’s screens, the account from a name and an email, their cell, every step, the app’s routes with the right bodies, counted first_seen → q_pay, no card before the free week');
   await walk(320, 640, { prefix: '320' });
   await walk(430, 932, { prefix: '430' });
   console.log('✓ 320 and 430: every step');
@@ -475,9 +475,9 @@ try {
     await page.click('[data-key=payoff-next]');
     await page.click('[data-key=offer-start]');
     await page.waitForSelector('[data-ll-step=done]');
-    assert.match(await page.textContent('main'), /Turn on rent collectionStart your free month there/);
+    assert.match(await page.textContent('main'), /Turn on rent collectionStart your free week there/);
     await ctx.close();
-    console.log('✓ No card form on the web (no Stripe key): Start my free month → done, "Start your free month there" under rent collection; nothing bought');
+    console.log('✓ No card form on the web (no Stripe key): Start my free week → done, "Start your free week there" under rent collection; nothing bought');
   }
 
   if (problems.length) {

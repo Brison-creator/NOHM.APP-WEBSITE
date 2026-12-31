@@ -237,12 +237,12 @@ test('the server is told the date, the law check and the holds, and nothing that
 test('the honest lines, and none of the words the site never uses', () => {
   for (const [n, p] of [['hub', hub], ...single]) {
     assert.match(p, /general templates, not legal advice\. You fill them in, check them against your own state and local rules, and send them yourself\. NOHM doesn&rsquo;t send or serve them\./, n);
-    assert.match(p, /<a class="btn" href="\/join\/landlord\/\?from=free-docs">Sign up free<\/a>\s*<p class="price-line">Free to add your rentals\. Rent collection <span data-rental="plan">\$7\.99<\/span>\/mo, first month free\.<\/p>/, n);
+    assert.match(p, /<a class="btn" href="\/join\/landlord\/\?from=free-docs">Sign up free<\/a>\s*<p class="price-line">Free to add your rentals\. Rent collection <span data-rental="plan">\$7\.99<\/span>\/mo, first 7 days free\.<\/p>/, n);
     assert.equal([...p.matchAll(/class="btn"/g)].length, 1, `${n}: one blue button`);
   }
   // The leases are here now, and only the state notices and checklists are said to be in the app.
   assert.doesNotMatch(hub, /write leases|Looking for a lease|All of these documents/);
-  assert.match(hub, /<h2>The state notices and checklists here are in the NOHM app too\.<\/h2>\s*<p>Add your rentals and fill them in on your phone\. We&rsquo;re excited to have you\.<\/p>/);
+  assert.match(hub, /<h2>The state notices and checklists here are in the NOHM app too\.<\/h2>\s*<p>Add your rentals and NOHM fills them in for you from the lease: the names, the address, the rent and the dates\. We&rsquo;re excited to have you\.<\/p>/);
   // True of each one: a notice or checklist with a state's own version is a kind of form in the app's catalog.
   // (The adverse action notice is the same federal paper everywhere, and the catalog has none.)
   for (const d of LIST.documents.filter((x) => /notice|checklist/i.test(x.name) && (x.kind === 'app' || DOCS.includes(x.slug)))) {

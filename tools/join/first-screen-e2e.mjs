@@ -111,7 +111,7 @@ try {
     const text = await page.textContent('main');
     assert.match(text, /^Free landlord app/, search);
     assert.match(text, line, search);
-    assert.match(text, /NOHM handles rent, leases, applications, repairs and tenant messages from your phone\..*See the app first.*Built in Arkansas by founder Brison McPhail, after years in home service\..*Free to sign up, no card\.Rent collection is optional: \$7\.99\/mo, first month free\./s, search);
+    assert.match(text, /NOHM handles rent, leases, applications, repairs and tenant messages from your phone\..*See the app first.*Built in Arkansas by founder Brison McPhail, after years in home service\..*Free to sign up, no card\.Rent collection is optional: \$7\.99\/mo, first 7 days free\./s, search);
     assert.doesNotMatch(text, /Step \d|How many rentals|Mobile number/, search);
     assert.equal(await page.locator(`.lp-start ${scene}`).count(), 1, `${search}: ${scene}`);
     assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('main input:not([tabindex="-1"])')].map((i) => i.id)), ['f-fullName', 'f-email', 'f-terms'], 'two fields and a tick');
@@ -169,7 +169,7 @@ try {
       await page.waitForSelector('[data-ll-step=look]');
       if (back === '[data-key=look-signup]') {
         assert.equal(await page.locator('.lp-look img').count(), 5);
-        assert.match(await page.locator('.lp-cta').innerText(), /Sign up free\s+Free to add your rentals\. Rent collection is optional: \$7\.99\/mo, first month free\./);
+        assert.match(await page.locator('.lp-cta').innerText(), /Sign up free\s+Free to add your rentals\. Rent collection is optional: \$7\.99\/mo, first 7 days free\./);
         await snap(page, 'see-the-app');
       }
       if (back) await page.click(back); else await page.goBack();

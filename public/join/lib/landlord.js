@@ -1,7 +1,7 @@
 // /join/landlord without a browser: the rules of the landlord's web setup
 // (owner, 2026-12-21: "the ZipRecruiter playbook": add the rental, its
 // rent and its details on the web, see what NOHM already knows about it,
-// then the free month with its real date). Pure: no DOM, no network, so
+// then the free week with its real date). Pure: no DOM, no network, so
 // tools/join tests every rule in Node. The server decides everything that
 // matters (the rental, the rent, the plan, its price and its trial); these
 // only read its answers and say them.
@@ -430,14 +430,14 @@ export function todayYmd(now) {
 }
 
 /**
- * The free month's length: the server's (RENTAL_PLAN_TRIAL_DAYS, Stripe's
- * trial_period_days on the plan), the same 30 days as pricing.js
- * rentals.trialDays and the plan terms ("the 30-day free month").
+ * The free week's length: the server's (RENTAL_PLAN_TRIAL_DAYS, Stripe's
+ * trial_period_days on the plan), the same 7 days as pricing.js
+ * rentals.trialDays and the plan terms ("the 7-day free week").
  */
-export const TRIAL_DAYS = 30;
+export const TRIAL_DAYS = 7;
 
 /**
- * When a free month started now ends: Stripe ends a trial exactly
+ * When a free week started now ends: Stripe ends a trial exactly
  * TRIAL_DAYS × 24 hours after it starts, and charges then. Said as that
  * instant's day in Central time, it is never later than the charge (a
  * calendar month would be: Dec 21 + 1 month is Jan 21, a day after the
@@ -474,9 +474,9 @@ function ymdKey(y, m, d) {
 }
 
 /**
- * The month of the first rent due inside the free month: the first due
+ * The month of the first rent due inside the free week: the first due
  * day (1–28) on or after today and the day rent starts, on or before the
- * day the free month ends (Central time). "January", or null when the
+ * day the free week ends (Central time). "January", or null when the
  * first rent falls after it.
  */
 export function firstRentMonth({ now, dueDay, startsOn, trialEnds }) {
@@ -501,12 +501,12 @@ export function firstRentMonth({ now, dueDay, startsOn, trialEnds }) {
  * What the offer step can say for this account, from the server's plan
  * view (null when it didn't load):
  *   { kind: 'trial', priceCents, locked, afterCents, trialEnds, termsVersion, termsLines }
- *     the flat plan with its free month, startable on the web;
+ *     the flat plan with its free week, startable on the web;
  *   { kind: 'started' }  a plan is already on (nothing to offer);
  *   { kind: 'none' }     nothing to sell (a Founding Partner, or a $0 plan);
  *   { kind: 'app' }      the plan is the app's to start (NOHM Rentals or
  *                        Business pricing, an account that agreed to a plan
- *                        before, so its free month isn't certain, or a
+ *                        before, so its free week isn't certain, or a
  *                        cancel standing): never offered here as free.
  * `locked`: started now, the plan keeps $7.99 for 24 months (before the
  * March 20, 2027 cutoff, at the founding price); after the cutoff the
@@ -520,7 +520,7 @@ export function offerFor(view, now) {
   if (rentals.some((r) => r.entitlements && r.entitlements.financial) || (view.storePlan && view.storePlan.active) || running) return { kind: 'started' };
   const base = Number(view.prices.baseCents);
   if (!(base > 0)) return { kind: 'none' };
-  // The free month is once per account (the server's neverSubscribed):
+  // The free week is once per account (the server's neverSubscribed):
   // one that agreed to the plan before, or is cancelling, may not get it.
   if (view.cancelRequested || view.subscription || (view.terms && view.terms.acceptedVersion) || view.foundingPrice) return { kind: 'app' };
   if (!view.terms || !view.terms.version || !Array.isArray(view.terms.lines)) return { kind: 'app' };
@@ -541,8 +541,8 @@ export function offerWords(offer, { now, dueDay, startsOn }) {
   const month = firstRentMonth({ now, dueDay, startsOn, trialEnds: offer.trialEnds });
   const price = `${dollars(offer.priceCents)}/mo`;
   return {
-    title: month ? `Collect ${month} rent free.` : 'Your first month is free.',
-    until: `Your free month runs until ${longDate(offer.trialEnds)}.`,
+    title: month ? `Collect ${month} rent free.` : 'Your first week is free.',
+    until: `Your free week runs until ${longDate(offer.trialEnds)}.`,
     then: offer.locked ? `Then ${price}, locked for 24 months. Cancel anytime.` : `Then ${price}. Cancel anytime.`,
     // The founding price said as the site says it (CLAUDE.md "How the price is said").
     founding: offer.locked ? `Founding price: join before March 20, 2027 and keep ${dollars(FOUNDING_CENTS)}/mo for 24 months. Then ${dollars(offer.afterCents)}/mo.` : null,

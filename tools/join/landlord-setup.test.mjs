@@ -1,6 +1,6 @@
 // node --test tools/join
 // /join/landlord's web setup (public/join/lib/landlord.js): where a
-// returning landlord lands, the rent and details checks, the free month's
+// returning landlord lands, the rent and details checks, the free week's
 // date in Central time, the founding price's cutoff, the offer from the
 // server's plan view, the payoff's pieces, and the counted steps.
 
@@ -113,24 +113,20 @@ test('details: beds, baths, square feet (optional) and a short description, as t
   assert.deepEqual(listingBody(ok.body, { rentCents: 145000, startsOn: '2027-01-01' }), { rentCents: 145000, availableOn: '2027-01-01', beds: 3, baths: 2.5, sqft: 1400, description: 'Bright 3-bedroom brick home on a quiet street.' });
 });
 
-test('the free month ends when the server’s trial does: 30 days, said as a Central-time day', () => {
-  assert.equal(TRIAL_DAYS, 30);
-  // Today (Monday, Dec 21, 2026, 10 AM Central): Stripe charges Jan 20, so the page says Jan 20 (a calendar month would say Jan 21, a day late).
+test('the free week ends when the server’s trial does: 7 days, said as a Central-time day', () => {
+  assert.equal(TRIAL_DAYS, 7);
+  // Today (Monday, Dec 21, 2026, 10 AM Central): Stripe charges Dec 28, so the page says Dec 28.
   const now = new Date('2026-12-21T16:00:00Z');
-  assert.equal(longDate(trialEndsAt(now)), 'Wednesday, January 20, 2027');
-  assert.equal(shortDate(trialEndsAt(now)), 'Wed, Jan 20, 2027');
+  assert.equal(longDate(trialEndsAt(now)), 'Monday, December 28, 2026');
+  assert.equal(shortDate(trialEndsAt(now)), 'Mon, Dec 28, 2026');
   // Late at night in Chicago is still that day there, though it's tomorrow in UTC.
   assert.deepEqual(chicagoDay(new Date('2026-12-22T05:30:00Z')), { y: 2026, m: 12, d: 21, weekday: 'Monday' });
-  assert.equal(longDate(trialEndsAt(new Date('2026-12-22T05:30:00Z'))), 'Wednesday, January 20, 2027');
-  // Month ends: Jan 31 → Mar 2 (Feb has 28), in a leap year → Mar 1; Dec 31 → Jan 30.
-  assert.equal(longDate(trialEndsAt(new Date('2027-01-31T18:00:00Z'))), 'Tuesday, March 2, 2027');
-  assert.equal(longDate(trialEndsAt(new Date('2028-01-31T18:00:00Z'))), 'Wednesday, March 1, 2028');
-  assert.equal(longDate(trialEndsAt(new Date('2026-12-31T18:00:00Z'))), 'Saturday, January 30, 2027');
-  assert.equal(longDate(trialEndsAt(new Date('2027-02-28T18:00:00Z'))), 'Tuesday, March 30, 2027');
-  // Across the clock change (Mar 14, 2027): still the 30th day after, Central time.
-  // Feb 28, 11:30 PM CST + 30 × 24 hours is 12:30 AM CDT on March 31 (the clocks went forward): the day Stripe charges.
-  assert.equal(longDate(trialEndsAt(new Date('2027-03-01T05:30:00Z'))), 'Wednesday, March 31, 2027');
-  assert.equal(longDate(trialEndsAt(new Date('2027-10-20T04:30:00Z'))), 'Thursday, November 18, 2027', 'Oct 19 11:30 PM CDT + 30 days, across Nov 7');
+  assert.equal(longDate(trialEndsAt(new Date('2026-12-22T05:30:00Z'))), 'Monday, December 28, 2026');
+  // Across a month's end and a year's.
+  assert.equal(longDate(trialEndsAt(new Date('2026-12-31T18:00:00Z'))), 'Thursday, January 7, 2027');
+  assert.equal(longDate(trialEndsAt(new Date('2027-02-25T18:00:00Z'))), 'Thursday, March 4, 2027');
+  // Across the clock change (Mar 14, 2027): 7 × 24 hours after Mar 10, 11:30 PM CST is 12:30 AM CDT on Mar 18, the day Stripe charges.
+  assert.equal(longDate(trialEndsAt(new Date('2027-03-11T05:30:00Z'))), 'Thursday, March 18, 2027');
 });
 
 test('the founding price: before midnight starting March 20, 2027 in Chicago, and not after', () => {
@@ -140,14 +136,14 @@ test('the founding price: before midnight starting March 20, 2027 in Chicago, an
   assert.equal(foundingOpen(new Date('2026-12-21T16:00:00Z')), true);
 });
 
-test('the month in the headline: the first rent due inside the free month', () => {
+test('the month in the headline: the first rent due inside the free week', () => {
   const now = new Date('2026-12-21T16:00:00Z');
   const trialEnds = trialEndsAt(now);
-  assert.equal(firstRentMonth({ now, dueDay: 1, startsOn: '2027-01-01', trialEnds }), 'January');
+  assert.equal(firstRentMonth({ now, dueDay: 1, startsOn: '2027-01-01', trialEnds }), null, 'Jan 1 is after the week ends (Dec 28)');
   assert.equal(firstRentMonth({ now, dueDay: 25, startsOn: null, trialEnds }), 'December', 'due the 25th, today the 21st');
-  assert.equal(firstRentMonth({ now, dueDay: 1, startsOn: '2027-03-01', trialEnds }), null, 'rent starts after the free month');
+  assert.equal(firstRentMonth({ now, dueDay: 1, startsOn: '2027-03-01', trialEnds }), null, 'rent starts after the free week');
   assert.equal(firstRentMonth({ now, dueDay: 21, startsOn: '2026-12-01', trialEnds }), 'December', 'due today');
-  assert.equal(firstRentMonth({ now: new Date('2026-12-31T18:00:00Z'), dueDay: 28, startsOn: null, trialEnds: trialEndsAt(new Date('2026-12-31T18:00:00Z')) }), 'January', 'Dec 31 → Jan 28, inside Jan 30');
+  assert.equal(firstRentMonth({ now: new Date('2026-12-31T18:00:00Z'), dueDay: 5, startsOn: null, trialEnds: trialEndsAt(new Date('2026-12-31T18:00:00Z')) }), 'January', 'Dec 31 → Jan 5, inside Jan 7');
 });
 
 const view = (over = {}) => ({
@@ -155,7 +151,7 @@ const view = (over = {}) => ({
   prices: { baseCents: 799, financialPerRentalCents: 0, autopilotPerRentalCents: 1999 },
   foundingPartner: null, storePlan: { enabled: false, active: false }, foundingPrice: null,
   rentals: [{ propertyId: 'r1', plan: 'FREE', entitlements: { financial: false, autopilot: false, reason: 'NOT_ENROLLED' } }],
-  terms: { version: 'rental-plans-2026-12-15', lines: ['Your first month is free, once per account.'], acceptedVersion: null, current: false },
+  terms: { version: 'rental-plans-2026-12-15', lines: ['Your first 7 days are free, once per account.'], acceptedVersion: null, current: false },
   hasRentalCard: false, subscription: null, cancelRequested: false,
   ...over,
 });
@@ -167,12 +163,12 @@ test('the offer, only as the server’s plan view allows it', () => {
   assert.equal(o.priceCents, 799);
   assert.equal(o.locked, true);
   assert.equal(o.termsVersion, 'rental-plans-2026-12-15');
-  assert.deepEqual(offerWords(o, { now, dueDay: 1, startsOn: '2027-01-01' }), {
-    title: 'Collect January rent free.',
-    until: 'Your free month runs until Wednesday, January 20, 2027.',
+  assert.deepEqual(offerWords(o, { now, dueDay: 25, startsOn: null }), {
+    title: 'Collect December rent free.',
+    until: 'Your free week runs until Monday, December 28, 2026.',
     then: 'Then $7.99/mo, locked for 24 months. Cancel anytime.',
     founding: 'Founding price: join before March 20, 2027 and keep $7.99/mo for 24 months. Then $14.99/mo.',
-    charge: '$0 today. Cancel before Wednesday, January 20, 2027 and you’re never charged.',
+    charge: '$0 today. Cancel before Monday, December 28, 2026 and you’re never charged.',
   });
   // After the cutoff: the server's price, no lock, no founding line.
   const after = offerFor(view({ prices: { baseCents: 1499, financialPerRentalCents: 0, autopilotPerRentalCents: 1999 } }), new Date('2027-03-21T15:00:00Z'));
@@ -187,15 +183,15 @@ test('the offer, only as the server’s plan view allows it', () => {
   assert.equal(offerFor(view({ pricingModel: 'LEGACY_V1' }), now).kind, 'app');
   assert.equal(offerFor(view({ foundingPartner: { number: 2, of: 3 } }), now).kind, 'none');
   assert.equal(offerFor(view({ prices: { baseCents: 0 } }), now).kind, 'none');
-  assert.equal(offerFor(view({ terms: { version: 'v', lines: [], acceptedVersion: 'rental-plans-2026-11-16' } }), now).kind, 'app', 'agreed before: the free month may be used');
+  assert.equal(offerFor(view({ terms: { version: 'v', lines: [], acceptedVersion: 'rental-plans-2026-11-16' } }), now).kind, 'app', 'agreed before: the free week may be used');
   assert.equal(offerFor(view({ foundingPrice: { startedAt: '2026-12-01' } }), now).kind, 'app', 'a plan started before');
   assert.equal(offerFor(view({ cancelRequested: true }), now).kind, 'app');
   assert.equal(offerFor(view({ subscription: { status: 'canceled' } }), now).kind, 'app');
   assert.equal(offerFor(view({ subscription: { status: 'trialing' } }), now).kind, 'started');
   assert.equal(offerFor(view({ rentals: [{ propertyId: 'r1', entitlements: { financial: true } }] }), now).kind, 'started');
   assert.equal(offerFor(view({ storePlan: { enabled: true, active: true } }), now).kind, 'started');
-  // Rent after the free month: no month promised.
-  assert.equal(offerWords(o, { now, dueDay: 1, startsOn: '2027-06-01' }).title, 'Your first month is free.');
+  // Rent after the free week: no month promised.
+  assert.equal(offerWords(o, { now, dueDay: 1, startsOn: '2027-06-01' }).title, 'Your first week is free.');
 });
 
 test('the plan started: the server says so, nothing else counts', () => {

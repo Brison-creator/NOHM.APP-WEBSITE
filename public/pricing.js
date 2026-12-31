@@ -13,7 +13,7 @@ var NOHM_PRICING = {
   // Rentals (set in the NOHM admin; keep these in step with it).
   //   plan: the NOHM rental plan (owner, 2026-11-16: "7.99 a month to add as
   //   many rentals as you want then we keep all the other fees in place the
-  //   same way ok that makes sense also first month is free"). One price per
+  //   same way ok that makes sense also first 7 days are free"). One price per
   //   landlord account per month, however many rentals they add, with
   //   Financial Management on every enrolled rental (rent collection and
   //   tracking, ledgers and records, payment reminders, financial reporting,
@@ -22,7 +22,7 @@ var NOHM_PRICING = {
   //   the app, or to the landlord's card on the web. The earlier
   //   founding-partner program is closed to new landlords (owner, 2026-11-16):
   //   no page offers it, and "free" attaches to the landlord plan only as
-  //   "first month free".
+  //   "first 7 days free".
   //   Everything below stays as it was: the tenant's bank payment fee
   //   (achFee, each bank rent payment, which the landlord may cover: about $5
   //   is the processor's cost, NOHM keeps about $2), the applicant's
@@ -47,7 +47,7 @@ var NOHM_PRICING = {
     plan: 7.99,
     regular: 14.99,
     regularFrom: '2027-03-20',
-    trialDays: 30,
+    trialDays: 7,
     // NOHM Autopilot, optional, per rental per month, for everyone (owner,
     // 2026-10-29: "Wait Nohm autopilot cost still ok"; server
     // RENTAL_AUTOPILOT_PER_RENTAL_MONTHLY). Its share of a $1,500 rent is

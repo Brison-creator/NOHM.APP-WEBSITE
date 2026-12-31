@@ -15,7 +15,7 @@
 // address and passes everything else to the server untouched. Text codes
 // come from the local server's log ("[DEV MODE] OTP Code for …"), which
 // only a local server writes. Stripe isn't reachable either (no test key):
-// the free month's card step is covered by tools/join/landlord-shots.mjs on
+// the free week's card step is covered by tools/join/landlord-shots.mjs on
 // a mocked server; here the offer is answered "Not now" and the plan is
 // checked as offered (PLANS_V2, $7.99, its terms).
 
@@ -189,7 +189,7 @@ try {
   // ── 6. The offer, from the server's own plan view ──
   await page.waitForSelector('[data-key=offer-later]');
   const offerText = await page.textContent('main');
-  assert.match(offerText, /Your free month runs until \w+day, \w+ \d+, 20\d\d\./);
+  assert.match(offerText, /Your free week runs until \w+day, \w+ \d+, 20\d\d\./);
   assert.match(offerText, /Then \$7\.99\/mo, locked for 24 months\. Cancel anytime\./);
   assert.match(offerText, /Rent goes straight to your bank, with reminders sent for you\./);
   await snap(page, 'offer');
@@ -275,7 +275,7 @@ try {
   // A new browser hasn't seen the offer answered: it comes back to it, nothing else asked again.
   await second.page.waitForSelector('[data-ll-step=offer]');
   await second.page.waitForSelector('[data-key=offer-later]');
-  console.log('✓ Signed in on another browser: lands on the free month (rental, rent and details are already done)');
+  console.log('✓ Signed in on another browser: lands on the free week (rental, rent and details are already done)');
   await second.ctx.close();
 
   // ── 10. "Use my cell instead": a code and a name; proven from the start, never asked again ──

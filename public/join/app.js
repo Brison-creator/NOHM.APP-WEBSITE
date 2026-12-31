@@ -11,7 +11,7 @@
 // first") → their cell number, when the account has none → the rental's
 // address → its rent → the phone, only for an account that has a number but
 // has proven neither a phone nor its email (the server refuses it the
-// next step) → its details → what NOHM knows about it → the free month →
+// next step) → its details → what NOHM knows about it → the free week →
 // done, which hands them to the app for the tenant, the bank and rent
 // collection, and asks the two questions (ui/landlord-screens.js,
 // lib/landlord.js). Each step after the account is saved on the server; a
@@ -72,12 +72,12 @@ const COPY = {
   renter: { signupTitle: 'Join NOHM as a renter', signupSub: 'Use the phone number your landlord has for you; the invite is matched to it.', signinSub: 'Sign in to accept your landlord’s invite.' },
   // Owner, 2026-12-22: free-led, with the rent-collection price in the same
   // view (signupNote, from /pricing.js). No card is asked to sign up or to
-  // add the first rental; the card comes with the free month, or with a
+  // add the first rental; the card comes with the free week, or with a
   // second rental (the server's rule), so the line says "to sign up".
   landlord: {
     signupTitle: 'Create your free account',
     signupSub: 'Free to add your rentals. No card needed to sign up.',
-    signupNote: `Rent collection is optional: ${planPriceWords(window.NOHM_PRICING, new Date())}/mo, first month free.`,
+    signupNote: `Rent collection is optional: ${planPriceWords(window.NOHM_PRICING, new Date())}/mo, first 7 days free.`,
     signinSub: 'Sign in to pick up where you left off.',
     // Counted for the ad report, never who (ui/landlord-screens.js).
     onSignupShown: () => landlord.countAccountSeen(),

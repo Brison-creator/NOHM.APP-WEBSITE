@@ -24,7 +24,7 @@ const words = page
   .replace(/&rsquo;/g, '’').replace(/&ldquo;/g, '“').replace(/&rdquo;/g, '”').replace(/&trade;/g, '™').replace(/&copy;/g, '©').replace(/&amp;/g, '&')
   .replace(/\s+/g, ' ');
 
-const PRICE_LINE = 'No card to sign up. Rent collection is extra if you want it: $7.99/month. Unlimited rentals. First month free.';
+const PRICE_LINE = 'No card to sign up. Rent collection is extra if you want it: $7.99/month. Unlimited rentals. First 7 days free.';
 const LEGAL = 'The notices and forms are tools to help you get the paperwork done. General information, not legal advice. NOHM isn’t a law firm. Check your state’s current law, or ask a local attorney, before you serve or file anything.';
 
 test('kept out of search, the sitemap and the menu', () => {
@@ -66,7 +66,7 @@ test('the top, word for word: the kicker, the headline, the seven things, one bu
   assert.doesNotMatch(hero, /<img|store-badge/);
   assert.ok(hero.replace(/<[^>]+>/g, '').includes(PRICE_LINE), 'the price line under the button');
   // The number comes from pricing.js, as everywhere.
-  assert.match(hero, /<span data-rental="plan">\$7\.99<\/span>\/month\. Unlimited rentals\. First month free\./);
+  assert.match(hero, /<span data-rental="plan">\$7\.99<\/span>\/month\. Unlimited rentals\. First 7 days free\./);
   assert.match(read('pricing.js'), /^\s*plan:\s*7\.99/m);
 });
 
@@ -78,7 +78,7 @@ test('"How is this free?" comes right after the top, word for word', () => {
   assert.match(how, /<h2>How is this free\?<\/h2>/);
   const lines = [...how.matchAll(/<li>([\s\S]*?)<\/li>/g)].map((m) => m[1].replace(/<[^>]+>/g, ''));
   assert.deepEqual(lines, [
-    'NOHM gets paid when you choose rent collection: $7.99/month. Unlimited rentals. First month free.',
+    'NOHM gets paid when you choose rent collection: $7.99/month. Unlimited rentals. First 7 days free.',
     'Rent paid by bank has a $7 fee a payment. NOHM keeps about $2 of it.',
     'Applying is free for you and for your applicant. Your applicant pays for the background and credit check.',
     'You pay only for repairs you book, and you see the price first.',
@@ -151,8 +151,8 @@ test('"What costs money" repeats the facts on /go/landlords, no price of its own
     'Applying is free for you and for your applicant. Your applicant pays for the background and credit check.',
     'You pay only for repairs and walkthroughs you book, and you see the price first.',
     'Optional, <span data-price="RENTAL_AUTOPILOT_PER_RENTAL_MONTHLY">$19.99</span> a month per rental. It answers your tenants and handles repairs up to a limit you set.',
-    'You don&rsquo;t need one to sign up or to add your first rental. You add it when you add another rental or invite a contractor. It&rsquo;s charged for repairs you approve, work you book, and NOHM Autopilot if you turn it on. If you start your plan on the web, it is also charged for the plan after your free month.',
-    'locked for 24 months when you join before <span data-rental-date="regularFrom">March 20, 2027</span> (the founding price), then <span data-rental="regular">$14.99</span> a month, for as many rentals as you add. The first month is free, and you can cancel any time.',
+    'You don&rsquo;t need one to sign up or to add your first rental. You add it when you add another rental or invite a contractor. It&rsquo;s charged for repairs you approve, work you book, and NOHM Autopilot if you turn it on. If you start your plan on the web, it is also charged for the plan after your 7 free days.',
+    'locked for 24 months when you join before <span data-rental-date="regularFrom">March 20, 2027</span> (the founding price), then <span data-rental="regular">$14.99</span> a month, for as many rentals as you add. The first 7 days are free, and you can cancel any time.',
   ]) {
     assert.ok(costs.includes(fact), `costs: ${fact.slice(0, 40)}`);
     assert.ok(theirs.includes(fact), `/go/landlords: ${fact.slice(0, 40)}`);
@@ -198,7 +198,7 @@ test('nothing the app doesn’t do, and nothing CLAUDE.md forbids', () => {
   // plan terms put on Free (applying). Never of the notices, the lease
   // reader or the laws, which the plan terms don't list.
   const frees = [...words.matchAll(/[^.?!]*\bfree\b[^.?!]*[.?!]/gi)].map((m) => m[0].trim());
-  const OK = [/^Free landlord app Sign up free and get all of this\.$/, /Sign up free/, /^First month free\.$/, /Applying is free for you and for your applicant\.$/, /^How is this free\?$/, /^The first month is free, and you can cancel any time\.$/, /after your free month\.$/];
+  const OK = [/^Free landlord app Sign up free and get all of this\.$/, /Sign up free/, /^First 7 days free\.$/, /Applying is free for you and for your applicant\.$/, /^How is this free\?$/, /^The first 7 days are free, and you can cancel any time\.$/, /after your 7 free days\.$/];
   for (const s of frees) assert.ok(OK.some((re) => re.test(s)), `"free" in: ${s}`);
 });
 

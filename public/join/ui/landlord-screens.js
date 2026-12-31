@@ -153,7 +153,7 @@ function setPast(on) {
 const HOME_ALT = 'The NOHM app’s home screen for a landlord: 5 of 5 rented, $4.4k of December rent in, 3 repairs open.';
 /** The one line of what NOHM does: only what the plan terms and the app do (CLAUDE.md, "what NOHM handles"). */
 const WHAT_IT_DOES = 'NOHM handles rent, leases, applications, repairs and tenant messages from your phone.';
-const priceNote = (a) => `Rent collection is optional: ${planPriceWords(window.NOHM_PRICING, a.now())}/mo, first month free.`;
+const priceNote = (a) => `Rent collection is optional: ${planPriceWords(window.NOHM_PRICING, a.now())}/mo, first 7 days free.`;
 
 /** Who made it: the founder's own photo and facts from /founder, and Arkansas as his ad says it. */
 function whoMadeIt() {
@@ -351,7 +351,7 @@ function quickQuestions() {
 }
 
 // What this browser remembers for an account: which rental the setup is
-// about and how the free month was answered. No address, no amount, no
+// about and how the free week was answered. No address, no amount, no
 // name: the server keeps those.
 function memKey(a) {
   return `nohm.join.landlord.${(a.state.user && a.state.user.id) || 'anon'}`;
@@ -932,7 +932,7 @@ export function payoffScreen(a) {
   ], [go]);
 }
 
-// ── The free month ──────────────────────────────────────────
+// ── The free week ──────────────────────────────────────────
 
 export function offerScreen(a) {
   const ll = a.state.ll;
@@ -943,12 +943,12 @@ export function offerScreen(a) {
     clear(wrap);
     clear(cta);
     if (ll.plans === undefined) {
-      wrap.append(counter('offer'), h('p.b-loading', 'Loading your free month…'));
+      wrap.append(counter('offer'), h('p.b-loading', 'Loading your free week…'));
       await loadPlans(a);
       return draw();
     }
     if (ll.plansFailed) {
-      wrap.append(counter('offer'), h('h1.b-h1', 'Your free month is a tap away.'), h('p.b-sub', 'We couldn’t load it just now. Your rental and rent are saved.'));
+      wrap.append(counter('offer'), h('h1.b-h1', 'Your free week is a tap away.'), h('p.b-sub', 'We couldn’t load it just now. Your rental and rent are saved.'));
       cta.append(button('Try again', { key: 'offer-retry', onClick: () => { ll.plans = undefined; ll.plansFailed = false; draw(); } }),
         h('button.b-link', { type: 'button', onClick: () => answer(a, 'later') }, 'Skip for now'));
       return;
@@ -967,14 +967,14 @@ export function offerScreen(a) {
     ll.offer = offer;
     wrap.append(
       counter('offer'),
-      h('p.lp-eyebrow', 'Your free month'),
+      h('p.lp-eyebrow', 'Your free week'),
       h('h1.b-h1', w.title),
       h('p.b-sub.lp-offer-sub', [h('b', w.until), ' ', w.then]),
       h('ul.lp-proof', [h('li', [icon('bank'), h('span', 'Rent goes straight to your bank, with reminders sent for you.')])]),
       w.founding ? h('p.b-small', w.founding) : null,
       h('p.b-small', 'Rent paid by bank has a $7 fee per payment, paid by your tenant unless you choose to cover it.'),
     );
-    const start = button('Start my free month', { key: 'offer-start' });
+    const start = button('Start my free week', { key: 'offer-start' });
     start.addEventListener('click', async () => {
       start.busy(true);
       const cfg = await a.webConfig();
@@ -988,7 +988,7 @@ export function offerScreen(a) {
   return screen('offer', [wrap], [cta]);
 }
 
-/** The free month answered: 'later' (Not now), 'app' (start it in the app), 'none' or 'started'. */
+/** The free week answered: 'later' (Not now), 'app' (start it in the app), 'none' or 'started'. */
 function answer(a, how) {
   const ll = a.state.ll;
   ll.offerAnswered = how;
@@ -998,11 +998,11 @@ function answer(a, how) {
 }
 
 /**
- * The free month started on the web: the rental card (Stripe's card form,
+ * The free week started on the web: the rental card (Stripe's card form,
  * the same SetupIntent the app's card sheet confirms, `?for=rentals`),
  * the plan's terms agreed to, then POST /rentals/plans putting the rental
  * on the plan, the way the app's plan picker does on Android. The server
- * starts the plan with its 30-day free month; nothing is charged today.
+ * starts the plan with its 7-day free week; nothing is charged today.
  */
 export function checkoutScreen(a) {
   keyboardAware();
@@ -1015,7 +1015,7 @@ export function checkoutScreen(a) {
   const host = h('div.b-cardhost.lp-cardhost', { id: 'card-host' });
   const agree = h('input', { type: 'checkbox', id: 'f-agree', name: 'agree' });
   const terms = h('details.lp-terms', [h('summary', 'Read the NOHM Rental plan terms'), h('ul', offer.termsLines.map((t) => h('li', t)))]);
-  const go = button('Start my free month', { key: 'checkout-start', disabled: true });
+  const go = button('Start my free week', { key: 'checkout-start', disabled: true });
   const hasCard = Boolean(ll.plans && ll.plans.hasRentalCard);
   let form = null;
   const ready = () => { go.disabled = !((hasCard || (form && form.complete)) && agree.checked); };
@@ -1037,7 +1037,7 @@ export function checkoutScreen(a) {
 
   go.addEventListener('click', async () => {
     err.textContent = '';
-    go.busy(true, 'Starting your free month…');
+    go.busy(true, 'Starting your free week…');
     try {
       if (!hasCard && !(ll.plans && ll.plans.hasRentalCard)) {
         await form.confirm();
@@ -1061,7 +1061,7 @@ export function checkoutScreen(a) {
 
   return screen('checkout', [
     counter('checkout'),
-    h('h1.b-h1', 'Start your free month.'),
+    h('h1.b-h1', 'Start your free week.'),
     h('p.b-sub', w.charge),
     h('dl.lp-bill', [
       h('dt', 'Today'), h('dd', '$0'),
@@ -1108,14 +1108,14 @@ export function doneScreen(a) {
       ll.rental ? did('Rental added', streetOf(ll.rental)) : null,
       rent ? did('Rent set', `${dollars(rent.rentCents)} a month, due the ${ordinal(rent.dueDay)}`) : null,
       ll.listing ? did('Details saved', 'Your listing, as a draft') : null,
-      started ? did('Free month started', ll.offer && ll.offer.trialEnds ? `Free until ${shortDate(ll.offer.trialEnds)}` : null) : null,
+      started ? did('Free week started', ll.offer && ll.offer.trialEnds ? `Free until ${shortDate(ll.offer.trialEnds)}` : null) : null,
     ]),
     h('h2.lp-h2', 'Next, in the app'),
     h('ul.lp-checklist', [
       ll.rental ? null : todo('Add your rental', 'Just the address to start'),
       todo('Invite your tenant', 'They get a text and join in a minute'),
       todo('Connect your bank', 'Where your rent goes'),
-      todo('Turn on rent collection', later ? 'Start your free month there' : null),
+      todo('Turn on rent collection', later ? 'Start your free week there' : null),
     ]),
     quickQuestions(),
     h('p.b-small', ['On a computer? Sign in at ', h('a', { href: '/get/?to=business&from=join-landlord' }, 'business.nohm.app'), '.']),
