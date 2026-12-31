@@ -23,6 +23,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ISSUES } from '../../public/book/lib/issues.js';
+import { AD_SLOTS_ON } from '../../public/free-landlord-documents/sponsors.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../public');
 const HOST = 'https://nohm.app';
@@ -919,6 +920,8 @@ function board(id, link = true) {
 }
 const SPONSOR_RULE = 'Sponsors pay for their space. NOHM doesn’t check or endorse them.';
 const adNote = `      <p class="adnote">${html(SPONSOR_RULE)} <a href="${AD_URL}">Advertise here</a>.</p>`;
+// While the boards are off (AD_SLOTS_ON, sponsors.js) the hub keeps this one link.
+const adLink = `    <p class="adnote adnote--link"><a href="${AD_URL}">Advertise here</a></p>`;
 
 // `pick`: the line under the picker before a state is picked, or null for no
 // picker. page.js puts the sheet (lib/picker.js) in the select's place; the
@@ -965,13 +968,13 @@ function docsLd({ url, title, desc, trail }) {
 }
 const docsPage = (o) => [o.url, page({ ...o, ogImage: FORMS_OG[0], ogAlt: FORMS_OG[1], ld: docsLd(o), scripts: ['/pricing.js'], styles: DOCS_STYLES })];
 
-function docsHubPage() {
+function docsHubPage(ads) {
   const trail = [['/', 'Home'], ['/landlords/', 'Landlords'], [null, 'Free landlord documents']];
   const items = [
     ...DOCS.map((d) => `        <li data-kind="pdf" data-missing="${slugs(missingFrom(d.slug))}"><article class="doc doc--file"><h2>${html(d.name)}</h2><p>${html(d.line)}</p>${getLink(d, `${DOCS_URL}${d.slug}/`, 'Download')}</article></li>`),
     ...APP_DOCS.map((d) => `        <li data-kind="app" data-missing="${slugs(notInApp(d.slug))}"><article class="doc doc--app"><h2>${html(d.name)}</h2><p>${html(d.line)}</p><p class="where"><b>Made in the NOHM app</b><a href="/landlords/forms/${d.slug}/">The rules, state by state</a></p></article></li>`),
   ];
-  items.splice(4, 0, `        <li class="docs__ad">${board('card')}</li>`);
+  if (ads) items.splice(4, 0, `        <li class="docs__ad">${board('card')}</li>`);
   const body = [
     docsOpening({ trail, h1: 'Free landlord documents.', sub: 'Pick your state, download, and type right in the PDF or print it. Nothing to sign up for.', pick: 'Each state has its own version.' }),
     `    <section class="sec sec--docs wrap" aria-label="The documents">
@@ -981,21 +984,22 @@ ${items.join('\n')}
       </ul>
 ${honest}
     </section>`,
-    `    <section class="sec wrap" aria-label="Sponsor">
+    ...(ads ? [`    <section class="sec wrap" aria-label="Sponsor">
       ${board('banner')}
 ${adNote}
-    </section>`,
+    </section>`] : []),
     section('Looking for a lease or an application?', specs([
       ['Lease', 'NOHM doesn’t write leases, so there isn’t one to download here. In the app you upload your own, and both sides sign it on their phones.'],
       ['Rental application', 'It’s online, not a PDF. You send the link from the app and the applicant fills it in on their phone.'],
     ])),
     inApp,
+    ...(ads ? [] : [adLink]),
     DOCS_SCRIPT,
   ].join('\n\n');
   return docsPage({ url: DOCS_URL, title: 'Free Landlord Documents: Fillable PDFs by State | NOHM', desc: 'Free landlord documents to download: a move-in checklist, a notice of entry and a rent increase notice, as fillable PDFs by state. No sign-up needed.', trail, body });
 }
 
-function docPage(d) {
+function docPage(d, ads) {
   const t = typeBySlug(d.slug);
   const rows = rowsOf(t);
   const have = rows.filter((r) => hasPdf(d.slug, r.st));
@@ -1005,9 +1009,7 @@ function docPage(d) {
     docsOpening({ trail, h1: d.h1, sub: `${d.line} A fillable PDF for ${placeCount(have)}. Nothing to sign up for.`, pick: 'Each state has its own version.', after: `
           ${getLink(d, '#states', 'See all the states')}` }),
     `    <section class="sec sec--docs wrap">
-      ${board('page')}
-${adNote}
-${honest}
+${ads ? `      ${board('page')}\n${adNote}\n` : ''}${honest}
     </section>`,
     `    <section class="sec wrap" id="states">
       <h2 tabindex="-1">All the states.</h2>
@@ -1028,11 +1030,12 @@ ${not.map(({ st, f }) => `          <tr data-state="${slugOf(st.name)}" data-whe
   return docsPage({ url: `${DOCS_URL}${d.slug}/`, title: d.title, desc: clip(`${d.h1} ${d.line} A fillable PDF for ${placeCount(have)}. No sign-up needed.`), trail, body });
 }
 
-function advertisePage() {
+// While the boards are off this page is the size guide and says so.
+function advertisePage(ads) {
   const trail = [['/', 'Home'], [DOCS_URL, 'Free landlord documents'], [null, 'Advertise']];
   const mail = 'mailto:admin@nohm.app?subject=Advertise%20on%20the%20landlord%20documents%20page';
   const body = [
-    docsOpening({ trail, h1: 'Advertise here.', sub: 'The people on these pages are landlords looking for forms. There are three billboards. An empty one could be yours.' }),
+    docsOpening({ trail, h1: 'Advertise here.', sub: `The people on these pages are landlords looking for forms. ${ads ? 'There are three billboards. An empty one could be yours.' : 'Ad space opens soon. Tell us you’re interested.'}` }),
     `    <section class="sec wrap">
       <h2>The three sizes.</h2>
       <div class="sizes">
@@ -1043,19 +1046,19 @@ ${AD_SLOTS.map((s) => `        <div>
         </div>`).join('\n')}
       </div>
     </section>`,
-    section('How it works.', specs([
+    section(ads ? 'How it works.' : 'How it will work.', specs([
       ['What to send', 'A PNG, JPG or WebP picture at the size above, the web address it should open, and the dates you want.'],
-      ['What people see', 'Your picture on the billboard with “Sponsored” on its lower edge. A tap opens your site.'],
+      [ads ? 'What people see' : 'What people will see', 'Your picture on the billboard with “Sponsored” on its lower edge. A tap opens your site.'],
       ['The rules', 'NOHM doesn’t check or endorse sponsors, and no ad may say it does. Housing ad rules apply: nothing about choosing tenants. NOHM can turn an ad down.'],
       ['Privacy', 'The picture is on our own site. No ad network, no trackers and no cookies from ads.'],
     ])),
     `    <section class="sec wrap ask">
-      <h2>Ask for a spot.</h2>
-      <p>Tell us your business, which board you’d like and when.</p>
+      <h2>${ads ? 'Ask for a spot.' : 'Tell us you’re interested.'}</h2>
+      <p>${ads ? 'Tell us your business, which board you’d like and when.' : 'Email your business name and which board you’d like.'}</p>
       <a class="btn" href="${mail}">Email admin@nohm.app</a>
     </section>`.replace(/’/g, '&rsquo;'),
   ].join('\n\n');
-  return docsPage({ url: AD_URL, title: 'Advertise to Landlords on Our Documents Page | NOHM', desc: 'Put your business on the free landlord documents page: three billboard sizes, how to send your picture, and how to ask for a spot.', trail, body });
+  return docsPage({ url: AD_URL, title: 'Advertise to Landlords on Our Documents Page | NOHM', desc: ads ? 'Put your business on the free landlord documents page: three billboard sizes, how to send your picture, and how to ask for a spot.' : 'Ad space on the free landlord documents page opens soon: the three billboard sizes, the rules, and how to tell us you’re interested.', trail, body });
 }
 
 // ── Arkansas guides ───────────────────────────────────────────────
@@ -1219,7 +1222,8 @@ ${list.map(([href, name, line]) => `        <li><a href="${href}">${text(name)}<
   return s.includes('/topic.css') ? s : s.replace('</head>', '  <link rel="stylesheet" href="/topic.css" />\n</head>');
 }
 
-export function build() {
+// `ads`: tools/docs/docs.test.mjs builds the pages both ways.
+export function build(ads = AD_SLOTS_ON) {
   const out = new Map();
   for (const s of SERVICES) out.set(...servicePage(s));
   for (const s of SERVICES) out.set(...proPage(s));
@@ -1231,9 +1235,9 @@ export function build() {
     out.set(...formsStatePage(st));
     for (const f of st.forms) out.set(...formPage(st, f));
   }
-  out.set(...docsHubPage());
-  for (const d of DOCS) out.set(...docPage(d));
-  out.set(...advertisePage());
+  out.set(...docsHubPage(ads));
+  for (const d of DOCS) out.set(...docPage(d, ads));
+  out.set(...advertisePage(ads));
   out.set(...guidesHubPage());
   for (const g of GUIDES) out.set(...guidePage(g));
   const files = new Map([...out].map(([url, html]) => [path.join(ROOT, url, 'index.html'), html]));

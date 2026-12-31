@@ -1,4 +1,12 @@
-// The ad space on nohm.app/free-landlord-documents. To sell a spot, add one
+// The ad space on nohm.app/free-landlord-documents.
+//
+// THE SWITCH. false: no billboard anywhere on the documents pages, sold or
+// empty, and the Advertise page says ad space opens soon. true: every board is
+// back as built. After changing it: node tools/seo/build.mjs, then commit the
+// pages it writes. Off at launch (owner, 2026-12-31).
+export const AD_SLOTS_ON = false;
+
+// To sell a spot, add one
 // block to SPONSORS below; to end it early, delete the block. Nothing else.
 //
 //   {

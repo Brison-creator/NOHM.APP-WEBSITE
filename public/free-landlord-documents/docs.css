@@ -127,6 +127,8 @@ a.board:focus-visible { outline: 3px solid #004990; outline-offset: 4px; border-
 .docs > li.docs__ad { justify-content: center; padding: 12px 0; }
 .adnote { margin: 12px auto 0; max-width: 620px; padding: 0 12px; text-align: center; font-size: 13px; line-height: 1.5; color: #6e6e73; }
 .adnote a { color: inherit; }
+.adnote--link { margin: 0 auto 8px; }
+.adnote--link a { display: inline-block; padding: 14px 12px; }
 
 /* The Advertise page. */
 .sizes { display: grid; gap: 48px; }

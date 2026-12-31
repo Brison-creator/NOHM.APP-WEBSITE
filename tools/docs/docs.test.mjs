@@ -4,7 +4,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { SPONSORS } from '../../public/free-landlord-documents/sponsors.js';
+import { fileURLToPath } from 'node:url';
+import { build } from '../seo/build.mjs';
+import { SPONSORS, AD_SLOTS_ON } from '../../public/free-landlord-documents/sponsors.js';
 import { SLOTS, LABEL, today, sponsorProblems, sponsorFor, fillSlots } from '../../public/free-landlord-documents/lib/slots.js';
 
 const PUBLIC = new URL('../../public/', import.meta.url);
@@ -103,7 +105,35 @@ test('a sold board says "Sponsored" and links as an ad; an empty one is left as 
   assert.deepEqual(empty.parts, {});
 });
 
-test('the pages are built with empty billboards that lead to the Advertise page', () => {
+// The pages with the boards switched on or off (AD_SLOTS_ON, sponsors.js),
+// whichever way the switch is now.
+const built = (on) => {
+  const out = build(on);
+  const at = (p) => out.get(fileURLToPath(new URL(`${DIR}${p}index.html`, PUBLIC)));
+  return { hub: at(''), single: DOCS.map((d) => [d, at(`${d}/`)]), ads: at('advertise/') };
+};
+
+test('switched off: no billboard and no sponsor line on the documents pages, one quiet link on the hub', () => {
+  const { hub, single, ads } = built(false);
+  for (const [n, p] of [['hub', hub], ...single]) assert.doesNotMatch(p, /class="board|data-slot|docs__ad|YOUR AD HERE|Sponsor|billboard/i, n);
+  assert.equal([...hub.matchAll(/href="\/free-landlord-documents\/advertise\/"/g)].length, 1);
+  assert.ok(hub.indexOf('>Advertise here</a>') > hub.indexOf('Sign up free'));
+  for (const [n, p] of single) assert.doesNotMatch(p, /advertise\//, n);
+  // The Advertise page is still the size guide, and claims no spot is showing.
+  assert.equal([...ads.matchAll(/class="board board--/g)].length, 3);
+  assert.match(ads, /Ad space opens soon\. Tell us you&rsquo;re interested\./);
+  assert.doesNotMatch(ads, /There are three billboards|could be yours|Ask for a spot/);
+});
+
+test('the site is built the way the switch says', () => {
+  const want = built(AD_SLOTS_ON);
+  assert.equal(hub, want.hub);
+  assert.equal(ads, want.ads);
+  assert.doesNotMatch(read('menu.js'), /advertise/);
+});
+
+test('switched on: empty billboards that lead to the Advertise page', () => {
+  const { hub, single, ads } = built(true);
   const slots = (p) => [...p.matchAll(/<a class="board[^"]*" data-slot="([a-z]+)" href="([^"]+)" aria-label="([^"]+)">(.*?)<\/a>/g)];
   const check = (n, p, want) => {
     const found = slots(p);
