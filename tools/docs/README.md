@@ -85,7 +85,7 @@ dates moved. It compares a print of each form's words
 **It stops and puts every file back**, in both repos, if a check or a suite
 fails, or if the documents and states with `"pdf":true` in `statutes.json` are
 not the ones it had: a state that gains or loses a document is a person's
-decision (the pages then say "Download", "Made in the app" or "Being confirmed"
+decision (the pages then say "Download", "Made in the app" or "Coming soon"
 for it). The server's own tests (`public-documents.spec.ts`) cover the same list.
 If the change is right, run `make-pdfs.mjs`, `check-pdfs.mjs`,
 `server-status.mjs`, `tools/seo/build.mjs` and the suites by hand (with

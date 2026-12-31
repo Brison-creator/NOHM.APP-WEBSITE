@@ -36,14 +36,14 @@ export const wordsFor = (where, name) => ({
   pdf: `Download for ${name}`,
   app: `Made in the app for ${name}`,
   none: `Not made for ${name}`,
-  wait: `Being confirmed for ${name}`,
+  wait: `Coming soon for ${name}`,
   held: `Being updated for ${name}`,
 }[where]);
 
-/** "Arkansas: 12 to download, 3 in the app, 2 being confirmed." */
+/** "Arkansas: 12 to download, 3 in the app, 2 coming soon." */
 export function summary(name, places) {
   const n = (where) => places.filter((p) => p === where).length;
-  return `${name}: ${n('pdf')} to download, ${n('app')} in the app${n('wait') ? `, ${n('wait')} being confirmed` : ''}${n('held') ? `, ${n('held')} being updated` : ''}.`;
+  return `${name}: ${n('pdf')} to download, ${n('app')} in the app${n('wait') ? `, ${n('wait')} coming soon` : ''}${n('held') ? `, ${n('held')} being updated` : ''}.`;
 }
 
 /** Whether a card shows under a filter chip: 'all', 'pdf' or 'app'. */

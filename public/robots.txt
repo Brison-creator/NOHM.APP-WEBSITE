@@ -39,3 +39,4 @@ User-agent: Omgilibot
 Disallow: /
 
 Sitemap: https://nohm.app/sitemap.xml
+Sitemap: https://nohm.app/sitemap-documents.xml

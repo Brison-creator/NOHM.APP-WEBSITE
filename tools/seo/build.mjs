@@ -915,7 +915,7 @@ const inAppStates = (d) => (d.type ? rowsOf(typeBySlug(d.type)).map((r) => r.st)
 const noPdf = (d) => FORMS.filter((st) => !hasPdf(d.slug, st) && !isHeld(d.slug, st));
 // No PDF there, and the app makes that kind of form: "Made in the app for <State>".
 const missingFrom = (d) => noPdf(d).filter((st) => inAppStates(d).includes(st));
-// No PDF there yet, and the app has no such form (the leases): "Being confirmed for <State>".
+// No PDF there yet, and the app has no such form (the leases): "Coming soon for <State>".
 const waitingIn = (d) => {
   const list = noPdf(d).filter((st) => !inAppStates(d).includes(st));
   if (d.type && list.length) throw new Error(`${d.slug}: no PDF and no form in the app for ${list.map((st) => st.name).join(', ')}`);
@@ -1094,7 +1094,7 @@ ${ads ? `      ${board('page')}\n${adNote}\n` : ''}${honest}
 ${[
     ...have.map((r) => row(r, r.f ? r.f.when : 'A fillable PDF to download.', `<button type="button" class="get" data-file="${d.slug}/${slugOf(r.st.name)}" aria-label="${attr(`Download the ${r.st.name} ${inline(d.name)}`)}">Download</button>`)),
     ...not.map((r) => row(r, r.f.when, 'In the NOHM app')),
-    ...wait.map((r) => row(r, 'Being confirmed.', 'Being confirmed')),
+    ...wait.map((r) => row(r, 'Coming soon.', 'Coming soon')),
     ...held.map((r) => row(r, 'Being updated.', 'Being updated')),
   ].join('\n')}
         </tbody>
@@ -1399,6 +1399,10 @@ export function build(ads = AD_SLOTS_ON, holds = DOC_HOLDS, house = HOUSE_AD_ON)
   const block = `${SM_START}\n${urls}\n${SM_END}`;
   x = x.includes(SM_START) ? x.replace(new RegExp(`${SM_START}[\\s\\S]*?${SM_END}`), block) : x.replace('</urlset>', `${block}\n</urlset>`);
   files.set(sm, x);
+  // The free documents alone, as their own sitemap (owner, 2026-12-31: "need a site map for freelandlord docs
+  // site"). freelandlorddocuments.com forwards here, so these are the addresses a search engine should hold.
+  const docUrls = [...new Set([...x.matchAll(/<url><loc>([^<]+)<\/loc>/g)].map((m) => m[1]).filter((u) => u.startsWith(`${HOST}${DOCS_URL}`)))];
+  files.set(path.join(ROOT, 'sitemap-documents.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${docUrls.map((u) => `  <url><loc>${u}</loc><lastmod>${DOCS_UPDATED}</lastmod></url>`).join('\n')}\n</urlset>\n`);
   return files;
 }
 

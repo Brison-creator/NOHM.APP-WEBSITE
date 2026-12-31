@@ -178,12 +178,12 @@ test('every listed document has its own page, in the sitemap, with a plain title
       assert.doesNotMatch(p, /What to know|When to use it|class="rules"|\/landlords\/forms\/[a-z-]+\/[a-z]|in the NOHM app|In the NOHM app|Made in the/, d);
       assert.match(p, /<h2>Got rentals\? NOHM it\.<\/h2>\s*<p>Add your rentals\. We&rsquo;re excited to have you\.<\/p>/, d);
     }
-    const waiting = [...p.matchAll(/<td>Being confirmed<\/td>/g)].length;
+    const waiting = [...p.matchAll(/<td>Coming soon<\/td>/g)].length;
     assert.equal(waiting, info.type ? 0 : 51 - pdfCount(d), d);
   }
   assert.equal(titles.size, single.length);
-  // Every state has a lease (the general one where the state's rules aren't confirmed twice).
-  assert.ok(pdfCount('fixed-term-lease') === 51 && single.find(([d]) => d === 'fixed-term-lease')[1].includes('<tr data-state="arkansas" data-when="Being confirmed."><th scope="row">Arkansas</th><td>Being confirmed</td></tr>') === !statutes.find((x) => x.state === 'AR' && x.document === 'fixed-term-lease').pdf);
+  // A state whose lease isn't done says coming soon (owner, 2026-12-31).
+  assert.ok(pdfCount('fixed-term-lease') === 31 && single.find(([d]) => d === 'fixed-term-lease')[1].includes('<tr data-state="arkansas" data-when="Coming soon."><th scope="row">Arkansas</th><td>Coming soon</td></tr>') === !statutes.find((x) => x.state === 'AR' && x.document === 'fixed-term-lease').pdf);
 });
 
 test('a hold takes that state’s blank form off the pages, and nothing else', () => {
@@ -410,7 +410,7 @@ test('a state’s own page: one for every state-specific paper given out, fixed 
   const slugOf = (n) => n.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
   const names = new Map([...hub.matchAll(/<option value="([^"]+)" data-code="([A-Z]{2})">/g)].map((m) => [m[2], m[1]]));
   const rows = statutes.filter((x) => x.pdf && !x.version.startsWith('US/'));
-  assert.equal(rows.length, 356);
+  assert.equal(rows.length, 316);
   const sitemap = read('sitemap.xml');
   for (const x of rows) {
     const url = `${DIR}${x.document}/${names.get(x.state)}/`;
