@@ -102,6 +102,8 @@ test('the filter: all, the ones to download, the ones in the app', () => {
   assert.match(page, /const words = where === 'held' \|\| where === 'wait';/);
   assert.match(page, /else if \(words\) a\.removeAttribute\('href'\);/);
   assert.match(page, /for \(const g of groups\) g\.hidden = /);
+  // NOHM's own ad never leads a filtered list: it shows only after a document that shows.
+  assert.match(page, /for \(const ad of \$\$\('\.sec--docs \+ \.sec--house'\)\) ad\.hidden = filter !== 'all' && !\[\.\.\.ad\.previousElementSibling\.querySelectorAll\('\.docs > li'\)\]\.some\(\(li\) => !li\.hidden\);/);
 });
 
 test('the pick is remembered as a state and nothing else, and a blocked store is fine', () => {

@@ -53,6 +53,8 @@ function start(select) {
     for (const g of groups) g.hidden = ![...g.nextElementSibling.children].some((li) => !li.hidden);
     // The board belongs to the whole list; a filter shows documents only.
     for (const ad of $$('.docs__ad')) ad.hidden = filter !== 'all';
+    // NOHM's own ad sits in the list: under a filter it never comes before the first document shown.
+    for (const ad of $$('.sec--docs + .sec--house')) ad.hidden = filter !== 'all' && ![...ad.previousElementSibling.querySelectorAll('.docs > li')].some((li) => !li.hidden);
     for (const chip of $$('[data-filter]')) chip.setAttribute('aria-pressed', String(chip.dataset.filter === filter));
   }
   // A document's own page: its table down to the one state.
