@@ -47,7 +47,7 @@ test('every card says the state, and the count under the picker is true', () => 
     assert.equal(summary(s.name, usual(s.slug)), `${s.name}: ${count(s.slug, 'pdf')} to download, ${count(s.slug, 'app')} in the app${count(s.slug, 'wait') ? `, ${count(s.slug, 'wait')} coming soon` : ''}.`);
   }
   assert.equal(cards.length, 17);
-  assert.equal(summary('Arkansas', usual('arkansas')), 'Arkansas: 12 to download, 3 in the app, 2 coming soon.');
+  assert.equal(summary('Arkansas', usual('arkansas')), 'Arkansas: 15 to download, 2 in the app.');
   assert.equal(summary('Iowa', usual('iowa')), 'Iowa: 15 to download, 2 in the app.');
   // Abandoned property: the app has no such form in Wisconsin.
   assert.equal(usual('wisconsin').at(-1), 'none');
@@ -57,12 +57,12 @@ test('every card says the state, and the count under the picker is true', () => 
   assert.equal(at('iowa', 'Residential lease'), 'pdf');
   assert.equal(wordsFor('pdf', 'Iowa'), 'Download for Iowa');
   // No PDF there, and the app's catalog has that kind of form: made in the app.
-  assert.equal(at('arkansas', 'Pay rent or quit notice'), 'app');
+  assert.equal(at('arkansas', 'Pay rent or quit notice'), 'pdf');
   assert.equal(at('virginia', 'Notice of entry'), 'app');
   assert.equal(wordsFor('app', 'Virginia'), 'Made in the app for Virginia');
   // The two leases: every state has them (the general one where its rules aren't confirmed twice).
-  assert.equal(at('arkansas', 'Residential lease'), 'wait');
-  assert.equal(at('arkansas', 'Month-to-month rental agreement'), 'wait');
+  assert.equal(at('arkansas', 'Residential lease'), 'pdf');
+  assert.equal(at('arkansas', 'Month-to-month rental agreement'), 'pdf');
   assert.equal(wordsFor('wait', 'Arkansas'), 'Coming soon for Arkansas');
   // Only the two leases wait anywhere: a state not done yet says coming soon.
   assert.deepEqual(cards.filter((c) => c.wait.join('')).map((c) => c.name), ['Residential lease', 'Month-to-month rental agreement']);
@@ -95,7 +95,7 @@ test('the filter: all, the ones to download, the ones in the app', () => {
   // No state picked: every Download asks for the state first.
   assert.deepEqual(['all', 'pdf', 'app'].map((f) => count(f, '')), [17, 15, 2]);
   // Only what can be downloaded there, and only what is made in the app: one coming soon is under neither.
-  assert.deepEqual(['all', 'pdf', 'app'].map((f) => count(f, 'arkansas')), [17, 12, 3]);
+  assert.deepEqual(['all', 'pdf', 'app'].map((f) => count(f, 'arkansas')), [17, 15, 2]);
   assert.deepEqual(['all', 'pdf', 'app'].map((f) => count(f, 'iowa')), [17, 15, 2]);
   assert.equal(shows('pdf', 'wait') || shows('app', 'wait') || shows('pdf', 'held') || shows('app', 'none'), false);
   const page = read('page.js');

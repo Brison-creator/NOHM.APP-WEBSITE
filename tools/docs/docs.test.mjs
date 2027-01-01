@@ -89,7 +89,7 @@ test('statutes.json: a row for every one of the server’s documents in every st
   for (const x of statutes.filter((y) => y.form)) assert.match(x.version, new RegExp(`^US-${x.state}/[A-Z_]+@\\d{4}-\\d{2}-\\d{2}$`));
   for (const d of APP_ONLY) assert.ok(statutes.filter((x) => x.document === d.slug && !x.pdf && x.form).length >= 50, d.slug);
   assert.equal(new Set(statutes.map((x) => x.document)).size, SERVER.length + APP_ONLY.length);
-  assert.deepEqual(statutes.find((x) => x.state === 'AR' && x.document === 'notice-of-entry').citations, ['Ark. Code Ann. § 18-17-602']);
+  assert.deepEqual(statutes.find((x) => x.state === 'AR' && x.document === 'notice-of-entry').citations, ['Ark. Code Ann. § 18-17-602(a)', 'Ark. Code Ann. § 18-17-602']);
   // Printed in Ohio's sentence, and not in the form's own list.
   assert.ok(statutes.find((x) => x.state === 'OH' && x.document === 'notice-of-entry').citations.includes('Ohio Rev. Code § 5321.05(B)'));
   // A paper that is the same in every state says so in its version.
@@ -183,7 +183,7 @@ test('every listed document has its own page, in the sitemap, with a plain title
   }
   assert.equal(titles.size, single.length);
   // A state whose lease isn't done says coming soon (owner, 2026-12-31).
-  assert.ok(pdfCount('fixed-term-lease') === 31 && single.find(([d]) => d === 'fixed-term-lease')[1].includes('<tr data-state="arkansas" data-when="Coming soon."><th scope="row">Arkansas</th><td>Coming soon</td></tr>') === !statutes.find((x) => x.state === 'AR' && x.document === 'fixed-term-lease').pdf);
+  assert.ok(pdfCount('fixed-term-lease') === 32 && single.find(([d]) => d === 'fixed-term-lease')[1].includes('<tr data-state="arkansas" data-when="Coming soon."><th scope="row">Arkansas</th><td>Coming soon</td></tr>') === !statutes.find((x) => x.state === 'AR' && x.document === 'fixed-term-lease').pdf);
 });
 
 test('a hold takes that state’s blank form off the pages, and nothing else', () => {
@@ -410,7 +410,7 @@ test('a state’s own page: one for every state-specific paper given out, fixed 
   const slugOf = (n) => n.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
   const names = new Map([...hub.matchAll(/<option value="([^"]+)" data-code="([A-Z]{2})">/g)].map((m) => [m[2], m[1]]));
   const rows = statutes.filter((x) => x.pdf && !x.version.startsWith('US/'));
-  assert.equal(rows.length, 316);
+  assert.equal(rows.length, 319);
   const sitemap = read('sitemap.xml');
   for (const x of rows) {
     const url = `${DIR}${x.document}/${names.get(x.state)}/`;
