@@ -72,8 +72,8 @@ const COPY = {
   renter: { signupTitle: 'Join NOHM as a renter', signupSub: 'Use the phone number your landlord has for you; the invite is matched to it.', signinSub: 'Sign in to accept your landlord’s invite.' },
   // Owner, 2026-12-22: free-led, with the rent-collection price in the same
   // view (signupNote, from /pricing.js). No card is asked to sign up or to
-  // add the first rental; the card comes with the free week, or with a
-  // second rental (the server's rule), so the line says "to sign up".
+  // add rentals here (owner, 2027-01-02: "no card to add in the site"); the
+  // card comes with the free week.
   landlord: {
     signupTitle: 'Create your free account',
     signupSub: 'Free to add your rentals. No card needed to sign up.',
