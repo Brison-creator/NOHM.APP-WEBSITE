@@ -46,7 +46,7 @@ const FAKE_GIS = `window.google = { accounts: { id: { initialize: function () {}
 const browser = await chromium.launch();
 
 /** A phone with its own mocked server: `apple` what Apple's callback sends back, `finish` the server's answer. */
-async function open(ua, { on = true, apple = '#apple=v1.handoff', finish, width = 390, noPhone = false } = {}) {
+async function open(ua, { on = true, apple = '#apple=v1.handoff', finish, width = 390, noPhone = false, quick = false } = {}) {
   const ctx = await browser.newContext({ viewport: { width, height: 844 }, deviceScaleFactor: 2, isMobile: ua !== UA.windows, hasTouch: true, userAgent: ua });
   const page = await ctx.newPage();
   const calls = [];
@@ -66,7 +66,7 @@ async function open(ua, { on = true, apple = '#apple=v1.handoff', finish, width 
     const user = { id: 'u1', firstName: 'Pat', role: 'PROPERTY_MANAGER', caps: ['PROPERTY_MANAGER'], phone: noPhone ? null : '+14795550123' };
     const answers = {
       '/config/web': { stripePublishableKey: null, googleClientId: 'x.apps.googleusercontent.com', turnstileSiteKey: null },
-      '/config/features': { webAppleSignIn: on },
+      '/config/features': { webAppleSignIn: on, landlordQuickSignup: quick },
       '/trades': [], '/config/pricing': {},
       '/auth/apple/web/start': { url: 'https://appleid.apple.com/auth/authorize?client_id=app.nohm.web' },
       '/auth/apple/web/finish': finish,
@@ -152,6 +152,31 @@ console.log('✓ Apple first on an iPhone and in Facebook’s browser there; rig
   assert.ok(t.heads.some((u) => u.includes('signup=done&src=fb-landlords&utm_content=repair-call-direct&variant=first-screen')), t.heads.join('\n'));
   await t.ctx.close();
   console.log('✓ A new landlord in Facebook’s browser: Apple and back, their phone, the rental step; the ad counted');
+}
+{
+  // /list-your-rental: the address typed first is still there after Apple.
+  const t = await open(UA.iphone, { quick: true, finish: { status: 'needs_signup', signupToken: 'signup-ticket', firstName: 'Pat', email: 'x@privaterelay.appleid.com' } });
+  await t.page.goto(`${BASE}/list-your-rental/`);
+  await t.page.fill('#f-address', '412 Maple Ave, Springfield');
+  await t.page.click('[data-key=start]');
+  await t.page.waitForSelector('[data-key=apple]:visible', { timeout: 8000 });
+  assert.equal((await order(t.page))[0], 'google');
+  assert.ok((await order(t.page)).includes('apple'), 'Apple is on the account screen');
+  await shot(t.page, 'list-account');
+  await t.page.click('[data-key=apple]');
+  await t.page.waitForSelector('text=Hi Pat, Apple checked out.');
+  assert.equal(t.calls.find((c) => c.p === '/auth/apple/web/start').body.returnTo, '/list-your-rental/');
+  assert.match(await t.page.evaluate(() => JSON.stringify({ ...localStorage })), /412 Maple Ave/);
+  await shot(t.page, 'list-back');
+  await t.page.fill('#f-phone', '479 555 0123');
+  await t.page.click('[data-key=gphone]');
+  await t.page.fill('#f-code', '123456');
+  await t.page.click('[data-key=verify]');
+  await t.page.waitForFunction(() => !document.querySelector('[data-key=verify]'));
+  assert.ok(t.signedUp());
+  assert.equal(t.calls.find((c) => c.p === '/auth/apple/web/signup-with-phone').body.role, 'PROPERTY_MANAGER');
+  await t.ctx.close();
+  console.log('✓ List your rental: Apple and back, the address kept, the account made');
 }
 {
   const t = await open(UA.iphone, { finish: { status: 'needs_signup', signupToken: 's', firstName: 'Pat', email: 'x@privaterelay.appleid.com' } });

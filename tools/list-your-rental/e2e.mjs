@@ -80,10 +80,15 @@ async function newLandlord(t) {
   await t.shot('01-start');
   await key('start').click();
   await page.getByText('Type the rental’s street address.').waitFor();
-  await page.fill('#f-address', '412 Maple Ave, Springfield');
+  await page.fill('#f-address', '412 Maple');
+  await page.locator('.b-match').first().waitFor(); // suggestions before any account
+  await t.shot('01b-suggestions');
+  await page.locator('.b-match').first().click();
+  assert.match(await page.inputValue('#f-address'), /^412 Maple Ave, /);
+  assert.equal(await page.locator('.b-match').first().isVisible(), false);
   await key('start').click();
   await at('account');
-  assert.equal(stub.db.log.some((x) => /places|properties|rentals/.test(x.path)), false, 'nothing about the rental is sent before the account');
+  assert.equal(stub.db.log.some((x) => /places\/(?!public)|properties|rentals/.test(x.path)), false, 'nothing about the rental is sent before the account');
   await page.waitForSelector('#f-fullName');
   await t.shot('02-account');
   await page.fill('#f-fullName', 'Ana Cole');
@@ -91,9 +96,8 @@ async function newLandlord(t) {
   await page.check('#f-terms');
   await key('start-create').click();
   await at('address');
-  await page.locator('.b-match').first().waitFor(); // looked up from what they typed
+  await page.locator('.lp-picked b').waitFor(); // picked on the first screen: not asked twice
   await t.shot('03-address');
-  await page.locator('.b-match').first().click();
   await key('add-rental').click();
   await at('prove');
   assert.equal(await page.evaluate(() => localStorage.getItem('nohm.list.start')), null, 'the typed address is taken up once');

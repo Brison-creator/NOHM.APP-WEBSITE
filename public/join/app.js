@@ -76,7 +76,7 @@ const COPY = {
   // card comes with the free week.
   landlord: {
     signupTitle: 'Create your free account',
-    signupSub: 'Free to add your rentals. No card needed to sign up.',
+    signupSub: 'Takes a minute.',
     signupNote: `Rent collection is optional: ${planPriceWords(window.NOHM_PRICING, new Date())}/mo, first 7 days free.`,
     signinSub: 'Sign in to pick up where you left off.',
     // Counted for the ad report, never who (ui/landlord-screens.js).

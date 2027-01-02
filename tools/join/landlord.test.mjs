@@ -183,7 +183,7 @@ test('one first screen, for every ad and for none: what NOHM is, the app, who ma
   assert.doesNotMatch(app + read('join/lib/landlord.js'), /AD_START_ADS|startVariant|questionScreen|entryStep/);
   const ui = read('join/ui/landlord-screens.js');
   const first = slice(ui, 'export function firstScreen(', '// "See the app first"');
-  const order = ["'Free landlord app'", 'ad().line', 'WHAT_IT_DOES', 'adScene(a) ||', "'See the app first'", 'whoMadeIt()', "'Free to sign up, no card.'", 'priceNote(a)'].map((x) => first.indexOf(x));
+  const order = ["'Free landlord app'", 'ad().line', 'WHAT_IT_DOES', 'adScene(a) ||', "'See the app first'", 'whoMadeIt()', 'priceNote(a)'].map((x) => first.indexOf(x));
   assert.ok(order.every((n, i) => n > 0 && (!i || n > order[i - 1])), `in order: ${order}`);
   assert.match(ui, /const priceNote = \(a\) => `Rent collection is optional: \$\{planPriceWords\(window\.NOHM_PRICING, a\.now\(\)\)\}\/mo, first 7 days free\.`;/);
   assert.match(ui, /WHAT_IT_DOES = 'NOHM handles rent, leases, applications, repairs and tenant messages from your phone\.';/);

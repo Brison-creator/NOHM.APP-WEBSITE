@@ -104,6 +104,7 @@ export function createStub({ port = 8795 } = {}) {
     ['POST', /^\/auth\/logout$/, () => ({ ok: true })],
     ['GET', /^\/auth\/me$/, (m, b, u) => ({ user: me(u) }), true],
     ['GET', /^\/places\/autocomplete$/, (m, b, u, q) => ({ predictions: PLACES.filter((p) => p.mainText.toLowerCase().startsWith(q.get('input').toLowerCase().slice(0, 6))).map((p) => ({ placeId: p.placeId, mainText: p.mainText, secondaryText: p.secondaryText, description: `${p.mainText}, ${p.secondaryText}` })) }), true],
+    ['GET', /^\/places\/public\/autocomplete$/, (m, b, u, q) => (db.set.noSuggest ? fail(404, 'Not Found') : { predictions: PLACES.filter((p) => p.mainText.toLowerCase().startsWith(q.get('input').toLowerCase().slice(0, 6))).map((p) => ({ placeId: p.placeId, mainText: p.mainText, secondaryText: p.secondaryText, description: `${p.mainText}, ${p.secondaryText}` })) })],
     ['GET', /^\/places\/details$/, (m, b, u, q) => { const p = PLACES.find((x) => x.placeId === q.get('placeId')); return { placeId: p.placeId, formattedAddress: `${p.mainText}, ${p.secondaryText}, USA`, latitude: 39.8, longitude: -89.6 }; }, true],
     ['GET', /^\/properties$/, (m, b, u) => { const properties = db.properties.filter((p) => p.ownerId === u.id && p.structureStatus !== 'PENDING_STRUCTURE').map(property).reverse(); return { properties, total: properties.length }; }, true],
     ['POST', /^\/properties\/check-type$/, (m, b, u) => {

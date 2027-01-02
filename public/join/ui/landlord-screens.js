@@ -182,7 +182,6 @@ export function firstScreen(a) {
       h('button.b-inline.lp-start-look', { type: 'button', dataset: { key: 'see-app' }, onClick: () => { try { history.pushState({ look: true }, ''); } catch { /* the page's own button still goes back */ } a.go('look'); } }, ['See the app first', icon('next', 'lp-tile-go')]),
       h('button.b-inline.lp-start-look.lp-start-later', { type: 'button', dataset: { key: 'not-ready' }, onClick: openLinkBox }, ['Not ready?', icon('next', 'lp-tile-go')]),
       whoMadeIt(),
-      h('p.lp-start-free', 'Free to sign up, no card.'),
       h('p.lp-start-note', priceNote(a)),
     ]),
     // The ad's own small print, under the ways to sign up; then the link by email for someone not ready.

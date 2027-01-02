@@ -19,23 +19,59 @@ const signedInAs = (a) => {
   return h('p.b-small', ['Signed in as ', h('b', u.email || prettyPhone(u.phone) || ''), ' · ', inline('Sign out', 'sign-out', () => a.signOut())]);
 };
 
-/** The first screen: one address box, one button. Nothing is sent. */
+const matchRow = (p, onClick) => h('button.b-match', { type: 'button', onClick }, [icon('pin'), h('span', [h('b', p.mainText || p.description), h('small', p.secondaryText || '')])]);
+
+/** The first screen: one address box, its suggestions, one button. */
 export function startScreen(a) {
-  const address = field({ label: 'Rental address', name: 'address', value: a.start.address, placeholder: '123 Main St, Springfield', autocomplete: 'street-address', maxlength: 200 });
+  const address = field({ label: 'Rental address', name: 'address', value: a.start.address, placeholder: '123 Main St, Springfield', autocomplete: 'off', maxlength: 200 });
+  const matches = h('div.b-matches.lp-matches.ly-matches', { id: 'ly-start-matches', hidden: true });
+  const said = h('p.ly-sr', { role: 'status' });
+  address.input.setAttribute('aria-controls', 'ly-start-matches');
+  address.input.spellcheck = false;
+  let place = a.start.place || null;
+  let timer = null;
+  let asked = 0;
+  const shut = () => { clearTimeout(timer); asked += 1; matches.hidden = true; said.textContent = ''; };
+  const pick = (p) => {
+    shut();
+    place = p;
+    address.input.value = p.description || p.mainText;
+    address.setError('');
+    a.setStart(address.value, place);
+    go.focus({ preventScroll: true });
+  };
+  async function look() {
+    const text = address.value.trim();
+    // A house number and the start of a street, as the server wants it.
+    if (!/^\d+[a-z]?[ ,]+.*[a-z]{2}/i.test(text)) { shut(); return; }
+    const mine = ++asked;
+    let found = [];
+    // No list is no trouble: the address is still picked after the account.
+    try { found = ((await a.api.places.suggest(text)) || {}).predictions || []; } catch { /* a plain box */ }
+    if (mine !== asked) return;
+    clear(matches);
+    for (const p of found.slice(0, 4)) matches.append(matchRow(p, () => pick(p)));
+    matches.hidden = !found.length;
+    said.textContent = found.length ? 'Addresses found. Pick yours from the list below.' : '';
+    // Over the phone's keyboard: the box goes to the top, the list under it.
+    if (found.length && window.innerWidth < 700 && address.input === document.activeElement) address.el.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  }
+  address.input.addEventListener('input', () => { place = null; address.setError(''); clearTimeout(timer); timer = setTimeout(look, 250); });
+  a.onLeave(shut);
   const go = button('List my rental', { key: 'start', submit: true });
   const submit = (e) => {
     e.preventDefault();
     const text = address.value.trim().replace(/\s+/g, ' ');
     if (text.length < 5) { address.setError('Type the rental’s street address.'); address.input.focus(); return; }
-    a.setStart(text);
+    a.setStart(text, place);
     a.show('account');
   };
   return h('section.b-screen.ly-start', [
     h('h1.b-h1', 'List your rental. Free.'),
     h('p.b-sub', 'Type the address. Add photos and the rent. Share one link anywhere.'),
-    h('form.b-form', { onSubmit: submit, noValidate: true }, [address.el, go]),
-    h('p.ly-price', ['Free to sign up, no card.', h('br'), priceLine(a)]),
-    h('p.ly-have', ['Have an account? ', inline('Sign in', 'have-account-start', () => { a.setStart(address.value.trim()); a.state.accountMode = 'signin'; a.show('account'); })]),
+    h('form.b-form', { onSubmit: submit, noValidate: true }, [address.el, matches, said, go]),
+    h('p.ly-price', priceLine(a)),
+    h('p.ly-have', ['Have an account? ', inline('Sign in', 'have-account-start', () => { a.setStart(address.value.trim(), place); a.state.accountMode = 'signin'; a.show('account'); })]),
   ]);
 }
 
@@ -44,9 +80,8 @@ export function signupScreen(a) {
   const back = () => { a.state.accountMode = null; a.show('start'); };
   return h('div', [backRow(back), accountScreen(a, {
     role: 'PROPERTY_MANAGER',
-    signupTitle: 'Create your free account',
-    signupSub: 'Free to sign up, no card.',
-    signupNote: priceLine(a),
+    signupTitle: 'Save your listing.',
+    signupSub: 'Takes a minute.',
     signinSub: 'Sign in to pick up where you left off.',
     quick: {
       past: false,
@@ -55,8 +90,6 @@ export function signupScreen(a) {
       intro: () => h('header.lp-start.ly-signup', [
         h('h1.b-h1', 'Save your listing.'),
         a.start.address ? h('p.ly-for', [icon('pin'), h('span', a.start.address)]) : null,
-        h('p.lp-start-free', 'Free to sign up, no card.'),
-        h('p.lp-start-note', priceLine(a)),
       ]),
       fine: () => null,
     },
@@ -108,7 +141,7 @@ export function pickScreen(a) {
 
 /** The address, from Google's list, so the rental is a real place on NOHM. */
 export function addressScreen(a) {
-  const s = a.state.adding || (a.state.adding = { place: null, unit: '' });
+  const s = a.state.adding || (a.state.adding = { place: a.start.place || null, unit: '' });
   const err = errLine();
   const note = h('p.b-small', { hidden: true });
   const q = h('input.b-search', {
@@ -156,7 +189,7 @@ export function addressScreen(a) {
       const found = (r && r.predictions) || [];
       clear(matches);
       for (const p of found) {
-        matches.append(h('button.b-match', { type: 'button', onClick: () => { s.place = p; draw(); } }, [icon('pin'), h('span', [h('b', p.mainText || p.description), h('small', p.secondaryText || '')])]));
+        matches.append(matchRow(p, () => { s.place = p; draw(); }));
       }
       matches.hidden = !found.length;
       note.hidden = false;

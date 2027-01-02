@@ -111,6 +111,8 @@ export function createApi(http, session, { signupRef } = {}) {
     // ── The home ────────────────────────────────────────────────
     places: {
       autocomplete: (input) => http.get(`/places/autocomplete?input=${encodeURIComponent(input)}`),
+      /** Before there is an account: suggestions only. */
+      suggest: (input) => http.get(`/places/public/autocomplete?input=${encodeURIComponent(input)}`, { auth: false }),
       details: (placeId) => http.get(`/places/details?placeId=${encodeURIComponent(placeId)}`),
     },
     properties: {

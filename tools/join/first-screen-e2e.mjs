@@ -111,7 +111,7 @@ try {
     const text = await page.textContent('main');
     assert.match(text, /^Free landlord app/, search);
     assert.match(text, line, search);
-    assert.match(text, /NOHM handles rent, leases, applications, repairs and tenant messages from your phone\..*See the app first.*Built in Arkansas by founder Brison McPhail, after years in home service\..*Free to sign up, no card\.Rent collection is optional: \$7\.99\/mo, first 7 days free\./s, search);
+    assert.match(text, /NOHM handles rent, leases, applications, repairs and tenant messages from your phone\..*See the app first.*Built in Arkansas by founder Brison McPhail, after years in home service\..*Rent collection is optional: \$7\.99\/mo, first 7 days free\./s, search);
     assert.doesNotMatch(text, /Step \d|How many rentals|Mobile number/, search);
     assert.equal(await page.locator(`.lp-start ${scene}`).count(), 1, `${search}: ${scene}`);
     assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('main input:not([tabindex="-1"])')].map((i) => i.id)), ['f-fullName', 'f-email', 'f-terms'], 'two fields and a tick');
@@ -126,7 +126,7 @@ try {
       await start(page);
       await page.waitForSelector(`${first}:visible`);
       await page.waitForSelector('[data-key=apple]:visible');
-      const at = await page.evaluate((q) => ['.lp-start-tag', '.lp-start h1', '.lp-start-what', '.lp-start-pic, .lp-chat', '.lp-start-look', '.lp-start-later', '.lp-who', '.lp-start-free', q].map((s) => { const b = document.querySelector(s).getBoundingClientRect(); return [Math.round(b.top), Math.round(b.bottom)]; }), first);
+      const at = await page.evaluate((q) => ['.lp-start-tag', '.lp-start h1', '.lp-start-what', '.lp-start-pic, .lp-chat', '.lp-start-look', '.lp-start-later', '.lp-who', q].map((s) => { const b = document.querySelector(s).getBoundingClientRect(); return [Math.round(b.top), Math.round(b.bottom)]; }), first);
       for (let i = 1; i < at.length; i += 1) assert.ok(i === 5 ? at[5][0] === at[4][0] : at[i][0] >= at[i - 1][1] - 1, `${w}x${h} ${search}: in order ${JSON.stringify(at)}`);
       assert.ok(at[at.length - 1][1] <= h, `${w}x${h} ${search}: the first button ends at ${at[at.length - 1][1]}`);
       await snap(page, `first-screen-${w}x${h}-${ua === FB_IPHONE || ua === FB_ANDROID ? 'facebook' : 'browser'}-${(/utm_content=([a-z0-9]+)/.exec(search) || [, 'plain'])[1]}`);

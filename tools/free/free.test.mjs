@@ -124,15 +124,16 @@ test('every picture exists, is lazy, has its size and real alt text', () => {
   for (const m of page.matchAll(/srcset="([^"]+)"/g)) assert.ok(existsSync(new URL(m[1].slice(1), PUBLIC)), `${m[1]} is missing`);
 });
 
-test('every button goes to the landlord sign-up, marked free-*, with the price right under it', () => {
-  const btns = [...page.matchAll(/<a class="btn[^"]*" href="([^"]+)">([^<]*)<\/a>\s*<p class="hero-note">([\s\S]*?)<\/p>/g)];
-  assert.equal(btns.length, (page.match(/class="btn/g) || []).length, 'every button has its price line');
+test('every button goes to the landlord sign-up, marked free-*, with the price under the first', () => {
+  const btns = [...page.matchAll(/<a class="btn[^"]*" href="([^"]+)">([^<]*)<\/a>(?:\s*<p class="hero-note">([\s\S]*?)<\/p>)?/g)];
+  assert.equal(btns.length, (page.match(/class="btn/g) || []).length, 'every button');
   assert.deepEqual(btns.map((b) => b[1]), ['/join/landlord/?from=free-hero', '/join/landlord/?from=free-mid', '/join/landlord/?from=free-mid2', '/join/landlord/?from=free-end']);
   for (const b of btns) {
     assert.match(b[1], /^\/join\/landlord\/\?from=free-[a-z0-9]+$/);
     assert.equal(b[2], 'Sign up free');
-    assert.equal(b[3].replace(/<[^>]+>/g, ''), PRICE_LINE);
   }
+  // Said once, under the first button (owner, 2027-01-02: repeated, it "seems begging").
+  assert.deepEqual(btns.map((b) => (b[3] || '').replace(/<[^>]+>/g, '')), [PRICE_LINE, '', '', '']);
   // Nothing else on the page leads to a sign-up or a download.
   assert.doesNotMatch(page, /href="\/get\/|store-badge|Download Now|Get NOHM/);
   // The ad's tags ride along to the sign-up.

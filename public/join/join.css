@@ -68,7 +68,6 @@
 .lp-start .lp-start-what { margin-top: 6px; font-size: 15px; line-height: 1.35; color: #393c41; text-wrap: balance; }
 .lp-start .lp-start-look { display: inline-flex; align-items: center; gap: 2px; min-height: 44px; font-size: 15px; }
 .lp-start .lp-start-look .lp-tile-go { width: 15px; height: 15px; stroke: currentColor; }
-.lp-start .lp-who + .lp-start-free { margin-top: 0; }
 .lp-start-social .b-or { margin-bottom: 4px; }
 .lp-start-terms { display: flex; align-items: flex-start; font-size: 14px; line-height: 1.4; color: #393c41; }
 .lp-start-terms input { flex: none; width: 22px; height: 22px; margin: 11px 10px 11px 0; accent-color: #356ca3; }
@@ -122,10 +121,8 @@
 .lp-cost-row.them .lp-cost-much { color: #b3261e; text-decoration: line-through; text-decoration-thickness: 1.5px; }
 .lp-cost-row.us { background: #2f6aa8; border-color: #2f6aa8; }
 .lp-cost-row.us .lp-cost-what, .lp-cost-row.us .lp-cost-much { color: #fff; }
-.lp-start .lp-chat + .lp-start-free { margin-top: 7px; }
 .lp-chat .lp-chat-eg { margin-top: 4px; text-align: center; font-size: 10.5px; line-height: 1.2; color: #6e6e73; }
 .lp-start p { margin: 0; }
-.lp-start .lp-start-free { margin-top: 10px; font: var(--weight-ui-strong) 16px/1.3 var(--font-text); color: #171a20; }
 .lp-start .lp-start-do { margin-top: 4px; font-size: 15px; line-height: 1.35; color: #393c41; text-wrap: balance; }
 .lp-start-fine { margin: 12px 0 0; text-align: center; }
 .lp-start-fine p { margin: 0; }
@@ -155,14 +152,12 @@
   .lp-chat-row { margin-top: 0; }
   .lp-chat .lp-chat-b { max-width: 100%; padding: 4px 9px; font-size: 12px; }
   .lp-chat .lp-chat-done { margin-top: 4px; padding: 3px 8px; font-size: 11.5px; }
-  .lp-start .lp-chat + .lp-start-free { margin-top: 5px; }
   .lp-cost-row { margin-top: 3px; padding: 4px 9px; border-radius: 9px; }
   .lp-cost-what { font-size: 12px; }
   .lp-cost-much { font-size: 14px; }
   .lp-start .b-h1 { font-size: 20px; line-height: 1.1; }
   .lp-start-pic { --w: 232px; height: calc(var(--w) * .303); margin-top: 8px; border-radius: 9px; }
   .lp-start-pic img { top: calc(var(--w) * -.5985); }
-  .lp-start .lp-start-free { margin-top: 7px; font-size: 15px; line-height: 1.2; }
   .lp-start .lp-start-note { margin-top: 1px; font-size: 11px; line-height: 1.25; }
   .lp-start + .b-form { gap: 6px; }
   .lp-start + .b-form .b-label { margin-bottom: 3px; }

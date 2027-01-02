@@ -239,7 +239,7 @@ async function walk(width, height, { prefix, keyboard = false, zoomName } = {}) 
   await page.goto(`http://localhost:${PORT}/join/landlord/?api=${encodeURIComponent(API)}&from=lp-hero`);
   await page.waitForSelector('[data-key=start-create]');
   await page.waitForSelector('.fake-google');
-  assert.match(await page.textContent('main'), /^Free landlord app.*Free to sign up, no card\.Rent collection is optional: \$7\.99\/mo, first 7 days free\./s);
+  assert.match(await page.textContent('main'), /^Free landlord app.*Rent collection is optional: \$7\.99\/mo, first 7 days free\./s);
   await shot(page, P('00-first-screen'));
   await shot(page, P('00-first-screen-full'), { full: true });
   await page.click('[data-key=see-app]');

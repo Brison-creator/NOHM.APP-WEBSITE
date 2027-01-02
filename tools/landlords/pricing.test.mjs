@@ -282,7 +282,7 @@ test('wherever a landlord page says "free" about signing up, the same page says 
   assert.match(join, /<meta name="description" content="Free to add your rentals[^"]*Rent collection is \$7\.99\/month, first 7 days free/);
   assert.match(join, /<script src="\/pricing\.js"><\/script>/, 'the account screen reads the price from pricing.js');
   const app = await read('join/app.js');
-  assert.match(app, /signupTitle: 'Create your free account',\s*signupSub: 'Free to add your rentals\. No card needed to sign up\.',\s*signupNote: `Rent collection is optional: \$\{planPriceWords\(window\.NOHM_PRICING, new Date\(\)\)\}\/mo, first 7 days free\.`,/);
+  assert.match(app, /signupTitle: 'Create your free account',\s*signupSub: 'Takes a minute\.',\s*signupNote: `Rent collection is optional: \$\{planPriceWords\(window\.NOHM_PRICING, new Date\(\)\)\}\/mo, first 7 days free\.`,/);
   for (const f of ['join/app.js', 'join/ui/landlord-screens.js', 'join/lib/landlord.js']) {
     assert.doesNotMatch((await read(f)).replace(/^\s*\/\/.*$/gm, ''), /free for good|forever|rent collection is free|free rent collection|no card (needed|required)\.'/i, f);
   }

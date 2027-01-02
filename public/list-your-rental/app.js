@@ -12,6 +12,7 @@ import { createSession } from '../nohm/session.js';
 import { createHttp, serverTrouble } from '../nohm/http.js';
 import { createApi, apiBaseFor } from '../nohm/api.js';
 import { createWebConfig } from '../nohm/web-config.js';
+import { createAppleSwitch, takeAppleReturn, finishApple } from '../nohm/apple.js';
 import { newToNohm, cameToSignIn } from '../nohm/social.js';
 import { h, clear } from '../nohm/dom.js';
 import { clearPending, accountStoppedScreen } from '../nohm/account.js';
@@ -50,10 +51,7 @@ const a = {
   session,
   listings: createListingApi(http),
   webConfig: createWebConfig(api),
-  // Apple sends people back only to the pages the server lists, and this
-  // one isn't on that list yet (backend auth/apple-web RETURN_PAGES). When
-  // it is: createAppleSwitch, takeAppleReturn and finishApple as /join.
-  appleOn: async () => false,
+  appleOn: createAppleSwitch(api),
   state: fresh(),
   start: readKept(store, START_KEY) || { address: '' },
   at: 'start',
@@ -84,8 +82,8 @@ const a = {
   },
 
   /** The address typed before the account (and while adding a rental), in this browser until it's a rental. */
-  setStart(address) {
-    this.start = { address };
+  setStart(address, place = null) {
+    this.start = place ? { address, place } : { address };
     keep(store, START_KEY, address ? this.start : null);
   },
 
@@ -320,12 +318,18 @@ window.addEventListener('popstate', () => {
 window.addEventListener('beforeunload', (e) => { if (a.uploading) e.preventDefault(); });
 
 keyboardAware();
-if (session.signedIn) {
-  root.append(h('p.b-loading', 'Loading…'));
-  a.restart({ hash: location.hash });
-} else {
+(async () => {
+  // Back from Apple (nohm/apple.js), out of the address before anything else.
+  const back = takeAppleReturn({ loc: location, hist: history, store: window.sessionStorage });
+  a.appleOn(); // asked early, so the button is there when the account screen is
+  if (back || session.signedIn) root.append(h('p.b-loading', 'Loading…'));
+  const signedIn = (back && (await finishApple(a, back))) || session.signedIn;
+  if (signedIn) { a.restart({ hash: location.hash }); return; }
+  clear(root);
   const signin = cameToSignIn(location.search);
   if (signin) a.state.accountMode = 'signin';
+  // A new person from Apple, or one who stopped there, goes on at the account.
+  if (back) { a.show('account'); return; }
   a.at = signin || (location.hash === '#account' && a.start.address) ? 'account' : 'start';
   render();
-}
+})();
