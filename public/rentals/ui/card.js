@@ -5,6 +5,7 @@
 
 import { h } from '../../nohm/dom.js';
 import { applyHref, availableLine, factsLine, placeLine, rentLine, shareTarget, streetLine, withFeesLine } from '../lib/listing.js';
+import { EXAMPLE_NAME, EXAMPLE_TAG } from '../lib/examples.js';
 import { listingHref } from '../lib/search.js';
 import { carousel, shareButton } from './parts.js';
 
@@ -34,6 +35,21 @@ export function rentalCard(l, { origin = location.origin } = {}) {
         apply ? h('a.r-btn', { href: apply, 'aria-label': `Apply for ${name}` }, 'Apply') : null,
         h(apply ? 'a.r-btn.sec' : 'a.r-btn', { href: `${page}#contact`, 'aria-label': `Message the landlord of ${name}` }, 'Message'),
       ]),
+    ]),
+  ]);
+}
+
+/** An example home's card: marked on its photo and in its name; nothing to apply for, message or share. */
+export function exampleCard(l) {
+  const page = listingHref(l.slug);
+  return h('article.r-card.r-card--example', { dataset: { example: l.slug } }, [
+    h('div.r-card-photos', [carousel(l.photos, EXAMPLE_NAME), h('span.r-example-tag', EXAMPLE_TAG)]),
+    h('div.r-card-body', [
+      h('p.r-rent', rentLine(l)),
+      h('p.r-facts', factsLine(l)),
+      h('h3.r-card-title', [h('a.r-card-link.r-addr', { href: page }, [h('span.r-street', EXAMPLE_NAME)])]),
+      h('p.r-avail', 'Not a real rental'),
+      h('div.r-card-actions.r-card-actions--one', [h('a.r-btn.sec', { href: page }, 'See the example')]),
     ]),
   ]);
 }

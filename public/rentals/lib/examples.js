@@ -1,9 +1,10 @@
 // Example homes: what a rental's page looks like on NOHM, at the links
-// they have had since 2026-11 (/rentals/?l=example-ranch). The search
-// doesn't show them: a ZIP with no rental says so.
+// they have had since 2026-11 (/rentals/?l=example-ranch). A ZIP with no
+// rental says so, then shows them under their own heading (owner,
+// 2027-01-02), until a real one is listed there.
 //
 // They are not rentals, and the page never lets one pass for a rental:
-//   - every page says "Example", in words;
+//   - every card and page says "Example", in words;
 //   - none has an address, a ZIP, a date it is available or a map point;
 //   - none can be applied for or messaged (no Apply, no Contact form, and
 //     the server is never asked about one);
@@ -21,8 +22,11 @@ export const EXAMPLE_NAME = 'Example home';
 export const EXAMPLE_NOTICE = 'This is an example home, not a real rental. It shows how a rental looks on NOHM.';
 export const EXAMPLE_NO_CONTACT = 'An example home has no landlord to message and can’t be applied for.';
 export const EXAMPLE_NO_ADDRESS = 'An example home has no address.';
+/** Over the examples in a ZIP with no rental. */
+export const EXAMPLES_TITLE = 'What a rental looks like on NOHM';
+export const EXAMPLES_NOTE = 'These are examples, not real rentals. You can’t apply for one.';
 /** Where a landlord goes from an example. */
-export const LIST_YOURS = { href: '/landlords/', text: 'List your rental on NOHM' };
+export const LIST_YOURS = { href: '/list-your-rental', text: 'List your rental on NOHM' };
 
 const photos = (name, origin) => [1, 2, 3].map((i) => `${origin}/img/rental-examples/${name}-${i}.jpg`);
 
@@ -79,4 +83,11 @@ export function isExample(x) {
 /** The example home at [slug], or null. */
 export function exampleFor(slug, origin) {
   return isExample(slug) ? examples(origin).find((e) => e.slug === slug) || null : null;
+}
+
+/** The examples for a ZIP: all of them, starting at a different one from ZIP to ZIP. */
+export function examplesIn(zip, origin) {
+  const all = examples(origin);
+  const at = (Number(String(zip || '').slice(0, 5)) || 0) % all.length;
+  return [...all.slice(at), ...all.slice(0, at)];
 }

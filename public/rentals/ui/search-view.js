@@ -12,7 +12,8 @@ import {
   validZip, ZIP_PROBLEM,
 } from '../lib/search.js';
 import { mapPoint, rentLine, factsLine, streetLine, placeLine } from '../lib/listing.js';
-import { rentalCard } from './card.js';
+import { exampleCard, rentalCard } from './card.js';
+import { EXAMPLES_NOTE, EXAMPLES_TITLE, examplesIn } from '../lib/examples.js';
 import { setHead } from './head.js';
 import { icon, ICONS } from './parts.js';
 
@@ -197,6 +198,15 @@ export function searchView(root, api, memory) {
       ]),
       h('p.r-empty-own', ['Own a rental here? ', h('a', { href: '/list-your-rental' }, 'List it free')]),
     ]));
+    // Nothing listed in this ZIP at all (not just nothing that fits the
+    // filters): what one looks like, never passed off as one.
+    if (page <= 1 && !narrowed(state)) {
+      results.append(h('section.r-examples', { 'aria-labelledby': 'r-examples-h' }, [
+        h('h2.r-h2', { id: 'r-examples-h' }, EXAMPLES_TITLE),
+        h('p.r-note', EXAMPLES_NOTE),
+        h('div.r-grid', examplesIn(state.zip, location.origin).map(exampleCard)),
+      ]));
+    }
   }
 
   async function drawMap(list) {

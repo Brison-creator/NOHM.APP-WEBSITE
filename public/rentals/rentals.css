@@ -110,6 +110,12 @@ a.r-addr:hover .r-street, a.r-addr:focus-visible .r-street { text-decoration: un
 .r-empty-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
 .r-empty-own { margin: 24px 0 0; font-size: 16px; color: #5c5e62; }
 .r-empty-own a { color: #356ca3; }
+.r-results:has(.r-examples) .r-empty { padding: 24px 0 0; }
+.r-examples { margin-top: 24px; padding-top: 24px; border-top: 1px solid #e6e7e9; }
+.r-examples .r-h2 { margin: 0; font-size: 22px; }
+.r-examples .r-note { margin-top: 6px; }
+.r-examples .r-grid { margin-top: 16px; }
+.r-card-actions--one { grid-template-columns: 1fr; }
 .r-pager { display: flex; align-items: center; justify-content: center; gap: 16px; margin-top: 32px; }
 .r-pager:empty { display: none; }
 .r-pageno { font-size: 14px; color: #6e6e73; }

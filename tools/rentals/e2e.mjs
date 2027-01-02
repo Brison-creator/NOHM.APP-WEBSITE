@@ -75,7 +75,7 @@ async function settle(p) {
   await p.waitForFunction(() => !document.querySelector('.r-loading'));
   await p.waitForLoadState('networkidle').catch(() => {});
 }
-const cards = (p) => p.locator('.r-grid .r-card');
+const cards = (p) => p.locator('.r-grid .r-card:not(.r-card--example)');
 /** What a page has asked for, the browser's cache included. (Not performance entries: the fixed clock stands in for performance.) */
 const mapCode = (p) => p.asked.filter((u) => /leaflet|ui\/map\.js/.test(u)).length;
 const searches = (p) => p.asked.filter((u) => u.includes('/listings/public?')).length;
@@ -155,7 +155,12 @@ try {
     await settle(p);
     assert.equal(await p.textContent('.r-empty-title'), 'No rentals in 72702 right now');
     assert.deepEqual(await p.locator('.r-empty button').allTextContents(), ['Change ZIP']);
-    assert.equal(await cards(p).count(), 0, 'no example homes in place of rentals');
+    assert.equal(await cards(p).count(), 0);
+    // Under it, examples: each says so, and none can be applied for or messaged.
+    assert.match(await p.textContent('.r-examples'), /These are examples, not real rentals\./);
+    assert.equal(await p.locator('.r-card--example').count(), 6);
+    assert.equal(await p.locator('.r-card--example .r-example-tag').count(), 6);
+    assert.deepEqual(new Set(await p.locator('.r-card--example .r-card-actions a').allTextContents()), new Set(['See the example']));
     assert.equal(await p.getAttribute('meta[name="robots"]', 'content'), 'noindex,follow');
     await noStray(p);
     await snap(p, 'rentals-search-empty-desktop');
@@ -168,6 +173,7 @@ try {
     await p.selectOption('select[name="maxRent"]', '750');
     await settle(p);
     assert.equal(await p.textContent('.r-empty-title'), 'No rentals in 72701 match your filters right now');
+    assert.equal(await p.locator('.r-examples').count(), 0, 'no examples when it’s the filters');
     await p.click('.r-empty button:has-text("Clear filters")');
     await settle(p);
     assert.equal(await cards(p).count(), 4);
@@ -177,7 +183,7 @@ try {
     assert.match(await p.textContent('.r-example-notice'), /This is an example home, not a real rental\./);
     assert.equal(await p.locator('form.r-contact, .r-eho, .r-share').count(), 0);
     assert.deepEqual(await p.locator('.r-ov-actions a').allTextContents(), ['List your rental on NOHM']);
-    assert.equal(await p.locator('.r-ov-actions a').getAttribute('href'), '/landlords/');
+    assert.equal(await p.locator('.r-ov-actions a').getAttribute('href'), '/list-your-rental');
     assert.match(await p.textContent('#contact'), /no landlord to message and can’t be applied for/);
     assert.match(await p.textContent('#location'), /An example home has no address\./);
     assert.equal(await p.getAttribute('meta[name="robots"]', 'content'), 'noindex,follow');

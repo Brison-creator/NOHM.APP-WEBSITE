@@ -421,7 +421,16 @@ test('example homes: said to be examples, with nothing a renter could act on', a
   assert.equal(exampleFor('example-ranch').beds, 3);
   assert.equal(exampleFor('example-nothing'), null);
   // The search never shows one: a ZIP with no rental says so.
-  for (const f of ['ui/search-view.js', 'ui/card.js']) assert.doesNotMatch(fs.readFileSync(path.join(ROOT, 'public/rentals', f), 'utf8'), /examples\.js/, f);
+const { examplesIn, EXAMPLES_NOTE } = await import('../../public/rentals/lib/examples.js');
+  assert.match(EXAMPLES_NOTE, /examples, not real rentals/);
+  for (const zip of ['72022', '90210', '10001', null]) assert.deepEqual(examplesIn(zip, 'https://nohm.app').map((e) => e.slug).sort(), all.map((e) => e.slug).sort(), `every example once in ${zip}`);
+  assert.notEqual(examplesIn('72022')[0].slug, examplesIn('72023')[0].slug);
+  // The search shows them only where the ZIP has nothing listed, and a card offers no Apply, Message or Share.
+  const sv = fs.readFileSync(path.join(ROOT, 'public/rentals/ui/search-view.js'), 'utf8');
+  assert.match(sv, /if \(page <= 1 && !narrowed\(state\)\) \{\s*results\.append\(h\('section\.r-examples'/);
+  const exCard = fs.readFileSync(path.join(ROOT, 'public/rentals/ui/card.js'), 'utf8').split('export function exampleCard')[1];
+  assert.match(exCard, /r-example-tag/);
+  assert.doesNotMatch(exCard, /applyHref|shareButton|'Apply'|'Message'|#contact/);
   // The server is never asked about one, and nothing is sent to one.
   const app = fs.readFileSync(path.join(ROOT, 'public/rentals/app.js'), 'utf8');
   assert.match(app, /listing: \(slug\) => \(isExample\(slug\)/);
