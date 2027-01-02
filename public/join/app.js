@@ -73,7 +73,7 @@ const COPY = {
   // Owner, 2026-12-22: free-led, with the rent-collection price in the same
   // view (signupNote, from /pricing.js). No card is asked to sign up or to
   // add rentals here (owner, 2027-01-02: "no card to add in the site"); the
-  // card comes with the free week, or with a second rental in the app.
+  // card comes with the free week.
   landlord: {
     signupTitle: 'Create your free account',
     signupSub: 'Free to add your rentals. No card needed to sign up.',
