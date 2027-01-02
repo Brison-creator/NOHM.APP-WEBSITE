@@ -1,19 +1,23 @@
-// The search page (/rentals): the ZIP box and Search, the filter row
-// (Price, Beds, Pets, Filters), List / Map, the results as cards, and
-// pages. Every choice lives in the address bar, so a search can be
-// shared; ?zip=72701 fills the box and searches. Elements only.
+// The search page. /rentals/ is one question: the ZIP. The results are at
+// /rentals/zip/<zip>: the heading, the ZIP box, the filter row (Price,
+// Beds, Pets, Filters), List / Map, the homes as cards, and pages. Every
+// choice is in the address, so a search can be shared; the older
+// ?zip=72701 links open it too. Back (and a listing's "Rentals" link)
+// opens the same homes at the same place (lib/memory.js). The map's code
+// loads when the map is shown. Elements only.
 
 import { h, clear } from '../../nohm/dom.js';
 import {
-  activeFilters, BED_STEPS, PETS, PRICE_STEPS, readSearch, searchPath, searchQueryString, SORTS, validZip, ZIP_PROBLEM, listingHref,
+  activeFilters, askedZip, BED_STEPS, countLine, emptyLine, listingHref, narrowed, PETS, placeOf, PRICE_STEPS, readSearch, searchHead, searchHref, searchPath, SORTS,
+  validZip, ZIP_PROBLEM,
 } from '../lib/search.js';
 import { mapPoint, rentLine, factsLine, streetLine, placeLine } from '../lib/listing.js';
-import { exampleIntro, examplesFor, LIST_YOURS, showExamples } from '../lib/examples.js';
 import { rentalCard } from './card.js';
-import { showMap } from './map.js';
+import { setHead } from './head.js';
 import { icon, ICONS } from './parts.js';
 
-const EMPTY = 'No rentals listed in this ZIP yet.';
+const NO_FILTERS = { minBeds: null, maxRent: null, pets: null, sort: null, page: 1 };
+const viewIn = (search) => (new URLSearchParams(search).get('view') === 'map' ? 'map' : 'list');
 
 /** A pill-shaped select: [label] is what "any" reads as. */
 function pill(name, label, options, value, onChange) {
@@ -24,13 +28,19 @@ function pill(name, label, options, value, onChange) {
   return h('label.r-pill', { class: value !== null && value !== undefined && value !== '' ? 'on' : '' }, [sel]);
 }
 
-export function searchView(root, api, { onChange = () => {} } = {}) {
-  let state = readSearch(location.search);
-  let view = new URLSearchParams(location.search).get('view') === 'map' ? 'map' : 'list';
+export function searchView(root, api, memory) {
+  let state = readSearch(location.search, location.pathname);
+  let view = viewIn(location.search);
   let last = null; // the last answer, for switching List / Map without asking again
   let seq = 0;
+  let key = null; // this history entry's name in memory
+  // The page puts the scroll back itself, once the homes are drawn.
+  history.scrollRestoration = 'manual';
 
-  const zip = h('input', { id: 'r-zip', name: 'zip', value: state.zip || '', inputMode: 'numeric', autocomplete: 'postal-code', maxLength: 5, placeholder: 'ZIP code', 'aria-describedby': 'r-zip-err' });
+  const title = h('h1.r-h1');
+  const status = h('p.r-status', { role: 'status', 'aria-live': 'polite' });
+  // Room for a pasted ZIP+4; the keypad opens with numbers.
+  const zip = h('input', { id: 'r-zip', name: 'zip', value: state.zip || '', inputMode: 'numeric', autocomplete: 'postal-code', maxLength: 12, placeholder: 'ZIP code', 'aria-describedby': 'r-zip-err' });
   const zipErr = h('p.r-err', { id: 'r-zip-err', role: 'alert' });
   const form = h('form.r-searchbar', { role: 'search', noValidate: true, onSubmit: (e) => { e.preventDefault(); submit(); } }, [
     h('label.r-zip', { htmlFor: 'r-zip' }, [h('span.r-sr', 'ZIP code'), icon(ICONS.pin, 18), zip]),
@@ -38,33 +48,58 @@ export function searchView(root, api, { onChange = () => {} } = {}) {
   ]);
   const filters = h('div.r-filters', { role: 'group', 'aria-label': 'Filters' });
   const more = h('div.r-more', { hidden: true, id: 'r-more' });
-  const status = h('p.r-status', { role: 'status', 'aria-live': 'polite' });
   const results = h('div.r-results');
   const pager = h('nav.r-pager', { 'aria-label': 'Pages' });
 
   clear(root).append(
-    h('section.r-hero', [h('h1.r-h1', 'Rentals'), h('p.r-lede', 'Homes for rent from landlords on NOHM. Apply in minutes.')]),
+    h('section.r-hero', [title, status]),
     h('div.r-searchwrap', [form, zipErr, filters, more]),
-    status,
     results,
     pager,
   );
 
-  function go(next, { push = true } = {}) {
+  const here = () => searchHref(state, view);
+  const keepPlace = () => memory.save(key, { href: here(), y: Math.round(window.scrollY) });
+
+  /** A new search: its own entry in the history, from the top. */
+  function go(next) {
+    keepPlace();
     state = { ...state, ...next };
-    const qs = searchQueryString(state) + (view === 'map' ? `${searchQueryString(state) ? '&' : '?'}view=map` : '');
-    history[push ? 'pushState' : 'replaceState'](null, '', `/rentals/${qs}`);
-    onChange();
-    drawFilters();
+    key = memory.key();
+    history.pushState({ rentals: key }, '', here());
+    memory.save(key, { href: here(), y: 0 });
+    drawFrame();
+    window.scrollTo(0, 0);
     run();
+  }
+
+  function zipProblem(on) {
+    zipErr.textContent = on ? ZIP_PROBLEM : '';
+    zip.toggleAttribute('aria-invalid', on);
   }
 
   function submit() {
     const z = validZip(zip.value);
-    zipErr.textContent = z ? '' : ZIP_PROBLEM;
-    zip.toggleAttribute('aria-invalid', !z);
+    zipProblem(!z);
     if (!z) return zip.focus();
+    zip.value = z;
+    zip.blur(); // the phone's keypad goes away
     go({ zip: z, page: 1 });
+  }
+
+  function changeZip() {
+    zip.focus();
+    zip.select();
+  }
+
+  /** Everything but the homes: the heading, the filters and the head. */
+  function drawFrame() {
+    root.classList.toggle('r-quiet', !state.zip);
+    title.textContent = state.zip ? `Rentals in ${state.zip}` : 'Find your next home.';
+    filters.hidden = !state.zip;
+    if (!state.zip) more.hidden = true;
+    setHead(searchHead(state, false, location.origin));
+    if (state.zip) drawFilters();
   }
 
   function drawFilters() {
@@ -81,26 +116,29 @@ export function searchView(root, api, { onChange = () => {} } = {}) {
     );
     clear(more).append(
       h('label.r-field', [h('span.r-label', 'Sort by'), h('select', { name: 'sort', onChange: (e) => go({ sort: e.target.value === 'newest' ? null : e.target.value, page: 1 }) }, Object.entries(SORTS).map(([v, t]) => h('option', { value: v, selected: (state.sort || 'newest') === v }, t)))]),
-      h('button.r-link', { type: 'button', disabled: !n, onClick: () => go({ minBeds: null, maxRent: null, pets: null, sort: null, page: 1 }) }, 'Clear filters'),
+      h('button.r-link', { type: 'button', disabled: !n, onClick: () => go(NO_FILTERS) }, 'Clear filters'),
     );
   }
 
+  /** List or Map: the same answer, shown the other way, in the same history entry. */
   function setView(v) {
+    if (v === view) return;
     view = v;
-    go({}, { push: false });
+    history.replaceState({ rentals: key }, '', here());
+    memory.save(key, { href: here() });
+    drawFilters();
+    if (last) draw();
   }
 
-  async function run() {
+  /** Asks the server and shows the answer, at [y] when they're coming back. */
+  async function run(y = 0) {
     const path = searchPath(state);
+    const mine = ++seq;
+    last = null;
     clear(results);
     clear(pager);
-    if (!path) {
-      ++seq;
-      last = null;
-      if (!drawExamples()) status.textContent = 'Enter a ZIP code to see rentals listed on NOHM.';
-      return;
-    }
-    const mine = ++seq;
+    status.textContent = '';
+    if (!path) return;
     status.textContent = 'Searching…';
     results.append(h('div.r-grid.r-loading', { 'aria-hidden': 'true' }, [0, 1, 2].map(() => h('div.r-card.r-skel'))));
     let res;
@@ -110,65 +148,58 @@ export function searchView(root, api, { onChange = () => {} } = {}) {
       if (mine !== seq) return;
       clear(results);
       status.textContent = '';
-      results.append(h('div.r-empty', [
-        h('p.r-empty-title', e && e.status === 429 ? 'Too many searches from here.' : 'Can’t reach NOHM right now.'),
+      results.append(h('div.r-empty', { role: 'alert' }, [
+        h('h2.r-empty-title', e && e.status === 429 ? 'Too many searches from here.' : 'Can’t reach NOHM right now.'),
         h('p.r-note', e && e.status === 429 ? 'Wait a minute, then try again.' : 'Check your connection and try again.'),
-        h('button.r-btn.r-retry', { type: 'button', onClick: run }, 'Try again'),
+        h('button.r-btn.r-retry', { type: 'button', onClick: () => run() }, 'Try again'),
       ]));
       return;
     }
     if (mine !== seq) return;
-    last = res;
-    draw();
+    show(res, y);
   }
 
-  /**
-   * Example homes in place of an empty page (lib/examples.js): said to be
-   * examples above the cards and on each one. False when the filters
-   * leave none.
-   */
-  function drawExamples() {
-    const list = examplesFor(state, location.origin);
-    if (!list.length) return false;
-    status.textContent = exampleIntro(state.zip);
-    results.append(
-      h('div.r-grid.r-examples', { 'aria-label': 'Example homes' }, list.map((l) => rentalCard(l))),
-      h('p.r-note.r-examples-note', [h('span', 'Own a rental? '), h('a', { href: LIST_YOURS.href }, LIST_YOURS.text), h('span', '.')]),
-    );
-    return true;
+  function show(res, y = 0) {
+    last = res;
+    memory.save(key, { href: here(), res });
+    draw();
+    if (y) window.scrollTo(0, y);
   }
 
   function draw() {
-    const res = last;
     clear(results);
     clear(pager);
-    const list = Array.isArray(res && res.listings) ? res.listings : [];
-    const page = Number(res && res.page) || 1;
-    const more = Boolean(res && res.hasMore);
-    if (!list.length && showExamples(res, state) && drawExamples()) return;
-    if (!list.length) {
-      status.textContent = '';
-      results.append(h('div.r-empty', [h('p.r-empty-title', page > 1 ? 'No more rentals here.' : EMPTY), h('p.r-note', 'Try another ZIP code, or fewer filters.')]));
-      if (page > 1) pager.append(h('button.r-btn.sec', { type: 'button', onClick: () => go({ page: 1 }) }, 'Back to the first page'));
-      return;
-    }
-    // The server says whether more follow, not how many (one read, no count).
-    const n = list.length;
-    status.textContent = page > 1
-      ? `Rentals in ${state.zip}, page ${page}`
-      : `${n}${more ? '+' : ''} ${n === 1 && !more ? 'rental' : 'rentals'} in ${state.zip}`;
+    const list = Array.isArray(last && last.listings) ? last.listings : [];
+    const page = Number(last && last.page) || 1;
+    const hasMore = Boolean(last && last.hasMore);
+    setHead(searchHead(state, list.length > 0, location.origin));
+    if (!list.length) return drawEmpty(page);
+    status.textContent = [placeOf(list), countLine(list.length, { hasMore, page, filtered: narrowed(state) })].filter(Boolean).join(' · ');
     if (view === 'map') drawMap(list);
     else results.append(h('div.r-grid', list.map((l) => rentalCard(l))));
-    if (page > 1 || more) {
+    if (page > 1 || hasMore) {
       pager.append(
-        h('button.r-btn.sec', { type: 'button', disabled: page <= 1, onClick: () => { go({ page: page - 1 }); window.scrollTo({ top: 0 }); } }, 'Previous'),
+        h('button.r-btn.sec', { type: 'button', disabled: page <= 1, onClick: () => go({ page: page - 1 }) }, 'Previous'),
         h('span.r-pageno', `Page ${page}`),
-        h('button.r-btn.sec', { type: 'button', disabled: !more, onClick: () => { go({ page: page + 1 }); window.scrollTo({ top: 0 }); } }, 'Next'),
+        h('button.r-btn.sec', { type: 'button', disabled: !hasMore, onClick: () => go({ page: page + 1 }) }, 'Next'),
       );
     }
   }
 
-  function drawMap(list) {
+  function drawEmpty(page) {
+    status.textContent = '';
+    results.append(h('div.r-empty', { role: 'status' }, [
+      h('h2.r-empty-title', emptyLine({ ...state, page })),
+      h('div.r-empty-actions', [
+        h('button.r-btn', { type: 'button', onClick: changeZip }, 'Change ZIP'),
+        page > 1 ? h('button.r-btn.sec', { type: 'button', onClick: () => go({ page: 1 }) }, 'Back to the first page') : null,
+        page <= 1 && narrowed(state) ? h('button.r-btn.sec', { type: 'button', onClick: () => go(NO_FILTERS) }, 'Clear filters') : null,
+      ]),
+      h('p.r-empty-own', ['Own a rental here? ', h('a', { href: '/list-your-rental' }, 'List it free')]),
+    ]));
+  }
+
+  async function drawMap(list) {
     const on = list.filter((l) => mapPoint(l));
     const host = h('div.r-mapbox');
     results.append(host);
@@ -176,6 +207,14 @@ export function searchView(root, api, { onChange = () => {} } = {}) {
     if (missing) {
       results.append(h('p.r-note', `${missing} of these ${missing === 1 ? 'has' : 'have'} no map location yet. Switch to List to see ${missing === 1 ? 'it' : 'them'}.`));
     }
+    let showMap;
+    try {
+      ({ showMap } = await import('./map.js'));
+    } catch {
+      host.replaceChildren(h('p.r-note', 'The map isn’t available right now.'));
+      return;
+    }
+    if (!host.isConnected) return;
     showMap(host, on.map((l) => ({
       at: mapPoint(l),
       label: rentLine(l),
@@ -188,17 +227,49 @@ export function searchView(root, api, { onChange = () => {} } = {}) {
     })));
   }
 
-  window.addEventListener('popstate', () => {
-    state = readSearch(location.search);
-    view = new URLSearchParams(location.search).get('view') === 'map' ? 'map' : 'list';
+  /** The page at the current address: as they left it when memory has it, else asked for. */
+  function arrive({ fresh = false } = {}) {
+    const was = memory.get(key, here());
+    memory.save(key, { href: here() });
     zip.value = state.zip || '';
-    onChange();
-    drawFilters();
-    run();
-  });
+    drawFrame();
+    const y = (was && was.y) || 0;
+    if (was && was.res && !fresh) show(was.res, y);
+    else run(y);
+    if (!y) window.scrollTo(0, 0);
+  }
 
-  onChange();
-  drawFilters();
-  run();
-  if (!state.zip) zip.focus({ preventScroll: true });
+  window.addEventListener('popstate', (e) => {
+    // Still at the old place: the page moves the scroll itself.
+    memory.save(key, { y: Math.round(window.scrollY) });
+    state = readSearch(location.search, location.pathname);
+    view = viewIn(location.search);
+    key = (e.state && e.state.rentals) || memory.key();
+    history.replaceState({ rentals: key }, '', here());
+    zipProblem(false);
+    arrive();
+  });
+  let timer = null;
+  window.addEventListener('scroll', () => {
+    clearTimeout(timer);
+    timer = setTimeout(keepPlace, 150);
+  }, { passive: true });
+  // pagehide: a tap on a home right after a scroll. hidden: a phone that drops the tab.
+  window.addEventListener('pagehide', keepPlace);
+  document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && keepPlace());
+
+  // First look: the history entry's own key (Back, or a reload), or the
+  // one a listing's "Rentals" link named.
+  const asked = askedZip(location.search, location.pathname);
+  const resumed = memory.takeResume();
+  key = (history.state && history.state.rentals) || (resumed && memory.get(resumed, here()) ? resumed : memory.key());
+  // ?zip= and a ZIP+4 in the path become the search's own address.
+  history.replaceState({ rentals: key }, '', here());
+  const nav = performance.getEntriesByType && performance.getEntriesByType('navigation')[0];
+  arrive({ fresh: Boolean(nav && nav.type === 'reload') });
+  if (!state.zip && asked) {
+    zip.value = asked.slice(0, 12);
+    zipProblem(true);
+  }
+  if (!state.zip && window.matchMedia('(pointer: fine)').matches) zip.focus({ preventScroll: true });
 }

@@ -1,5 +1,6 @@
-// /rentals: Rentals on nohm.app. The search (by ZIP) and each rental's
-// page (?l=<slug>), against the NOHM server in public/book/config.js
+// /rentals: Rentals on nohm.app. The search (by ZIP, its results at
+// /rentals/zip/<zip>: the host serves this same page there, so every
+// address in it is absolute) and each rental's page (?l=<slug>), against the NOHM server in public/book/config.js
 // (?api= only on localhost, like /book). Shown only while the server
 // says the search is on (GET /config/web → publicRentalsSearch); a
 // server that's off, older or unreachable gets "Rentals are coming soon."
@@ -8,6 +9,7 @@ import { h, clear } from '../nohm/dom.js';
 import { createHttp } from '../nohm/http.js';
 import { apiBaseFor } from '../nohm/api.js';
 import { normalizeWebConfig } from '../nohm/web-config.js';
+import { resultsMemory } from './lib/memory.js';
 import { rentalsOpen, route } from './lib/search.js';
 import { exampleFor, isExample } from './lib/examples.js';
 import { searchView } from './ui/search-view.js';
@@ -34,8 +36,12 @@ const apiBase = apiBaseFor(location.hostname, devSearch(), config.apiBase);
 const http = createHttp({ baseUrl: apiBase, session: { accessToken: null, refreshToken: null, clear() {} } });
 
 const api = {
+  /** The server's own address (the API's without /api/v1), where an application's page is. */
+  root: apiBase.replace(/\/api(\/v\d+)?\/?$/, ''),
   webConfig: () => http.get('/config/web', { auth: false }),
   search: (path) => http.get(path, { auth: false }),
+  /** What the amenity and utility keys say (an older server: 404). */
+  options: () => http.get('/listings/public/options', { auth: false }),
   // An example home (lib/examples.js) is this page's own: the server is
   // never asked about one, and nothing can be sent to one.
   listing: (slug) => (isExample(slug)
@@ -62,17 +68,10 @@ function comingSoon() {
 
 async function start() {
   if (!rentalsOpen(await raw)) return comingSoon();
+  const memory = resultsMemory(() => sessionStorage);
   const r = route(location.search);
-  if (r.view === 'listing') return listingView(root, api, r.slug, webConfig);
-  // Remember the search, so a listing's "Rentals" link goes back to it.
-  const remember = () => {
-    try {
-      sessionStorage.setItem('rentals:lastSearch', location.search);
-    } catch {
-      /* storage off */
-    }
-  };
-  return searchView(root, api, { onChange: remember });
+  if (r.view === 'listing') return listingView(root, api, r.slug, webConfig, memory);
+  return searchView(root, api, memory);
 }
 
 start();

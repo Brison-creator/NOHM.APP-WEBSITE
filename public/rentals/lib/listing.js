@@ -73,9 +73,8 @@ export function highlights(l, now = new Date()) {
 }
 
 /**
- * Amenities & Features, grouped. NOHM listings carry the home, the
- * lease and the pet policy (no amenity list yet), so those are the
- * groups; an empty group is left out.
+ * The home, the lease and the pet policy, grouped beside the landlord's
+ * amenities (amenityGroups); an empty group is left out.
  */
 export function featureGroups(l, now = new Date()) {
   const groups = [
@@ -97,23 +96,148 @@ export function featureGroups(l, now = new Date()) {
   return groups.map((g) => ({ ...g, items: g.items.filter(Boolean) })).filter((g) => g.items.length);
 }
 
+const words = (key) => {
+  const t = String(key).replace(/[_-]+/g, ' ').trim().toLowerCase();
+  return t.charAt(0).toUpperCase() + t.slice(1);
+};
+
+/**
+ * GET /listings/public/options as { amenities, utilities }, each a Map of
+ * key → { label, group }. The entries may be flat ({ key, label, group })
+ * or under their group ({ label, items: [...] }); null (an older server)
+ * gives empty maps, and a key then reads as its own words.
+ */
+export function readOptions(res) {
+  const read = (list, names) => {
+    const map = new Map();
+    const walk = (xs, group) => {
+      for (const x of Array.isArray(xs) ? xs : []) {
+        if (!x || typeof x !== 'object') continue;
+        const inner = [x.items, x.options, x.amenities, x.utilities].find(Array.isArray);
+        if (inner) walk(inner, x.label || x.title || x.name || x.group || group);
+        else if (typeof x.key === 'string') {
+          const g = x.group || group || null;
+          map.set(x.key, { label: String(x.label || words(x.key)), group: g ? names.get(g) || (/^[A-Z_]+$/.test(g) ? words(g) : String(g)) : null });
+        }
+      }
+    };
+    walk(list, null);
+    return map;
+  };
+  const r = res && typeof res === 'object' ? res : {};
+  const names = new Map((Array.isArray(r.groups) ? r.groups : []).filter((g) => g && g.key && g.label).map((g) => [g.key, String(g.label)]));
+  return { amenities: read(r.amenities, names), utilities: read(r.utilities || r.utilitiesIncluded, names) };
+}
+
+const keysOf = (v) => (Array.isArray(v) ? v.filter((k) => typeof k === 'string' && k) : []);
+
+/** Whether a listing's page needs the options' words at all. */
+export const needsOptions = (l) => keysOf(l.amenities).length + keysOf(l.utilitiesIncluded).length > 0;
+
+/** The amenities the landlord picked, under the server's groups: [{ title, items }]. */
+export function amenityGroups(l, options = readOptions(null)) {
+  const groups = new Map();
+  for (const k of new Set(keysOf(l.amenities))) {
+    const o = options.amenities.get(k) || { label: words(k), group: null };
+    const title = o.group || 'Amenities';
+    groups.set(title, [...(groups.get(title) || []), o.label]);
+  }
+  return [...groups].map(([title, items]) => ({ title, items }));
+}
+
+/** The utilities in the rent ("Water, Trash"), or null when the listing names none. */
+export function utilitiesLine(l, options = readOptions(null)) {
+  const list = [...new Set(keysOf(l.utilitiesIncluded))].map((k) => options.utilities.get(k)?.label || words(k));
+  return list.length ? list.join(', ') : null;
+}
+
 /** Said for anything a listing doesn't state. */
 export const CONTACT_FOR_DETAILS = 'Contact for details';
 
+const isCents = (n) => Number.isInteger(n) && n >= 0;
+
+/** The landlord's listed fees that can be read, or null when the listing says nothing about fees (or an older server). */
+function feesOf(l) {
+  if (!Array.isArray(l.fees)) return null;
+  return l.fees.filter((f) => f && typeof f.label === 'string' && f.label.trim() && isCents(f.cents) && (f.cadence === 'MONTHLY' || f.cadence === 'ONE_TIME'));
+}
+
+const feeNote = (f) => [f.required ? null : 'Optional', f.refundable ? 'Refundable' : f.cadence === 'ONE_TIME' ? 'Not refundable' : null].filter(Boolean).join('. ') || null;
+const feeRow = (f) => ({ label: f.label.trim(), value: dollars(f.cents), ...(feeNote(f) ? { note: feeNote(f) } : {}) });
+
+/** "$1,625/mo with required fees", when the month costs more than the rent; else null. */
+export function withFeesLine(l) {
+  return isCents(l.monthlyTotalCents) && l.monthlyTotalCents > l.rentCents ? `${dollars(l.monthlyTotalCents)}/mo with required fees` : null;
+}
+
 /**
- * Costs & Fees: [{ label, value, note? }]. Rent, the deposit (if the
- * listing has one), the application fee as the server quotes it (none
- * when the landlord asks no application), and "Contact for details"
- * for anything else. Never an estimate.
+ * Costs & Fees in three parts: [{ title, rows: [{ label, value, note?, total? }] }].
+ * Each month, to move in, and applying. The totals are the server's own
+ * (monthlyTotalCents, moveInTotalCents), shown only when it sends them;
+ * anything the listing doesn't state is "Contact for details", never an
+ * estimate.
  */
-export function costRows(l) {
-  const rows = [{ label: 'Monthly rent', value: dollars(l.rentCents) }];
-  rows.push({ label: 'Security deposit', value: l.depositCents != null ? dollars(l.depositCents) : CONTACT_FOR_DETAILS });
-  if (l.asksApplication === false) rows.push({ label: 'Application', value: 'No application', note: 'The landlord invites you to your lease on NOHM.' });
-  else if (typeof l.applicationFeeCents === 'number') rows.push({ label: 'Application fee', value: l.applicationFeeCents === 0 ? 'No fee' : dollars(l.applicationFeeCents), note: l.applicationFeeCents === 0 ? 'Applying is free.' : 'Paid when you apply on NOHM.' });
-  else rows.push({ label: 'Application fee', value: CONTACT_FOR_DETAILS });
-  rows.push({ label: 'Other fees', value: CONTACT_FOR_DETAILS });
-  return rows;
+export function costGroups(l, options) {
+  const fees = feesOf(l);
+  const pick = (cadence, required) => (fees || []).filter((f) => f.cadence === cadence && Boolean(f.required) === required);
+  const sum = (list) => list.reduce((n, f) => n + f.cents, 0);
+
+  const monthly = [{ label: 'Monthly rent', value: dollars(l.rentCents) }, ...pick('MONTHLY', true).map(feeRow)];
+  if (pick('MONTHLY', true).length && isCents(l.monthlyTotalCents)) monthly.push({ label: 'Total each month', value: dollars(l.monthlyTotalCents), total: true });
+  monthly.push(...pick('MONTHLY', false).map(feeRow));
+  monthly.push({ label: 'Utilities included', value: utilitiesLine(l, options) || CONTACT_FOR_DETAILS });
+
+  const once = pick('ONE_TIME', true);
+  const moveIn = [];
+  const deposit = isCents(l.depositCents) ? l.depositCents : null;
+  if (isCents(l.moveInTotalCents)) {
+    // The first month as the server counted it: the rent, or the rent
+    // with its required monthly fees.
+    const first = l.moveInTotalCents - (deposit || 0) - sum(once);
+    if (first === l.rentCents) moveIn.push({ label: 'First month’s rent', value: dollars(first) });
+    else if (first === l.monthlyTotalCents) moveIn.push({ label: 'First month', value: dollars(first), note: 'Rent and required monthly fees.' });
+  }
+  moveIn.push({ label: 'Security deposit', value: deposit !== null ? dollars(deposit) : CONTACT_FOR_DETAILS });
+  moveIn.push(...once.map(feeRow));
+  if (isCents(l.moveInTotalCents)) moveIn.push({ label: 'Total to move in', value: dollars(l.moveInTotalCents), total: true, ...(deposit === null ? { note: 'Not counting a deposit. Ask the landlord.' } : {}) });
+  moveIn.push(...pick('ONE_TIME', false).map(feeRow));
+  if (!fees) moveIn.push({ label: 'Other fees', value: CONTACT_FOR_DETAILS });
+  else if (!fees.length) moveIn.push({ label: 'Other fees', value: 'None listed' });
+
+  let apply;
+  if (l.asksApplication === false) apply = { label: 'Application', value: 'No application', note: 'The landlord invites you to your lease on NOHM.' };
+  else if (l.applicationFeeCents === 0 || l.applicationFree === true) apply = { label: 'Application fee', value: 'No fee', note: 'Applying is free.' };
+  else if (typeof l.applicationFeeCents === 'number') apply = { label: 'Application fee', value: dollars(l.applicationFeeCents), note: 'Paid when you apply on NOHM.' };
+  else apply = { label: 'Application fee', value: CONTACT_FOR_DETAILS };
+
+  return [{ title: 'Each month', rows: monthly }, { title: 'To move in', rows: moveIn }, { title: 'To apply', rows: [apply] }];
+}
+
+/**
+ * The landlord's published requirements, as the server words them:
+ * { method, sections: [{ title, lines }], footer }, or null (none yet, or
+ * a server that doesn't say).
+ */
+export function requirements(l) {
+  const c = l.criteria;
+  if (!c || typeof c !== 'object') return null;
+  const texts = (v) => (Array.isArray(v) ? v.filter((x) => typeof x === 'string' && x.trim()) : []);
+  const sections = (Array.isArray(c.sections) ? c.sections : [])
+    .map((s) => ({ title: String((s && s.title) || ''), lines: texts(s && s.lines) }))
+    .filter((s) => s.lines.length);
+  if (!sections.length) return null;
+  return { method: typeof c.methodLabel === 'string' ? c.methodLabel : null, sections, footer: texts(c.footer) };
+}
+
+/** The link to share: the server's short one (/r/CODE), else this site's page for it. */
+export function shareTarget(l, origin = 'https://nohm.app') {
+  return safeUrl(l.shareUrl) || `${origin}/rentals/?l=${encodeURIComponent(l.slug)}`;
+}
+
+/** Where Apply goes: the listing's share page (/r/CODE), at its form; an older server's has only its url. */
+export function applyHref(l) {
+  const u = safeUrl(l.shareUrl) || safeUrl(l.url);
+  return u ? `${u.split('#')[0]}#apply` : null;
 }
 
 /** The Contact form's message, written for them. */
@@ -182,18 +306,23 @@ export function contactBody(f, humanToken, trap) {
  *   { applicationTexted } they had one: the link went to their phone
  *   { sent }              the landlord has the message
  */
-export function contactOutcome(res, listingUrl) {
+export function contactOutcome(res, listingUrl, serverRoot) {
   if (res && typeof res.token === 'string' && /^[A-Za-z0-9_-]+$/.test(res.token)) {
-    return { kind: 'apply', title: 'Your application is ready.', text: 'Continue to it now. We also texted you the link.', href: applicationUrl(listingUrl, res.token) };
+    return { kind: 'apply', title: 'Your application is ready.', text: 'Continue to it now. We also texted you the link.', href: applicationUrl(listingUrl, res.token, serverRoot) };
   }
   if (res && res.applicationTexted) return { kind: 'texted', title: 'Check your texts.', text: 'You already started an application for this rental. We texted you the link.' };
   return { kind: 'sent', title: 'Message sent.', text: 'The landlord gets it through NOHM and will reply to you.' };
 }
 
-/** The application page on the server that serves the listing page (l/:slug → rental-application/:token). */
-export function applicationUrl(listingUrl, token) {
+/**
+ * The application page (rental-application/:token): on the server that
+ * serves the listing page (l/:slug). A short link's host (nohm.app/r/CODE)
+ * isn't the server, so then it's [serverRoot], the API's own address.
+ */
+export function applicationUrl(listingUrl, token, serverRoot) {
   const m = /^(https?:\/\/[^/]+(?:\/[^/]+)*?)\/l\/[^/]+$/.exec(String(listingUrl || ''));
-  return m ? `${m[1]}/rental-application/${encodeURIComponent(token)}` : null;
+  const root = m ? m[1] : safeUrl(serverRoot);
+  return root ? `${root.replace(/\/+$/, '')}/rental-application/${encodeURIComponent(token)}` : null;
 }
 
 /** Only links the server's listing could carry: https (http on localhost for tests). */

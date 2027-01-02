@@ -1,21 +1,24 @@
 // One rental's page on nohm.app (/rentals/?l=<slug>): photos, the price
-// and facts, a sticky tab bar (Overview, Highlights, Contact, About,
-// Costs & Fees, Amenities, Location), the Contact form (an inquiry to
+// and facts, Share and Copy link (the server's short link when it gives
+// one), a sticky tab bar (Overview, Highlights, Contact, About, Costs &
+// Fees, Amenities, Requirements when the landlord has published them,
+// Location: its map loads on a tap), the Contact form (an inquiry to
 // the landlord through NOHM, or a request for the application), and on
 // phones a bar pinned to the bottom with Request to Apply and Send
 // Message. Everything shown is the listing's own public data from the
 // server (GET /listings/public/:slug). Elements and textContent only.
 
-import { h, clear } from '../../nohm/dom.js';
+import { append, h, clear } from '../../nohm/dom.js';
 import { humanCheck } from '../../nohm/human.js';
 import { addFormTrap } from '../../nohm/form-traps.js';
 import {
-  APPLY_TEXT_NOTE, availableLine, CONTACT_FOR_DETAILS, contactBody, contactError, contactOutcome, contactProblems, costRows, defaultMessage, factsLine,
-  featureGroups, fullAddress, highlights, listingHead, mapPoint, placeLine, PRIVACY_NOTE, rentLine, safeUrl, streetLine,
+  amenityGroups, APPLY_TEXT_NOTE, applyHref, availableLine, CONTACT_FOR_DETAILS, contactBody, contactError, contactOutcome, contactProblems, costGroups,
+  defaultMessage, factsLine, featureGroups, fullAddress, highlights, listingHead, mapPoint, needsOptions, placeLine, PRIVACY_NOTE, readOptions, rentLine, requirements,
+  shareTarget, streetLine, withFeesLine,
 } from '../lib/listing.js';
 import { EXAMPLE_NAME, EXAMPLE_NO_ADDRESS, EXAMPLE_NO_CONTACT, EXAMPLE_NOTICE, EXAMPLE_TAG, isExample, LIST_YOURS } from '../lib/examples.js';
-import { showMap } from './map.js';
-import { carousel, icon, ICONS, shareButton } from './parts.js';
+import { setHead } from './head.js';
+import { carousel, copyButton, icon, ICONS, shareButton } from './parts.js';
 
 const TABS = [
   ['overview', 'Overview'],
@@ -24,44 +27,27 @@ const TABS = [
   ['about', 'About'],
   ['costs', 'Costs & Fees'],
   ['amenities', 'Amenities'],
+  ['requirements', 'Requirements'],
   ['location', 'Location'],
 ];
 
-/** "Back to rentals": the search they came from, when there is one. */
-function backHref() {
-  try {
-    const q = sessionStorage.getItem('rentals:lastSearch');
-    if (q && /^\?[\w=&%.-]*$/.test(q)) return `/rentals/${q}`;
-  } catch {
-    /* storage off */
-  }
-  return '/rentals/';
+/** The link back to the results they came from, at the same place (the plain search when there are none). */
+function backLink(memory, cls, children) {
+  const from = memory.last();
+  return h(`a.${cls}`, { href: from ? from.href : '/rentals/', onClick: () => from && memory.resume(from.key) }, children);
 }
 
-/** The head's canonical, share tags and robots for this rental (listingHead). */
-function setHead(head) {
-  const tag = (sel, make) => document.head.querySelector(sel) || document.head.appendChild(make());
-  const meta = (attr, name) => tag(`meta[${attr}="${name}"]`, () => {
-    const m = document.createElement('meta');
-    m.setAttribute(attr, name);
-    return m;
-  });
-  tag('link[rel="canonical"]', () => {
-    const c = document.createElement('link');
-    c.rel = 'canonical';
-    return c;
-  }).href = head.canonical;
-  meta('property', 'og:url').setAttribute('content', head.ogUrl);
-  meta('property', 'og:title').setAttribute('content', head.title);
-  meta('name', 'robots').setAttribute('content', head.robots);
-  document.title = head.title;
+/** The options' words, or none when the server has none or is slow: a key then reads as itself. */
+function optionsFor(l, api) {
+  if (!needsOptions(l)) return Promise.resolve(readOptions(null));
+  return Promise.race([api.options().catch(() => null), new Promise((ok) => setTimeout(ok, 2500))]).then(readOptions);
 }
 
 function section(id, title, children) {
   return h('section.r-sec', { id, 'aria-labelledby': `${id}-h` }, [h('h2.r-h2', { id: `${id}-h` }, title), ...children]);
 }
 
-export async function listingView(root, api, slug, webConfig) {
+export async function listingView(root, api, slug, webConfig, memory) {
   clear(root).append(h('p.r-status', { role: 'status' }, 'Loading…'));
   let l;
   try {
@@ -73,16 +59,17 @@ export async function listingView(root, api, slug, webConfig) {
       h('div.r-empty.r-gone', [
         h('h1.r-h1', e && e.status === 404 ? 'This rental is no longer listed.' : 'Can’t reach NOHM right now.'),
         h('p.r-note', e && e.status === 404 ? 'It may have just been rented.' : 'Check your connection and try again.'),
-        h('a.r-btn', { href: backHref() }, 'Find a rental'),
+        backLink(memory, 'r-btn', 'Find a rental'),
       ]),
     );
     return;
   }
+  const options = await optionsFor(l, api);
   const street = streetLine(l);
   const place = placeLine(l);
   const name = street || place;
-  const here = `${location.origin}/rentals/?l=${encodeURIComponent(l.slug)}`;
-  const applyUrl = safeUrl(l.url);
+  const link = shareTarget(l, location.origin);
+  const applyUrl = applyHref(l);
   // An example home (lib/examples.js): this page says so first, offers
   // nothing to apply for or message, and is never indexed.
   const example = isExample(l);
@@ -95,20 +82,25 @@ export async function listingView(root, api, slug, webConfig) {
   const overview = h('section.r-overview', { id: 'overview', 'aria-label': 'Overview' }, [
     h('div.r-ov-main', [
       h('p.r-rent.r-rent-big', rentLine(l)),
+      withFeesLine(l) ? h('p.r-avail', withFeesLine(l)) : null,
       factsLine(l) ? h('p.r-facts', factsLine(l)) : null,
       h('h1.r-addr-h', [street ? h('span.r-street', street) : null, h('span.r-place', place)]),
       availableLine(l) ? h('p.r-avail', availableLine(l)) : null,
     ]),
     h('div.r-ov-actions', example ? [listYours()] : [
-      shareButton(here, name),
-      applyUrl ? h('a.r-btn.sec', { href: applyUrl }, 'Request to Apply') : null,
-      h('a.r-btn', { href: '#contact' }, 'Send Message'),
+      shareButton(link, name),
+      copyButton(link),
+      applyUrl ? h('a.r-btn', { href: applyUrl }, 'Request to Apply') : null,
+      h(applyUrl ? 'a.r-btn.sec' : 'a.r-btn', { href: '#contact' }, 'Send Message'),
     ]),
   ]);
 
+  const asks = example ? null : requirements(l);
+  const shown = TABS.filter(([id]) => id !== 'requirements' || asks);
+
   // ── Tabs ──────────────────────────────────────────────────
   const tabs = h('nav.r-tabs', { 'aria-label': 'On this page' }, [
-    h('div.r-tabs-in', TABS.map(([id, label]) => h('a', { href: `#${id}`, dataset: { tab: id } }, label))),
+    h('div.r-tabs-in', shown.map(([id, label]) => h('a', { href: `#${id}`, dataset: { tab: id } }, label))),
   ]);
 
   // ── Highlights ────────────────────────────────────────────
@@ -139,56 +131,70 @@ export async function listingView(root, api, slug, webConfig) {
 
   // ── Costs & Fees ──────────────────────────────────────────
   const costsSec = section('costs', 'Costs & Fees', [
-    h('dl.r-costs', costRows(l).filter((r) => !example || r.value !== CONTACT_FOR_DETAILS).flatMap((r) => [h('dt', r.label), h('dd', [h('span', r.value), r.note ? h('small', r.note) : null])])),
+    h('div.r-costgroups', costGroups(l, options).map((g) => [g.title, g.rows.filter((r) => !example || r.value !== CONTACT_FOR_DETAILS)]).filter(([, rows]) => rows.length).map(([title, rows]) => h('div', [
+      h('h3.r-h3', title),
+      h('dl.r-costs', rows.flatMap((r) => [h('dt', { class: r.total ? 'total' : '' }, r.label), h('dd', { class: r.total ? 'total' : '' }, [h('span', r.value), r.note ? h('small', r.note) : null])])),
+    ]))),
   ]);
 
   // ── Amenities & Features ──────────────────────────────────
-  const groups = featureGroups(l);
+  const groups = [...amenityGroups(l, options), ...featureGroups(l)];
   const amenitiesSec = section('amenities', 'Amenities & Features', [
     groups.length
       ? h('div.r-groups', groups.map((g) => h('div.r-group', [h('h3.r-h3', g.title), h('ul', g.items.map((i) => h('li', i)))])))
       : h('p.r-note', 'Contact for details.'),
   ]);
 
+  // ── Requirements ──────────────────────────────────────────
+  // The landlord's own, in the server's words; read before applying, with no account.
+  const requirementsSec = asks ? section('requirements', 'What the landlord asks for', [
+    asks.method ? h('p.r-note', asks.method) : null,
+    h('div.r-groups', asks.sections.map((s) => h('div.r-group', [h('h3.r-h3', s.title), h('ul', s.lines.map((x) => h('li', x)))]))),
+    ...asks.footer.map((x) => h('p.r-fine', x)),
+  ]) : null;
+
   // ── Location ──────────────────────────────────────────────
   const point = mapPoint(l);
-  const mapHost = h('div.r-mapbox.r-mapbox-one');
+  const mapHost = h('div.r-mapbox.r-mapbox-one', { hidden: true });
+  const mapBtn = h('button.r-btn.sec.r-map-btn', { type: 'button', onClick: openMap }, [icon(ICONS.map, 18), h('span', 'Show map')]);
   const locationSec = section('location', 'Location', [
     example ? h('p.r-note', EXAMPLE_NO_ADDRESS) : h('p.r-loc', [icon(ICONS.pin, 18), h('span', fullAddress(l))]),
+    point ? mapBtn : null,
     point ? mapHost : null,
   ]);
+  async function openMap() {
+    mapBtn.remove();
+    mapHost.hidden = false;
+    try {
+      const { showMap } = await import('./map.js');
+      await showMap(mapHost, [{ at: point, label: name }], { zoom: 16 });
+    } catch {
+      mapHost.replaceChildren(h('p.r-note', 'The map isn’t available right now.'));
+    }
+  }
 
   // ── Phone bar ─────────────────────────────────────────────
   const dock = h('div.r-dock', example ? [listYours()] : [
-    applyUrl ? h('a.r-btn.sec', { href: applyUrl }, 'Request to Apply') : null,
-    h('a.r-btn', { href: '#contact' }, 'Send Message'),
+    applyUrl ? h('a.r-btn', { href: applyUrl }, 'Request to Apply') : null,
+    h(applyUrl ? 'a.r-btn.sec' : 'a.r-btn', { href: '#contact' }, 'Send Message'),
   ]);
 
-  clear(root).append(
-    h('a.r-back', { href: backHref() }, [icon(ICONS.back, 16), h('span', 'Rentals')]),
+  // dom.js append: the element's own writes a skipped (null) part as "null".
+  append(clear(root), [
+    backLink(memory, 'r-back', [icon(ICONS.back, 16), h('span', 'Rentals')]),
     example ? h('p.r-example-notice', { role: 'note' }, [h('b', EXAMPLE_TAG), h('span', EXAMPLE_NOTICE)]) : null,
     h('div.r-gallery', [carousel(l.photos, name, { eager: true }), example ? h('span.r-example-tag', EXAMPLE_TAG) : null]),
     overview,
     tabs,
-    h('div.r-sections', [highlightsSec, contactSec, aboutSec, costsSec, amenitiesSec, locationSec]),
+    h('div.r-sections', [highlightsSec, contactSec, aboutSec, costsSec, amenitiesSec, requirementsSec, locationSec]),
     example ? null : h('p.r-eho', 'Equal Housing Opportunity. This rental is offered without regard to race, color, religion, sex, disability, familial status, national origin, or any other status protected by law.'),
     dock,
-  );
+  ]);
   document.body.classList.add('r-has-dock');
-
-  if (point) {
-    // Drawn once the section is near, so a visitor who never scrolls loads no tiles.
-    const io = new IntersectionObserver((seen) => {
-      if (!seen.some((s) => s.isIntersecting)) return;
-      io.disconnect();
-      showMap(mapHost, [{ at: point, label: name }], { zoom: 16 });
-    }, { rootMargin: '400px' });
-    io.observe(mapHost);
-  }
 
   // The tab for the section in view.
   const links = [...tabs.querySelectorAll('a')];
-  const ids = TABS.map(([id]) => id);
+  const ids = shown.map(([id]) => id);
   const mark = () => {
     let current = ids[0];
     for (const id of ids) {
@@ -296,13 +302,13 @@ function contactForm(l, api, webConfig) {
     send.textContent = 'Sending…';
     try {
       const res = await api.inquire(l.slug, contactBody(values, human.token(), trap.fields()));
-      const out = contactOutcome(res, l.url);
+      const out = contactOutcome(res, l.url, api.root);
       form.hidden = true;
-      clear(done).append(
+      append(clear(done), [
         h('p.r-done-title', out.title),
         h('p.r-note', out.text),
         out.href ? h('a.r-btn', { href: out.href }, 'Continue your application') : null,
-      );
+      ]);
       done.hidden = false;
       done.focus?.();
     } catch (x) {

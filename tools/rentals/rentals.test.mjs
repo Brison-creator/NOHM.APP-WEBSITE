@@ -10,13 +10,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  validZip, readSearch, searchQueryString, searchPath, rentalsOpen, route, listingHref, activeFilters, PAGE_SIZE,
+  validZip, askedZip, readSearch, searchHref, searchHead, searchPath, rentalsOpen, route, listingHref, activeFilters, countLine, emptyLine, placeOf, PAGE_SIZE,
 } from '../../public/rentals/lib/search.js';
 import {
-  dollars, rentLine, factsLine, streetLine, placeLine, availableLine, highlights, featureGroups, costRows, defaultMessage,
+  dollars, rentLine, factsLine, streetLine, placeLine, availableLine, highlights, featureGroups, costGroups, defaultMessage,
   contactProblems, contactBody, contactOutcome, applicationUrl, safeUrl, mapPoint, APPLY_TEXT_NOTE, CONTACT_FOR_DETAILS,
-  contactError, listingHead,
+  contactError, listingHead, amenityGroups, utilitiesLine, readOptions, needsOptions, requirements, shareTarget, applyHref, withFeesLine,
 } from '../../public/rentals/lib/listing.js';
+import { resultsMemory, FRESH_MS } from '../../public/rentals/lib/memory.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 
@@ -44,23 +45,93 @@ const LISTING = {
   applicationFeeCents: 5000,
 };
 
-test('ZIP: exactly five digits', () => {
+test('ZIP: five digits, leading zeros kept; a ZIP+4 is its first five', () => {
   assert.equal(validZip('72701'), '72701');
   assert.equal(validZip(' 72701 '), '72701');
-  for (const bad of ['', null, undefined, '7270', '727011', '72701-1234', 'abcde', '7270a', '72 701']) assert.equal(validZip(bad), null, String(bad));
+  assert.equal(validZip('02108'), '02108');
+  for (const plus4 of ['02108-1234', ' 02108-1234 ', '021081234', '02108 1234', '02108\u20131234']) assert.equal(validZip(plus4), '02108', plus4);
+  for (const bad of ['', null, undefined, '7270', '727011', '2108', '72701-12', '72701-12345', 'abcde', '7270a', '72 701']) assert.equal(validZip(bad), null, String(bad));
 });
 
-test('the address bar: ?zip=72701 fills the search; junk is dropped, never sent', () => {
-  assert.deepEqual(readSearch('?zip=72701'), { zip: '72701', minBeds: null, maxRent: null, pets: null, sort: null, page: 1 });
-  assert.deepEqual(readSearch('?zip=72701&beds=2&maxRent=1500&pets=dogs&sort=rent&page=3'), { zip: '72701', minBeds: 2, maxRent: 1500, pets: 'dogs', sort: 'rent', page: 3 });
-  assert.deepEqual(readSearch('?zip=abc&beds=-1&maxRent=lots&pets=birds&sort=x&page=0'), { zip: null, minBeds: null, maxRent: null, pets: null, sort: null, page: 1 });
-  assert.equal(readSearch('?zip=72701&sort=newest').sort, null, 'newest is the default');
-  const s = readSearch('?zip=72701&beds=0&maxRent=1500&pets=cats&sort=rent_desc&page=2');
-  assert.equal(searchQueryString(s), '?zip=72701&beds=0&maxRent=1500&pets=cats&sort=rent_desc&page=2');
-  assert.deepEqual(readSearch(searchQueryString(s)), s, 'a shared link searches the same');
-  assert.equal(searchQueryString({ zip: null }), '');
+test('the address: /rentals/zip/<zip> with its filters, and the older ?zip= still read; junk is dropped, never sent', () => {
+  const plain = { zip: '02108', minBeds: null, maxRent: null, pets: null, sort: null, page: 1 };
+  assert.deepEqual(readSearch('', '/rentals/zip/02108'), plain);
+  assert.deepEqual(readSearch('', '/rentals/zip/02108/'), plain);
+  assert.deepEqual(readSearch('', '/rentals/zip/02108-1234'), plain);
+  assert.deepEqual(readSearch('?zip=02108', '/rentals/'), plain, 'an old link');
+  assert.deepEqual(readSearch('?zip=72701', '/rentals/zip/02108'), plain, 'the path wins');
+  const full = { zip: '72701', minBeds: 2, maxRent: 1500, pets: 'dogs', sort: 'rent', page: 3 };
+  assert.deepEqual(readSearch('?zip=72701&beds=2&maxRent=1500&pets=dogs&sort=rent&page=3', '/rentals/'), full);
+  assert.deepEqual(readSearch('?beds=2&maxRent=1500&pets=dogs&sort=rent&page=3', '/rentals/zip/72701'), full);
+  assert.deepEqual(readSearch('?zip=abc&beds=-1&maxRent=lots&pets=birds&sort=x&page=0'), { ...plain, zip: null });
+  assert.equal(readSearch('', '/rentals/zip/%E0%A4%A').zip, null, 'a broken address is no ZIP, not an error');
+  assert.equal(askedZip('', '/rentals/zip/7270'), '7270');
+  assert.equal(askedZip('?zip=7270', '/rentals/'), '7270');
+  assert.equal(askedZip('', '/rentals/'), '');
+  assert.equal(searchHref(full), '/rentals/zip/72701?beds=2&maxRent=1500&pets=dogs&sort=rent&page=3');
+  assert.equal(searchHref(plain), '/rentals/zip/02108');
+  assert.equal(searchHref(plain, 'map'), '/rentals/zip/02108?view=map');
+  assert.equal(searchHref({ ...full, zip: null }), '/rentals/');
+  const s = readSearch('?beds=0&maxRent=1500&pets=cats&sort=rent_desc&page=2', '/rentals/zip/02108');
+  const shared = new URL(searchHref(s), 'https://nohm.app');
+  assert.deepEqual(readSearch(shared.search, shared.pathname), s, 'a shared link searches the same');
   assert.equal(activeFilters(s), 4);
-  assert.equal(activeFilters(readSearch('?zip=72701')), 0);
+  assert.equal(activeFilters(plain), 0);
+});
+
+test('the heading: the place only when there is one, and a count no bigger than what is known', () => {
+  assert.equal(placeOf([{ city: 'Town', state: 'AR' }, { city: 'Town', state: 'AR' }]), 'Town, AR');
+  assert.equal(placeOf([{ city: 'Town', state: 'AR' }, { city: 'Other', state: 'AR' }]), null);
+  assert.equal(placeOf([]), null);
+  assert.equal(countLine(1), '1 rental');
+  assert.equal(countLine(4), '4 rentals');
+  assert.equal(countLine(24, { hasMore: true }), '24+ rentals');
+  assert.equal(countLine(3, { page: 2 }), 'Page 2');
+  assert.equal(countLine(1, { filtered: true }), '1 rental matches your filters');
+  assert.equal(countLine(3, { filtered: true }), '3 rentals match your filters');
+  const s = readSearch('', '/rentals/zip/72022');
+  assert.equal(emptyLine(s), 'No rentals in 72022 right now');
+  assert.equal(emptyLine({ ...s, sort: 'rent' }), 'No rentals in 72022 right now', 'a sort hides nothing');
+  assert.equal(emptyLine({ ...s, minBeds: 0 }), 'No rentals in 72022 match your filters right now');
+  assert.equal(emptyLine({ ...s, page: 2 }), 'No more rentals in 72022');
+});
+
+test('the search page’s head: the ZIP’s own address, indexed only when it lists something', () => {
+  const s = readSearch('', '/rentals/zip/02108');
+  assert.deepEqual(searchHead(s, true), { canonical: 'https://nohm.app/rentals/zip/02108', ogUrl: 'https://nohm.app/rentals/zip/02108', title: 'Rentals in 02108 | NOHM', robots: 'index,follow' });
+  assert.equal(searchHead(s, false).robots, 'noindex,follow');
+  assert.equal(searchHead({ ...s, pets: 'cats' }, true).robots, 'noindex,follow');
+  assert.equal(searchHead({ ...s, pets: 'cats' }, true).canonical, 'https://nohm.app/rentals/zip/02108');
+  assert.equal(searchHead(readSearch(''), false).canonical, 'https://nohm.app/rentals/');
+});
+
+test('memory: each results page keeps its homes and its place; an old answer is asked for again', () => {
+  const kept = new Map();
+  const storage = { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v) };
+  let now = 1000;
+  const m = resultsMemory(() => storage, () => now);
+  m.save('a', { href: '/rentals/zip/02108', y: 0 });
+  m.save('a', { href: '/rentals/zip/02108', res: { listings: [1] } });
+  m.save('a', { y: 900 });
+  assert.deepEqual(m.get('a', '/rentals/zip/02108').res, { listings: [1] });
+  assert.equal(m.get('a', '/rentals/zip/02108').y, 900);
+  assert.equal(m.get('a', '/rentals/zip/72701'), null, 'another address is another page');
+  assert.equal(m.get('b', '/rentals/zip/02108'), null);
+  assert.equal(m.last().key, 'a');
+  m.resume('a');
+  assert.equal(m.takeResume(), 'a');
+  assert.equal(m.takeResume(), null, 'once');
+  now += FRESH_MS;
+  assert.equal(m.get('a', '/rentals/zip/02108').res, null);
+  assert.equal(m.get('a', '/rentals/zip/02108').y, 900);
+  for (let i = 0; i < 20; i++) m.save(`k${i}`, { href: '/rentals/' });
+  assert.ok(JSON.parse(kept.get('rentals:results')).pages.length <= 10);
+  m.save('x', { href: 'https://evil.example/' });
+  assert.equal(m.last(), null, 'only this site’s own results');
+  const off = resultsMemory(() => { throw new Error('storage off'); });
+  off.save('a', { y: 1 });
+  assert.equal(off.get('a', '/'), null);
+  assert.equal(off.last(), null);
 });
 
 test('the server path: only the filters asked for, 24 a page at most', () => {
@@ -104,20 +175,98 @@ test('highlights, features and costs come only from the listing; never an estima
   assert.deepEqual(highlights({ rentCents: 1 }, now), []);
   assert.deepEqual(featureGroups(LISTING, now).map((g) => g.title), ['The home', 'Lease', 'Pets']);
   assert.deepEqual(featureGroups({}, now), []);
-  assert.deepEqual(costRows(LISTING), [
-    { label: 'Monthly rent', value: '$1,550' },
-    { label: 'Security deposit', value: '$1,550' },
-    { label: 'Application fee', value: '$50', note: 'Paid when you apply on NOHM.' },
-    { label: 'Other fees', value: CONTACT_FOR_DETAILS },
+});
+
+const rowsOf = (l, title) => costGroups(l).find((g) => g.title === title).rows;
+
+test('costs from a server without the newer fields: what it says, and "Contact for details"', () => {
+  assert.deepEqual(costGroups(LISTING), [
+    { title: 'Each month', rows: [{ label: 'Monthly rent', value: '$1,550' }, { label: 'Utilities included', value: CONTACT_FOR_DETAILS }] },
+    { title: 'To move in', rows: [{ label: 'Security deposit', value: '$1,550' }, { label: 'Other fees', value: CONTACT_FOR_DETAILS }] },
+    { title: 'To apply', rows: [{ label: 'Application fee', value: '$50', note: 'Paid when you apply on NOHM.' }] },
   ]);
-  const unknown = costRows({ rentCents: 100000, depositCents: null, applicationFeeCents: null });
-  assert.deepEqual(unknown.map((r) => r.value), ['$1,000', CONTACT_FOR_DETAILS, CONTACT_FOR_DETAILS, CONTACT_FOR_DETAILS]);
-  assert.equal(costRows({ ...LISTING, applicationFeeCents: 0 })[2].value, 'No fee');
-  assert.equal(costRows({ ...LISTING, applicationFeeCents: 0 })[2].note, 'Applying is free.');
-  // Background checks are not live: no row says a fee pays for one.
-  for (const l of [LISTING, { ...LISTING, applicationFeeCents: 0 }]) for (const r of costRows(l)) assert.doesNotMatch(`${r.label} ${r.value} ${r.note || ''}`, /background check/i);
-  assert.equal(costRows({ ...LISTING, asksApplication: false, applicationFeeCents: null })[2].value, 'No application');
-  for (const r of costRows(LISTING)) assert.doesNotMatch(r.value, /–|-\s*\$|estimate|about|~/i);
+  const unknown = costGroups({ rentCents: 100000, depositCents: null, applicationFeeCents: null }).flatMap((g) => g.rows);
+  assert.deepEqual(unknown.map((r) => r.value), ['$1,000', ...Array(4).fill(CONTACT_FOR_DETAILS)]);
+  const apply = (more) => rowsOf({ ...LISTING, ...more }, 'To apply')[0];
+  assert.deepEqual(apply({ applicationFeeCents: 0 }), { label: 'Application fee', value: 'No fee', note: 'Applying is free.' });
+  assert.equal(apply({ applicationFeeCents: null, applicationFree: true }).value, 'No fee');
+  assert.equal(apply({ asksApplication: false, applicationFeeCents: null }).value, 'No application');
+  assert.equal(withFeesLine(LISTING), null);
+  // Background checks are not live: no row says a fee pays for one. Never an estimate.
+  for (const l of [LISTING, { ...LISTING, applicationFeeCents: 0 }]) {
+    for (const r of costGroups(l).flatMap((g) => g.rows)) {
+      assert.doesNotMatch(`${r.label} ${r.value} ${r.note || ''}`, /background check/i);
+      assert.doesNotMatch(r.value, /–|-\s*\$|estimate|about|~/i);
+    }
+  }
+});
+
+const FEES = [
+  { label: 'Lawn care', cents: 4500, cadence: 'MONTHLY', refundable: false, required: true },
+  { label: 'Storage', cents: 3000, cadence: 'MONTHLY', refundable: false, required: false },
+  { label: 'Cleaning', cents: 15000, cadence: 'ONE_TIME', refundable: false, required: true },
+  { label: 'Pet deposit', cents: 25000, cadence: 'ONE_TIME', refundable: true, required: false },
+];
+const NEWER = {
+  ...LISTING, fees: FEES, amenities: ['GARAGE', 'CENTRAL_AIR', 'GARAGE'], utilitiesIncluded: ['WATER', 'TRASH'], applicationFeeCents: 0,
+  monthlyTotalCents: 159500, moveInTotalCents: 325000, shareCode: 'MPK4X7', shareUrl: 'https://nohm.app/r/MPK4X7',
+};
+
+test('costs with fees: required ones in the server’s totals, optional ones after them and marked', () => {
+  assert.deepEqual(rowsOf(NEWER, 'Each month'), [
+    { label: 'Monthly rent', value: '$1,550' },
+    { label: 'Lawn care', value: '$45' },
+    { label: 'Total each month', value: '$1,595', total: true },
+    { label: 'Storage', value: '$30', note: 'Optional' },
+    { label: 'Utilities included', value: 'Water, Trash' },
+  ]);
+  assert.deepEqual(rowsOf(NEWER, 'To move in'), [
+    { label: 'First month’s rent', value: '$1,550' },
+    { label: 'Security deposit', value: '$1,550' },
+    { label: 'Cleaning', value: '$150', note: 'Not refundable' },
+    { label: 'Total to move in', value: '$3,250', total: true },
+    { label: 'Pet deposit', value: '$250', note: 'Optional. Refundable' },
+  ]);
+  assert.equal(withFeesLine(NEWER), '$1,595/mo with required fees');
+  // The server may count the first month with its monthly fees: the lines still add up.
+  assert.deepEqual(rowsOf({ ...NEWER, moveInTotalCents: 329500 }, 'To move in')[0], { label: 'First month', value: '$1,595', note: 'Rent and required monthly fees.' });
+  // No deposit on file: the total says it leaves it out.
+  assert.match(rowsOf({ ...NEWER, depositCents: null, moveInTotalCents: 170000 }, 'To move in').find((r) => r.total).note, /Not counting a deposit/);
+  // None listed is not "contact"; fees that can't be read are left out.
+  assert.equal(rowsOf({ ...NEWER, fees: [] }, 'To move in').at(-1).value, 'None listed');
+  assert.doesNotThrow(() => costGroups({ ...NEWER, fees: [null, { label: 7 }, { label: 'x', cents: -1, cadence: 'MONTHLY' }, { label: 'y', cents: 1, cadence: 'YEARLY' }] }));
+});
+
+test('amenities and utilities: the server’s words and groups, or the key’s own', () => {
+  const flat = readOptions({ amenities: [{ key: 'GARAGE', label: 'Garage', group: 'PARKING' }, { key: 'CENTRAL_AIR', label: 'Central air', group: 'Inside' }], utilities: [{ key: 'WATER', label: 'Water and sewer' }] });
+  assert.deepEqual(amenityGroups(NEWER, flat), [{ title: 'Parking', items: ['Garage'] }, { title: 'Inside', items: ['Central air'] }]);
+  assert.equal(utilitiesLine(NEWER, flat), 'Water and sewer, Trash');
+  const nested = readOptions({ amenities: [{ group: 'Parking', items: [{ key: 'GARAGE', label: 'Garage' }] }] });
+  assert.deepEqual(amenityGroups(NEWER, nested), [{ title: 'Parking', items: ['Garage'] }, { title: 'Amenities', items: ['Central air'] }]);
+  for (const none of [null, undefined, 'x', {}, { amenities: null }]) assert.deepEqual(amenityGroups(NEWER, readOptions(none)), [{ title: 'Amenities', items: ['Garage', 'Central air'] }]);
+  assert.deepEqual(amenityGroups(LISTING), []);
+  assert.equal(utilitiesLine(LISTING), null);
+  assert.equal(needsOptions(LISTING), false);
+  assert.equal(needsOptions({ amenities: [], utilitiesIncluded: [] }), false);
+  assert.equal(needsOptions(NEWER), true);
+});
+
+test('requirements: the landlord’s, as the server words them, or nothing', () => {
+  const criteria = { methodLabel: 'Own requirements', sections: [{ title: 'Income', lines: ['2.5 times the rent', 7] }, { title: 'Empty', lines: [] }], footer: ['The landlord decides.'] };
+  assert.deepEqual(requirements({ criteria }), { method: 'Own requirements', sections: [{ title: 'Income', lines: ['2.5 times the rent'] }], footer: ['The landlord decides.'] });
+  for (const c of [undefined, null, 'x', {}, { sections: [] }]) assert.equal(requirements({ criteria: c }), null);
+});
+
+test('sharing: the server’s short link, else this site’s page; Apply opens the form', () => {
+  assert.equal(shareTarget(NEWER), 'https://nohm.app/r/MPK4X7');
+  assert.equal(shareTarget(LISTING), 'https://nohm.app/rentals/?l=412-maple-ave-a1b2c3');
+  assert.equal(shareTarget({ ...LISTING, shareUrl: 'javascript:alert(1)' }), 'https://nohm.app/rentals/?l=412-maple-ave-a1b2c3');
+  assert.equal(applyHref(LISTING), 'https://api.nohm.app/l/412-maple-ave-a1b2c3#apply');
+  assert.equal(applyHref({ url: 'javascript:alert(1)' }), null);
+  assert.equal(applyHref({ ...LISTING, shareUrl: 'https://nohm.app/r/BCDF23' }), 'https://nohm.app/r/BCDF23#apply');
+  // From a short link the application is still on the server, not on the link's host.
+  assert.equal(applicationUrl('https://nohm.app/r/MPK4X7', 't', 'https://api.nohm.io'), 'https://api.nohm.io/rental-application/t');
+  assert.equal(applicationUrl('https://nohm.app/r/MPK4X7', 't'), null);
 });
 
 test('contact: the default message, what is required, and only the fields the server takes', () => {
@@ -236,15 +385,13 @@ test('a card is built from elements and text: a listing’s words can’t become
   const title = all.find((n) => n.tagName === 'H2');
   assert.equal(title.childNodes[0].tagName, 'A');
   assert.equal(title.childNodes[0].href ?? title.childNodes[0].attributes.href, '/rentals/?l=412-maple-ave-a1b2c3');
-  // A good link gets both buttons: Apply (white) and Message (blue): one blue per card.
+  // A good link gets both buttons: Apply (blue) and Message (white): one blue per card (owner, 2027-01-02).
   const good = rentalCard(LISTING, { origin: 'https://nohm.app' }).all().filter((n) => n.tagName === 'A' && /\br-btn\b/.test(n.className));
-  assert.deepEqual(good.map((a) => [a.textContent, /\bsec\b/.test(a.className)]), [['Apply', true], ['Message', false]]);
+  assert.deepEqual(good.map((a) => [a.textContent, /\bsec\b/.test(a.className)]), [['Apply', false], ['Message', true]]);
 });
 
 test('example homes: said to be examples, with nothing a renter could act on', async () => {
-  const {
-    examples, examplesFor, exampleFor, isExample, showExamples, exampleIntro, EXAMPLE_PREFIX, EXAMPLE_NAME, EXAMPLE_NOTICE,
-  } = await import('../../public/rentals/lib/examples.js');
+  const { examples, exampleFor, isExample, EXAMPLE_PREFIX, EXAMPLE_NAME, EXAMPLE_NOTICE } = await import('../../public/rentals/lib/examples.js');
   const all = examples('https://nohm.app');
   assert.equal(all.length, 6);
   for (const e of all) {
@@ -264,39 +411,13 @@ test('example homes: said to be examples, with nothing a renter could act on', a
   }
   assert.ok(fs.existsSync(path.join(ROOT, 'public/img/rental-examples/CREDITS.txt')), 'where the photos are from');
   assert.match(EXAMPLE_NOTICE, /example home, not a real rental/);
-  assert.match(exampleIntro('72019'), /^No rentals listed in 72019 yet\. These are example homes/);
-  assert.match(exampleIntro(null), /These are example homes/);
-  // Only in place of an empty first page: one real rental and none shows.
-  assert.equal(showExamples({ listings: [], page: 1 }, { zip: '72019' }), true);
-  assert.equal(showExamples({ listings: [LISTING], page: 1 }, { zip: '72701' }), false);
-  assert.equal(showExamples({ listings: [], page: 2 }, { zip: '72701' }), false);
-  assert.equal(showExamples(null, { zip: null }), true, 'before any search');
-  // The search's own filters apply to them.
-  assert.deepEqual(examplesFor({ minBeds: 4 }).map((e) => e.beds), [4]);
-  assert.ok(examplesFor({ maxRent: 1000 }).every((e) => e.rentCents <= 100000));
-  assert.deepEqual(examplesFor({ maxRent: 500 }), []);
-  assert.ok(examplesFor({ pets: 'dogs' }).every((e) => ['DOGS', 'CATS_AND_DOGS'].includes(e.pets)));
-  const byRent = examplesFor({ sort: 'rent' }).map((e) => e.rentCents);
-  assert.deepEqual(byRent, [...byRent].sort((a, b) => a - b));
   assert.equal(isExample('example-ranch'), true);
   assert.equal(isExample('412-maple-ave-a1b2c3'), false);
   assert.equal(isExample(LISTING), false);
   assert.equal(exampleFor('example-ranch').beds, 3);
   assert.equal(exampleFor('example-nothing'), null);
-  // Its card: "Example" on it, one way on (its own page), nothing to apply for, message or share.
-  const dom = fakeDom();
-  globalThis.Node = dom.Node;
-  globalThis.document = dom.document;
-  const { rentalCard } = await import('../../public/rentals/ui/card.js');
-  const el = rentalCard(exampleFor('example-ranch', 'https://nohm.app'), { origin: 'https://nohm.app' });
-  assert.ok(el.textContent.includes('Example'));
-  assert.ok(el.textContent.includes('$1,495/mo'));
-  const kids = el.all();
-  assert.ok(kids.some((n) => /\br-example-tag\b/.test(n.className) && n.textContent === 'Example'));
-  assert.ok(!kids.some((n) => n.tagName === 'BUTTON' && /share/i.test(n.attributes?.['aria-label'] || '')));
-  const btns = kids.filter((n) => n.tagName === 'A' && /\br-btn\b/.test(n.className));
-  assert.deepEqual(btns.map((a) => a.textContent), ['See this example']);
-  assert.equal(btns[0].href ?? btns[0].attributes.href, '/rentals/?l=example-ranch');
+  // The search never shows one: a ZIP with no rental says so.
+  for (const f of ['ui/search-view.js', 'ui/card.js']) assert.doesNotMatch(fs.readFileSync(path.join(ROOT, 'public/rentals', f), 'utf8'), /examples\.js/, f);
   // The server is never asked about one, and nothing is sent to one.
   const app = fs.readFileSync(path.join(ROOT, 'public/rentals/app.js'), 'utf8');
   assert.match(app, /listing: \(slug\) => \(isExample\(slug\)/);
@@ -321,6 +442,17 @@ test('Leaflet is vendored whole, with its license', () => {
   for (const f of ['leaflet.js', 'leaflet.css', 'LICENSE']) assert.ok(fs.existsSync(path.join(v, f)), f);
   assert.match(fs.readFileSync(path.join(v, 'LICENSE'), 'utf8'), /BSD 2-Clause/);
   assert.match(fs.readFileSync(path.join(v, 'leaflet.js'), 'utf8'), /version="1\.9\.4"/);
+});
+
+test('the page works at a deeper path: every address in it is absolute, and the map’s code waits for a tap', () => {
+  const html = fs.readFileSync(path.join(ROOT, 'public/rentals/index.html'), 'utf8');
+  for (const [, url] of html.matchAll(/\b(?:src|href)="([^"]+)"/g)) assert.match(url, /^(\/|https:|tel:)/, url);
+  const dir = path.join(ROOT, 'public/rentals');
+  for (const f of fs.readdirSync(dir, { recursive: true }).filter((x) => x.endsWith('.js'))) {
+    const s = fs.readFileSync(path.join(dir, f), 'utf8');
+    assert.doesNotMatch(s, /^import [^;]*map\.js'/m, `${f}: map.js only by import()`);
+    assert.doesNotMatch(s, /(?:href|src): '(?![/#]|https:)[^']*'/, `${f}: a relative address`);
+  }
 });
 
 test('the page copy names no coverage area or town', () => {

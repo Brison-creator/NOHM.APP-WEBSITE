@@ -1,0 +1,105 @@
+/* /list-your-rental: on top of /book/book.css and /join/join.css. */
+.ly-start .b-h1 { font-size: clamp(34px, 9vw, 48px); }
+.ly-start { padding-top: 12px; }
+.ly-start .b-form { margin-top: 24px; }
+.ly-start .b-btn { min-height: 54px; font-size: 17px; }
+.ly-price { margin: 18px 0 0; font-size: 14px; line-height: 1.5; color: #393c41; }
+.ly-have { margin: 14px 0 0; font-size: 15px; color: #393c41; }
+.b-main .b-inline { min-height: 44px; }
+.ly-signup { margin-top: 0; }
+.ly-signup .b-h1 + .ly-for { margin: 8px 0 10px; }
+.ly-for { display: flex; align-items: center; gap: 8px; margin: 12px 0; font: var(--weight-ui) 16px/1.35 var(--font-text); color: #171a20; }
+.ly-signup .ly-for { justify-content: center; }
+.ly-for span { min-width: 0; overflow-wrap: anywhere; }
+.ly-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; margin: -12px 0 8px; }
+.ly-back { display: inline-flex; align-items: center; gap: 2px; margin-left: -6px; font-size: 15px; }
+.ly-chev { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.ly-saved { font-size: 13px; line-height: 1.3; color: #6e6e73; text-align: right; }
+.ly-where { margin: 0 0 4px; font: var(--weight-ui) 14px/1.35 var(--font-text); color: #6e6e73; overflow-wrap: anywhere; }
+.ly-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.ly-links { display: flex; gap: 20px; }
+
+.b-main .b-choice small { font-weight: var(--weight-body); }
+.ly-rentals { margin-top: 18px; }
+.ly-rentals .b-choice > span:first-child { flex: 1; min-width: 0; }
+.b-main .ly-rentals .ly-act { flex: none; }
+.b-main .ly-rentals .b-choice::before { content: none; }
+.ly-act { flex: none; font: var(--weight-ui) 15px/1.3 var(--font-text); color: #356ca3; }
+
+.ly-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.ly-chip { font-size: 15px; }
+.ly-groups { display: grid; gap: 22px; margin-top: 18px; }
+.ly-h2 { margin: 0 0 10px; font: var(--weight-ui-strong) 15px/1.3 var(--font-text); color: #171a20; }
+.ly-block .ly-groups { margin-top: 12px; }
+.ly-block > .b-btn { margin-top: 12px; }
+.ly-dollar { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); font: var(--weight-ui) 16px/1 var(--font-text); color: #6e6e73; pointer-events: none; }
+.b-field.ly-money input { padding-left: 28px; }
+.b-field input[type=date] { min-height: 51px; -webkit-appearance: none; appearance: none; }
+.ly-fee { margin: 12px 0 0; padding: 16px; border: 1px solid #e3e4e6; border-radius: 12px; display: grid; gap: 14px; min-width: 0; }
+.ly-ticks { display: flex; flex-wrap: wrap; align-items: center; gap: 0 18px; }
+.ly-ticks label, .ly-tick { display: flex; align-items: center; gap: 8px; min-height: 44px; font-size: 15px; line-height: 1.4; color: #171a20; cursor: pointer; }
+.ly-ticks input, .ly-tick input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: #356ca3; }
+.ly-ticks .b-inline { margin-left: auto; }
+
+.ly-photos-in { position: relative; margin-top: 18px; }
+.ly-photos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 14px; }
+.ly-photo { position: relative; margin: 0; }
+.ly-photo > img, .ly-nopic { display: flex; align-items: center; justify-content: center; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 8px; background: #f4f4f4; font-size: 14px; color: #6e6e73; }
+/* No photo to show: a simple home outline. */
+.ly-home { width: 34%; max-width: 72px; fill: none; stroke: #86868b; stroke-width: 1.2; stroke-linecap: round; stroke-linejoin: round; }
+.ly-photo figcaption { position: absolute; top: 8px; left: 8px; padding: 4px 8px; border-radius: 4px; background: #171a20; color: #fff; font: var(--weight-ui) 12px/1.3 var(--font-text); }
+.ly-photo.wait > img, .ly-photo.bad > img { opacity: .5; }
+.ly-photo.bad figcaption { background: #b3261e; }
+.ly-why { margin: 6px 0 0; font-size: 13px; line-height: 1.4; color: #b3261e; overflow-wrap: anywhere; }
+.ly-photo-do { display: flex; flex-wrap: wrap; justify-content: space-between; }
+.ly-photo-do button { min-height: 44px; padding: 0 4px; border: 0; background: none; font: var(--weight-ui) 14px/1 var(--font-text); color: #356ca3; cursor: pointer; }
+.ly-photo-do button:disabled { color: #a9aaad; cursor: default; }
+
+.ly-more { margin-top: 14px; border: 1px solid #e3e4e6; border-radius: 8px; padding: 0 14px; }
+.ly-more summary { padding: 14px 0; font: var(--weight-ui) 15px/1.35 var(--font-text); color: #356ca3; cursor: pointer; }
+.ly-more > :last-child:not(summary) { margin-bottom: 14px; }
+.ly-more h3 { margin: 12px 0 2px; font: var(--weight-ui-strong) 14px/1.35 var(--font-text); color: #171a20; }
+.ly-more p { margin: 0; font-size: 14px; line-height: 1.5; color: #393c41; }
+.ly-more .b-btn { margin-top: 12px; }
+.ly-rules { margin: 0; }
+.ly-rules dt { margin: 10px 0 2px; font: var(--weight-ui-strong) 14px/1.35 var(--font-text); color: #171a20; }
+.ly-rules dt:first-child { margin-top: 0; }
+.ly-rules dd { margin: 0 0 4px; font-size: 14px; line-height: 1.5; color: #393c41; }
+
+.ly-left { margin: 16px 0 0; padding: 14px 16px 6px; border-radius: 8px; background: #f4f4f4; font-size: 15px; color: #171a20; }
+.ly-left ul { margin: 4px 0 0; padding-left: 18px; }
+.ly-preview { margin: 18px 0 0; border: 1px solid #e3e4e6; border-radius: 12px; overflow: hidden; }
+.ly-strip { display: flex; gap: 4px; overflow-x: auto; scroll-snap-type: x mandatory; background: #f4f4f4; }
+.ly-strip > div { flex: 0 0 100%; scroll-snap-align: start; }
+.ly-strip > div:not(:only-child) { flex-basis: 90%; }
+.ly-strip img, .ly-strip .ly-nopic { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 0; display: flex; }
+.ly-pad { padding: 16px; }
+.ly-rent { margin: 0; font: var(--weight-hero) 28px/1.15 var(--font-display); letter-spacing: var(--tracking-title); color: #171a20; }
+.ly-rent small { font: var(--weight-body) 16px/1 var(--font-text); letter-spacing: 0; color: #393c41; }
+.ly-addr { margin: 6px 0 0; font-size: 16px; line-height: 1.45; color: #393c41; overflow-wrap: anywhere; }
+.ly-sec { margin-top: 12px; padding-top: 8px; border-top: 1px solid #eeeeef; font-size: 15px; line-height: 1.5; color: #393c41; }
+.ly-sec-head { display: flex; align-items: center; justify-content: space-between; min-height: 44px; }
+.ly-sec-head .ly-h2 { margin: 0; }
+.ly-sec p { margin: 0; overflow-wrap: anywhere; }
+.ly-sec .ly-more { margin-top: 0; }
+.ly-desc { white-space: pre-line; }
+.ly-costs { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 16px; margin: 0 0 10px; }
+.ly-costs dt { overflow-wrap: anywhere; }
+.ly-costs dd { margin: 0; text-align: right; color: #171a20; }
+.ly-totals { padding-top: 10px; border-top: 1px solid #eeeeef; font-weight: var(--weight-ui-strong); color: #171a20; }
+
+.ly-link { margin: 20px 0 10px; padding: 14px 16px; border-radius: 8px; background: #f4f4f4; font: var(--weight-ui) 17px/1.35 var(--font-text); color: #171a20; overflow-wrap: anywhere; text-align: center; }
+.ly-copied { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 12px 0 0; font: var(--weight-ui) 15px/1.4 var(--font-text); color: #171a20; }
+.ly-ok { width: 20px; height: 20px; fill: none; stroke: #356ca3; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.ly-share .manual-copy { margin-top: 14px; }
+.b-main .manual-copy textarea { min-height: 0; }
+.ly-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
+.b-main .ly-grid > .b-btn { margin: 0; min-height: 50px; padding: 0 8px; font-size: 15px; }
+.ly-grid .b-btn[hidden], .ly-qr[hidden] { display: none; }
+.ly-qr { display: flex; flex-direction: column; align-items: center; gap: 6px; margin-top: 16px; padding: 16px; border: 1px solid #e3e4e6; border-radius: 12px; }
+.ly-foot { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 22px; margin-top: 22px; padding-top: 10px; border-top: 1px solid #eeeeef; }
+.ly-actions { margin-top: 16px; }
+.b-main .ly-actions > .b-btn + .b-btn { margin-top: 10px; }
+.b-main .ly-pick-add { margin-top: 16px; }
+#list-toast { bottom: calc(104px + env(safe-area-inset-bottom)); } /* clear of the pinned button */
+@media (min-width: 700px) { .ly-photos { grid-template-columns: repeat(3, minmax(0, 1fr)); } }

@@ -1,28 +1,22 @@
-// Example homes on /rentals (owner, 2026-11-20: "I want it to be alive ...
-// make it look busy"). A search with no rental listed, and the page before
-// any search, shows these instead of an empty page, so a renter and a
-// landlord both see how a rental looks on NOHM.
+// Example homes: what a rental's page looks like on NOHM, at the links
+// they have had since 2026-11 (/rentals/?l=example-ranch). The search
+// doesn't show them: a ZIP with no rental says so.
 //
 // They are not rentals, and the page never lets one pass for a rental:
-//   - every card and every page says "Example", in words;
+//   - every page says "Example", in words;
 //   - none has an address, a ZIP, a date it is available or a map point;
 //   - none can be applied for or messaged (no Apply, no Contact form, and
 //     the server is never asked about one);
-//   - none is indexed, and a real rental in the ZIP replaces them all.
+//   - none is indexed.
 // The photos are stock (public/img/rental-examples/CREDITS.txt), not homes
 // on NOHM. Pure rules: no DOM, no network.
 
 /** Every example's slug starts with this; the server never makes one that does. */
 export const EXAMPLE_PREFIX = 'example-';
 
-/** Said on every example card and page. */
+/** Said on every example's photo. */
 export const EXAMPLE_TAG = 'Example';
 export const EXAMPLE_NAME = 'Example home';
-/** Over the cards when a ZIP has no rental listed. */
-export const exampleIntro = (zip) =>
-  zip
-    ? `No rentals listed in ${zip} yet. These are example homes, to show how a rental looks on NOHM.`
-    : 'Enter a ZIP code to see rentals listed on NOHM. These are example homes, to show how a rental looks here.';
 /** On an example's own page. */
 export const EXAMPLE_NOTICE = 'This is an example home, not a real rental. It shows how a rental looks on NOHM.';
 export const EXAMPLE_NO_CONTACT = 'An example home has no landlord to message and can’t be applied for.';
@@ -85,28 +79,4 @@ export function isExample(x) {
 /** The example home at [slug], or null. */
 export function exampleFor(slug, origin) {
   return isExample(slug) ? examples(origin).find((e) => e.slug === slug) || null : null;
-}
-
-const PETS_OK = { cats: ['CATS', 'CATS_AND_DOGS'], dogs: ['DOGS', 'CATS_AND_DOGS'] };
-
-/** The examples a search's own filters leave ({ minBeds, maxRent, pets, sort }). */
-export function examplesFor(search = {}, origin) {
-  let list = examples(origin);
-  if (search.minBeds !== null && search.minBeds !== undefined) list = list.filter((e) => e.beds >= search.minBeds);
-  if (search.maxRent) list = list.filter((e) => e.rentCents <= search.maxRent * 100);
-  if (search.pets && PETS_OK[search.pets]) list = list.filter((e) => PETS_OK[search.pets].includes(e.pets));
-  if (search.sort === 'rent') list = [...list].sort((a, b) => a.rentCents - b.rentCents);
-  if (search.sort === 'rent_desc') list = [...list].sort((a, b) => b.rentCents - a.rentCents);
-  return list;
-}
-
-/**
- * Whether examples stand in for a search's answer: only for its first
- * page, and only when the server listed no rental there (or there was
- * no ZIP to ask about). One real rental, and no example shows.
- */
-export function showExamples(res, search = {}) {
-  if (!search.zip) return true;
-  const listed = Array.isArray(res && res.listings) ? res.listings.length : 0;
-  return listed === 0 && (Number(res && res.page) || 1) === 1;
 }
