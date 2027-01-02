@@ -8,12 +8,11 @@ import { prettyPhone, toE164US } from '../../nohm/format.js';
 import { trustMarks } from '../../nohm/trust.js';
 import { CARD_UNAVAILABLE } from '../../nohm/web-config.js';
 import { mountCardForm } from '../../book/ui/card.js';
-import { planPriceWords, streetOf } from '../../join/lib/landlord.js';
+import { streetOf } from '../../join/lib/landlord.js';
 import { rentalState, sameStreet } from '../lib/facts.js';
 import { addRental, needsCard } from '../lib/rental.js';
 import { screen, backRow, icon, errLine, inline, friendly, actionButton } from './parts.js';
 
-const priceLine = (a) => `Rent collection is optional: ${planPriceWords(window.NOHM_PRICING, a.now())}/mo, first 7 days free.`;
 const signedInAs = (a) => {
   const u = a.state.user || {};
   return h('p.b-small', ['Signed in as ', h('b', u.email || prettyPhone(u.phone) || ''), ' · ', inline('Sign out', 'sign-out', () => a.signOut())]);
@@ -57,6 +56,11 @@ export function startScreen(a) {
     if (found.length && window.innerWidth < 700 && address.input === document.activeElement) address.el.scrollIntoView({ block: 'start', behavior: 'smooth' });
   }
   address.input.addEventListener('input', () => { place = null; address.setError(''); clearTimeout(timer); timer = setTimeout(look, 250); });
+  // Back in the box, or back on this screen, with a street and no place
+  // picked: the list is there again, not half an address on its own.
+  const again = () => { if (!place && matches.hidden) look(); };
+  address.input.addEventListener('focus', again);
+  if (address.value.trim()) again();
   a.onLeave(shut);
   const go = button('List my rental', { key: 'start', submit: true });
   const submit = (e) => {
@@ -70,7 +74,6 @@ export function startScreen(a) {
     h('h1.b-h1', 'List your rental. Free.'),
     h('p.b-sub', 'Type the address. Add photos and the rent. Share one link anywhere.'),
     h('form.b-form', { onSubmit: submit, noValidate: true }, [address.el, matches, said, go]),
-    h('p.ly-price', priceLine(a)),
     h('p.ly-have', ['Have an account? ', inline('Sign in', 'have-account-start', () => { a.setStart(address.value.trim(), place); a.state.accountMode = 'signin'; a.show('account'); })]),
   ]);
 }

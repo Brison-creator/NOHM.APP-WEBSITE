@@ -37,7 +37,7 @@ test('kept out of search, the sitemap and the menu', () => {
 test('the same top bar and footer as /go/landlords', () => {
   assert.ok(page.includes('<header class="bar"><a href="/">NOHM</a><span class="role">landlord</span></header>'));
   assert.ok(landlords.includes('<header class="bar"><a href="/">NOHM</a><span class="role">landlord</span></header>'));
-  for (const bit of ['<span>NOHM&trade; &copy; 2026</span>', 'Equal Housing Opportunity', '<a href="/privacy">Privacy</a>', '<a href="/terms">Terms</a>', '<a href="/support">Support</a>']) {
+  for (const bit of ['<span>NOHM&trade; &copy; 2027</span>', 'Equal Housing Opportunity', '<a href="/privacy">Privacy</a>', '<a href="/terms">Terms</a>', '<a href="/support">Support</a>']) {
     assert.ok(page.includes(bit), bit);
     assert.ok(landlords.includes(bit), bit);
   }
