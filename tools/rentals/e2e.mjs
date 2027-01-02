@@ -107,7 +107,7 @@ try {
     assert.equal(await first.locator('.r-street').textContent(), '412 Maple Ave');
     assert.equal(await first.locator('.r-place').textContent(), 'Fayetteville, AR 72701');
     assert.deepEqual(await first.locator('.r-card-actions a').allTextContents(), ['Apply', 'Message']);
-    assert.equal(await first.locator('.r-card-actions a').first().getAttribute('href'), `http://localhost:${ON}/l/412-maple-ave-a1b2c3#apply`);
+    assert.equal(await first.locator('.r-card-actions a').first().getAttribute('href'), `http://localhost:${ON}/r/MPK4X7#apply`);
     assert.equal(await first.locator('.r-btn:not(.sec)').count(), 1, 'one blue button per card');
     await noStray(p);
     await snap(p, 'rentals-search-desktop');
@@ -452,7 +452,7 @@ try {
     await p.waitForSelector('.r-overview');
     assert.ok(await p.locator('.r-dock').isVisible(), 'the bottom bar on phones');
     assert.deepEqual(await p.locator('.r-dock a').allTextContents(), ['Request to Apply', 'Send Message']);
-    assert.equal(await p.locator('.r-dock a').first().getAttribute('href'), `http://localhost:${ON}/l/412-maple-ave-a1b2c3#apply`);
+    assert.equal(await p.locator('.r-dock a').first().getAttribute('href'), `http://localhost:${ON}/r/MPK4X7#apply`);
     const wide = await p.evaluate(() => document.documentElement.scrollWidth);
     assert.ok(wide <= 390, `no sideways scroll (${wide})`);
     await snap(p, 'rentals-listing-phone');
