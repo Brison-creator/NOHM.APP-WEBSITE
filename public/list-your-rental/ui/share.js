@@ -99,5 +99,22 @@ function tools(a, l, link, { second = false } = {}) {
       flyer ? h('a.b-btn.sec', { href: flyer, target: '_blank', rel: 'noopener', dataset: { key: 'flyer' } }, 'Print flyer') : null,
     ]),
     err, qrBox,
+    h('div.ly-app', { dataset: { key: 'app' } }, [
+      h('p', 'When someone applies, we’ll email you. Read and answer applications in the NOHM app: sign in the same way.'),
+      h('div.store-cta', [h('ul.store-cta__badges', stores().map(badge))]),
+    ]),
   ]);
+}
+
+/** This phone's store, or both on a computer. */
+const stores = () => {
+  const ua = navigator.userAgent;
+  return /Android/i.test(ua) ? ['android'] : /iPhone|iPad|Mobi/i.test(ua) ? ['ios'] : ['ios', 'android'];
+};
+
+function badge(store) {
+  const ios = store === 'ios';
+  return h('li', [h(`a.store-badge.store-badge--${ios ? 'app-store' : 'google-play'}`, { href: `/get/?to=${store}&from=list-your-rental`, 'aria-label': ios ? 'Download NOHM on the App Store' : 'Get NOHM on Google Play' }, [
+    h('img', { src: ios ? '/img/badges/app-store.svg' : '/img/badges/google-play.png', width: ios ? 144 : 161, height: 48, alt: '' }),
+  ])]);
 }
