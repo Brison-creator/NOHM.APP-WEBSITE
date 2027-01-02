@@ -133,7 +133,7 @@ const LANDLORD = [
     stepsTitle: 'How it works.',
     steps: [
       ['Send the application.', 'Send it from the app.'],
-      ['They apply.', 'Your applicant fills it in on their phone and pays for the background and credit check. Applying is free.'],
+      ['They apply.', 'Your applicant fills it in on their phone and pays for the background and credit check. Filling it in is free.'],
       ['See the check.', 'The background and credit check shows up in the app.'],
       ['Approve or deny.', 'Read it in the app and decide.'],
     ],
@@ -163,7 +163,7 @@ const LANDLORD = [
     img: ['landlord', 1920, 1280, '22% 35%', 'A landlord with a clipboard shaking hands with her new tenants in the kitchen of a rental'],
     cards: [
       ['Listed in minutes.', 'Photos, rent and an Apply button. Fair Housing wording checks as you write.'],
-      ['Unlimited applications.', 'Send an application from the app to anyone who asks. Applying is free for your applicant.'],
+      ['Unlimited applications.', 'Send an application from the app to anyone who asks. Filling it in is free for your applicant.'],
       ['Down when it’s rented.', 'The listing comes down when a lease is signed.'],
       ['Ready for next time.', 'After move-out, the next listing is drafted for you.'],
     ],

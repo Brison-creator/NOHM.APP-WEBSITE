@@ -80,12 +80,12 @@ test('"How is this free?" comes right after the top, word for word', () => {
   assert.deepEqual(lines, [
     'NOHM gets paid when you choose rent collection: $7.99/month. Unlimited rentals. First 7 days free.',
     'Rent paid by bank has a $7 fee a payment. NOHM keeps about $2 of it.',
-    'Applying is free for you and for your applicant. Your applicant pays for the background and credit check.',
+    'Applications are free for you, and free for your applicant to fill in. Your applicant pays for the background and credit check.',
     'You pay only for repairs you book, and you see the price first.',
     'Everything in the list above works without rent collection. No ads. No spam.',
   ]);
   // Each is a fact /go/landlords already states in "What's the catch?".
-  for (const fact of ['NOHM keeps about $2', 'Applying is free for you and for your applicant. Your applicant pays for the background and credit check.', 'you see the price first', 'None. No spam.']) {
+  for (const fact of ['NOHM keeps about $2', 'Applications are free for you, and free for your applicant to fill in. Your applicant pays for the background and credit check.', 'you see the price first', 'None. No spam.']) {
     assert.ok(landlords.replace(/<[^>]+>/g, '').includes(fact), fact);
   }
 });
@@ -149,7 +149,7 @@ test('"What costs money" repeats the facts on /go/landlords, no price of its own
   for (const fact of [
     'Tenants pay by bank, straight to your account. NOHM takes no part of the rent. Each bank payment has a <span data-price="ACH_RENT_FEE">$7</span> fee: the tenant pays it, or you can. About $5 of it is the bank processor&rsquo;s cost, and NOHM keeps about $2.',
     'If a tenant&rsquo;s bank payment is returned, the bank&rsquo;s return fee (about $4) is taken from your next payout.',
-    'Applying is free for you and for your applicant. Your applicant pays for the background and credit check.',
+    'Applications are free for you, and free for your applicant to fill in. Your applicant pays for the background and credit check.',
     'You pay only for repairs and walkthroughs you book, and you see the price first.',
     'Optional, <span data-price="RENTAL_AUTOPILOT_PER_RENTAL_MONTHLY">$19.99</span> a month per rental. It answers your tenants and handles repairs up to a limit you set.',
     'You don&rsquo;t need one to sign up or to add your rentals. You add it when you invite a contractor to a job. It&rsquo;s charged for repairs you approve, work you book, and NOHM Autopilot if you turn it on. If you start your plan on the web, it is also charged for the plan after your 7 free days.',
@@ -199,7 +199,7 @@ test('nothing the app doesn’t do, and nothing CLAUDE.md forbids', () => {
   // plan terms put on Free (applying). Never of the notices, the lease
   // reader or the laws, which the plan terms don't list.
   const frees = [...words.matchAll(/[^.?!]*\bfree\b[^.?!]*[.?!]/gi)].map((m) => m[0].trim());
-  const OK = [/^Free landlord app Sign up free and get all of this\.$/, /Sign up free/, /^First 7 days free\.$/, /Applying is free for you and for your applicant\.$/, /^How is this free\?$/, /^The first 7 days are free, and you can cancel any time\.$/, /after your 7 free days\.$/];
+  const OK = [/^Free landlord app Sign up free and get all of this\.$/, /Sign up free/, /^First 7 days free\.$/, /Applications are free for you, and free for your applicant to fill in\.$/, /^How is this free\?$/, /^The first 7 days are free, and you can cancel any time\.$/, /after your 7 free days\.$/];
   for (const s of frees) assert.ok(OK.some((re) => re.test(s)), `"free" in: ${s}`);
 });
 

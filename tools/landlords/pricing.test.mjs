@@ -167,10 +167,10 @@ test('/landlords, /for/landlords and /go/landlords say what the plan is, how it 
   assert.match(role, /when they pay rent by bank \(or you can cover it for them\)/i);
   assert.match(role, /About \$5 of it is the bank processor&rsquo;s cost\. NOHM keeps about \$2\./);
   assert.match(ad, /About \$5 of it is the bank processor&rsquo;s cost, and NOHM keeps about \$2\./);
-  assert.match(landlords, /<h3>Applications<\/h3>\s*<div class="price"><b>\$0<\/b><\/div>\s*<p>Applying is free for your applicant\. Your applicant pays for the background and credit check\.<\/p>/);
+  assert.match(landlords, /<h3>Applications<\/h3>\s*<div class="price"><b>\$0<\/b><\/div>\s*<p>Filling it in is free for your applicant\. Your applicant pays for the background and credit check\.<\/p>/);
   assert.match(role, /<p class="name">Applications<\/p>\s*<p class="price">\$0<\/p>\s*<p class="per">for you and for your applicant<\/p>\s*<p>Your applicant pays for the background and credit check\.<\/p>/);
-  assert.match(ad, /<dt>Applications<\/dt><dd>Applying is free for you and for your applicant\. Your applicant pays for the background and credit check\.<\/dd>/);
-  assert.match(adOld, /<dt>Applications<\/dt><dd>Applying is free for you and for your applicant\. Your applicant pays for the background and credit check\.<\/dd>/);
+  assert.match(ad, /<dt>Applications<\/dt><dd>Applications are free for you, and free for your applicant to fill in\. Your applicant pays for the background and credit check\.<\/dd>/);
+  assert.match(adOld, /<dt>Applications<\/dt><dd>Applications are free for you, and free for your applicant to fill in\. Your applicant pays for the background and credit check\.<\/dd>/);
   // A returned bank payment, in the words of the app's own plan terms.
   for (const [name, page] of [['/landlords', landlords], ['/go/landlords', ad]]) {
     assert.match(page, /If a tenant&rsquo;s bank payment is returned, the bank&rsquo;s return fee \(about \$4\) is taken from your next payout\./, name);
@@ -190,7 +190,7 @@ test('"What does it cost?": the plan, the free week, cancel any time, and the un
     assert.match(faq, new RegExp(`${P} a month per landlord account, ${LOCK} \\(the founding price\\), then ${R} a month, for as many rentals as you add\\. Your first 7 days are free, and you can cancel any time\\.`), name);
     assert.match(faq, new RegExp(`<li>The plan: ${P} a month, ${LOCK} \\(then ${R}\\), however many rentals\\.`), name);
     assert.match(faq, /<li>Your tenant&rsquo;s bank payment: <span data-(rental|price)="(achFee|ACH_RENT_FEE)">\$7<\/span> each time, paid by the tenant or covered by you\./, name);
-    assert.match(faq, /<li>Applications: free\. Background and credit checks: paid by the applicant\.<\/li>/, name);
+    assert.match(faq, /<li>Applications: free to fill in\. Background and credit checks: paid by the applicant\.<\/li>/, name);
     assert.match(faq, /<li>NOHM Walkthrough: <span data-rental="walkthrough">\$79<\/span>, only if you order one\./, name);
     assert.match(faq, /<li>NOHM Autopilot: <span data-(rental|price)="(autopilot|RENTAL_AUTOPILOT_PER_RENTAL_MONTHLY)">\$19\.99<\/span> a month per rental, optional\./, name);
   }
@@ -385,7 +385,7 @@ test('landlord page shows customer prices and comparison sources', () => {
   // sent from the app, filled in on the applicant's phone, the check seen in
   // the app, the renter picked, the lease signed.
   assert.match(landlords, /<h3>Your next tenant applies from her phone\.<\/h3>\s*<p>You send the application with one tap\. She fills it in, in English or Spanish\. You see her background and credit check, pick your renter, and the lease is signed on both phones\./);
-  assert.match(landlords, /<li>Applications are free for applicants<\/li>\s*<li>Background and credit checks<\/li>/);
+  assert.match(landlords, /<li>Applications are free to fill in<\/li>\s*<li>Background and credit checks<\/li>/);
   assert.doesNotMatch(landlords, /Instant Income|applicationIncome|applicationPremium/);
 });
 
@@ -479,8 +479,8 @@ test('the founding price: $7.99/mo locked 24 months when you join before March 2
 });
 
 test('renter page: applying is free, the bank fee is said, and the background and credit check is not priced', () => {
-  assert.match(renters, /<span data-rental="achFee">\$7<\/span> bank payment fee, shown before you pay; your landlord may cover it\. Applying is free\. Your landlord pays for the repairs they approve\./);
-  assert.match(renters, /<summary>How much is a rental application\?<\/summary><p>Nothing\. Applying is free\.<\/p>/);
+  assert.match(renters, /<span data-rental="achFee">\$7<\/span> bank payment fee, shown before you pay; your landlord may cover it\. Filling in an application is free\. Your landlord pays for the repairs they approve\./);
+  assert.match(renters, /<summary>How much is a rental application\?<\/summary><p>Filling it in is free\. In some states, like Arkansas, it goes to the landlord once you pay for your own background and credit check\. You see the price before you pay\.<\/p>/);
   assert.match(renters, /<summary>Is there a background and credit check\?<\/summary><p>Your landlord can ask for one with your application\. You fill in the application on your phone and pay for the background and credit check there\./);
   assert.doesNotMatch(renters, /your landlord pays for it/);
   assert.doesNotMatch(renters, /Instant Income|applicationIncome|applicationPremium/);
@@ -494,8 +494,8 @@ test('renter pages: a free app and a free application, with the bank fee said wh
     assert.doesNotMatch(page, /Free for renters|NOHM costs renters nothing|Always\.</, f);
   }
   const renterRole = await read('for/renters/index.html');
-  assert.match(renterRole, /One application, right from your phone\. Applying is free\.<\/p>/);
-  assert.match(renterRole, /<span data-price="ACH_RENT_FEE">\$7<\/span> bank payment fee, shown before you pay; your landlord may cover it\. Applying is free\.<\/p>/);
+  assert.match(renterRole, /One application, right from your phone\. Filling it in is free\.<\/p>/);
+  assert.match(renterRole, /<span data-price="ACH_RENT_FEE">\$7<\/span> bank payment fee, shown before you pay; your landlord may cover it\. Filling in an application is free\.<\/p>/);
 });
 
 // NOHM Autopilot is not free: $19.99 a month per rental, shown beside what a

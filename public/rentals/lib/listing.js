@@ -206,6 +206,9 @@ export function costGroups(l, options) {
 
   let apply;
   if (l.asksApplication === false) apply = { label: 'Application', value: 'No application', note: 'The landlord invites you to your lease on NOHM.' };
+  // The application goes to the landlord once their own check is paid for
+  // (the server's `checkRequired`): what it costs, and that filling in is free.
+  else if (l.checkRequired === true) apply = { label: 'Background and credit check', value: isCents(l.applicationFeeCents) ? dollars(l.applicationFeeCents) : 'Price shown before you pay', note: 'Filling in the application is free. You pay for your check when it is ready to send.' };
   else if (l.applicationFeeCents === 0 || l.applicationFree === true) apply = { label: 'Application fee', value: 'No fee', note: 'Applying is free.' };
   else if (typeof l.applicationFeeCents === 'number') apply = { label: 'Application fee', value: dollars(l.applicationFeeCents), note: 'Paid when you apply on NOHM.' };
   else apply = { label: 'Application fee', value: CONTACT_FOR_DETAILS };

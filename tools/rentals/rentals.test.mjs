@@ -190,6 +190,10 @@ test('costs from a server without the newer fields: what it says, and "Contact f
   const apply = (more) => rowsOf({ ...LISTING, ...more }, 'To apply')[0];
   assert.deepEqual(apply({ applicationFeeCents: 0 }), { label: 'Application fee', value: 'No fee', note: 'Applying is free.' });
   assert.equal(apply({ applicationFeeCents: null, applicationFree: true }).value, 'No fee');
+  const check = apply({ checkRequired: true, applicationFeeCents: 5500, applicationFree: false });
+  assert.deepEqual([check.label, check.value], ['Background and credit check', '$55']);
+  assert.match(check.note, /Filling in the application is free\./);
+  assert.equal(apply({ checkRequired: true, applicationFeeCents: null }).value, 'Price shown before you pay');
   assert.equal(apply({ asksApplication: false, applicationFeeCents: null }).value, 'No application');
   assert.equal(withFeesLine(LISTING), null);
   // Background checks are not live: no row says a fee pays for one. Never an estimate.
