@@ -207,7 +207,7 @@ async function newLandlord(t) {
   await page.getByText('$1,475').first().waitFor(); // the server's monthly total
   await t.shot('13-preview');
   await key('next').click();
-  await page.getByText('Tick the box to say you may list this home.').waitFor();
+  await page.getByText('Tick the box to say you may list this home and agree to the Terms.').waitFor();
   assert.equal(l.status, 'DRAFT');
   await page.check('#f-authority');
 }
@@ -241,6 +241,24 @@ for (const view of Object.keys(VIEWS)) {
     assert.equal((await page.evaluate(() => navigator.clipboard.readText())).split(link).length, 2);
     assert.equal(await key('flyer').getAttribute('href'), `${link}/flyer`);
     assert.equal(await key('view').getAttribute('href'), link);
+    // Another, then another, from the big button (rentals are free: no card).
+    stub.db.users[0].card = true;
+    for (const unit of ['1', '2']) {
+      if (unit === '1') await key('another').click(); else await key('back').click();
+      await at('pick');
+      await key('add-another').click();
+      await at('address');
+      await page.fill('#f-address', '19 Oak');
+      await page.locator('.b-match').first().click();
+      await page.fill('#f-unit', unit);
+      await key('add-rental').click();
+      await at('home');
+    }
+    assert.deepEqual(stub.db.properties.map((p) => p.unit || ''), ['', '1', '2']);
+    await key('back').click();
+    await at('pick');
+    await page.locator('[data-key="rental"]', { hasText: '412 Maple' }).click();
+    await at('share');
     // Live: its photos show again, from their public copies.
     await key('edit').click();
     await at('preview');

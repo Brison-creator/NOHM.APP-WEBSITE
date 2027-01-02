@@ -14,9 +14,10 @@ export function shareScreen(a) {
   const link = shareLink(l);
   const head = h('div', { role: 'status' });
   const main = h('div.ly-actions');
+  // The next one is a real button, not a small link (owner, 2027-01-02).
+  const next = h('div.ly-actions.ly-another', [button('List another rental', { kind: 'sec', key: 'another', onClick: () => a.restart({ pick: true }) })]);
   const more = h('div.ly-foot', [
     inline('Edit listing', 'edit', () => a.openStep('preview')),
-    inline('Another rental', 'another', () => a.restart({ pick: true })),
     inline('Pause listing', 'pause', async () => {
       if (!window.confirm('Pause this listing? Renters won’t see it until you publish it again.')) return;
       try { await a.pause(); } catch (ex) { a.toast(friendly(ex)); }
@@ -45,7 +46,7 @@ export function shareScreen(a) {
     }
   }
   check();
-  return screen([head, main, more]);
+  return screen([head, main, next, more]);
 }
 
 function tools(a, l, link, { second = false } = {}) {

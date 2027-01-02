@@ -439,11 +439,11 @@ export function previewStep(a) {
         a.criteria ? block('renters', 'Who can apply', [h('details.ly-more', [h('summary', a.criteria.current ? a.criteria.current.methodLabel || 'Your requirements' : 'NOHM Recommended'), sections((a.criteria.current || a.criteria.recommended).sections)])]) : null,
       ]),
     ]),
-    a.live ? null : h('label.b-check', { htmlFor: 'f-authority' }, [agree, h('span', 'I own this home or have the owner’s permission to list it, and what’s here is true.')]),
+    a.live ? null : h('label.b-check', { htmlFor: 'f-authority' }, [agree, h('span', ['I own this home or have the owner’s permission to list it, what’s here is true, and I agree to the ', h('a', { href: '/terms/#c-7', target: '_blank', rel: 'noopener' }, 'Terms'), '.'])]),
   ];
   if (a.live) return step(a, 'preview', body, { err, next: 'Done', fn: async () => { a.show('share'); return false; } });
   return step(a, 'preview', body, { err, next: a.draft.listing.status === 'PAUSED' ? 'Publish again' : 'Publish my listing', busy: 'Publishing…', disabled: left.length > 0, fn: async () => {
-    if (!agree.checked) { err.textContent = 'Tick the box to say you may list this home.'; agree.focus(); return false; }
+    if (!agree.checked) { err.textContent = 'Tick the box to say you may list this home and agree to the Terms.'; agree.focus(); return false; }
     await a.publish();
     return false;
   } });

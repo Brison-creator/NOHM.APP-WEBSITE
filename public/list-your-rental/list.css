@@ -106,3 +106,4 @@
 .b-main .ly-pick-add { margin-top: 16px; }
 #list-toast { bottom: calc(104px + env(safe-area-inset-bottom)); } /* clear of the pinned button */
 @media (min-width: 700px) { .ly-photos { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.b-check a { color: inherit; text-underline-offset: 3px; }
